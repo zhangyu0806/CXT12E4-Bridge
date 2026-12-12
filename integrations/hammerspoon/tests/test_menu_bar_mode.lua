@@ -6,7 +6,10 @@ local function environment()
     hs = {
         configdir = "/unused", printf = function() end,
         execute = function(command)
-            if command:find("menu%-bar%-inset") then return tostring(e.inset or (e.hidden and 0 or 30)), true end
+            if command:find("menu%-bar%-inset") then
+                e.measurements=(e.measurements or 0)+1
+                return tostring(e.inset or (e.hidden and 0 or 30)), true
+            end
             if command:find("defaults read", 1, true) then return "0", true end
             if command:find("defaults write", 1, true) then
                 e.writes = e.writes + 1; e.hidden = command:find("true", 1, true) ~= nil; return "", true
@@ -134,5 +137,67 @@ test("cancel before first verification never fires ready", function()
     local e=environment(); local w=e.window(1); local ready=0
     e.module.enter(w,function()ready=ready+1 end); e.module.leave(w); e.advance(.5)
     assert(ready==0 and not e.hidden and not e.module.contains(w))
+end)
+local function delayedMeasurements()
+    local e=environment()
+    e.jobs={}
+    hs.task={new=function(_,fn)
+        local task={finish=fn}
+        function task:start() table.insert(e.jobs,self); return self end
+        function task:terminate() self.terminated=true end
+        return task
+    end}
+    return e
+end
+test("last-window restore never waits on a synchronous measurement",function()
+    local e=delayedMeasurements();local w=e.window(1)
+    e.module.enter(w,nil,nil,{originalInset=30});assert(not e.measurements)
+    e.jobs[1].finish(0,'0');e.module.leave(w)
+    assert(not e.hidden and e.module.restoringTopInset()==30 and not e.measurements)
+    e.jobs[2].finish(0,'30');assert(not e.module.restoringTopInset())
+    e.module.enter(w);assert(e.measurements==1)
+end)
+test("secondary span registers and closes without touching global menu preferences",function()
+    local e=delayedMeasurements();local w=e.window(1);local ready=0
+    e.module.enter(w,function() ready=ready+1 end,nil,{keepMenu=true});e.advance(.05)
+    assert(e.module.contains(w) and ready==1 and not next(e.settings))
+    assert(e.writes==0 and #e.jobs==0 and not e.measurements)
+    w.axRole=nil;e.windows[1]=nil;e.advance(3)
+    assert(not e.module.contains(w) and e.writes==0)
+end)
+test("last primary span restores its menu even when a secondary span stays open",function()
+    local e=delayedMeasurements();local a,b=e.window(1),e.window(2)
+    e.module.enter(a,nil,nil,{keepMenu=true});e.advance(.05)
+    e.module.enter(b);e.jobs[1].finish(0,'0');assert(e.hidden)
+    e.module.leave(b);assert(not e.hidden and e.module.restoringTopInset()==30)
+    e.jobs[2].finish(0,'30');assert(not next(e.settings) and e.module.contains(a))
+    e.module.leave(a);assert(e.writes==2)
+end)
+test("secondary registrations tolerate a temporarily unreadable window",function()
+    local e=delayedMeasurements();local w=e.window(1);local ready=0
+    w.axRole=nil;e.module.enter(w,function() ready=ready+1 end,nil,{keepMenu=true})
+    e.advance(.25);assert(e.module.contains(w) and ready==0)
+    w.axRole="AXWindow";e.advance(.25);assert(ready==1 and e.writes==0)
+end)
+test("a stale background restore cannot clear a new registration",function()
+    local e=delayedMeasurements();local w=e.window(1)
+    e.module.enter(w);e.jobs[1].finish(0,'0');e.module.leave(w)
+    e.module.enter(w);assert(e.jobs[2].terminated)
+    e.jobs[2].finish(0,'30');e.jobs[3].finish(0,'0')
+    assert(e.module.contains(w) and e.hidden and next(e.settings))
+end)
+test("adding a window checks the hidden menu without rewriting it",function()
+    local e=delayedMeasurements();local a,b=e.window(1),e.window(2)
+    e.module.enter(a);e.jobs[1].finish(0,'0')
+    e.module.enter(b);e.jobs[2].finish(0,'0')
+    assert(e.writes==1 and e.notifications==1 and #e.module.members()==2)
+    e.module.leave(b);e.module.enter(b);e.jobs[3].finish(0,'30')
+    assert(e.writes==2);e.advance(.2);e.jobs[4].finish(0,'0');assert(#e.module.members()==2)
+end)
+test("unresponsive helper fails once and ignores a late success",function()
+    local e=delayedMeasurements();local w=e.window(1);local good,bad=0,0
+    e.module.enter(w,function()good=good+1 end,function()bad=bad+1 end)
+    e.advance(2.1);assert(e.jobs[1].terminated);e.jobs[1].finish(0,'0')
+    assert(good==0 and bad==1 and not e.module.contains(w) and not e.hidden)
 end)
 print(string.format("%d menu mode checks passed",passed))

@@ -422,11 +422,16 @@ local function fits(actual, target)
         and math.abs(actual.h - target.h) <= 32
 end
 
+-- One successful live resize is enough to avoid retrying a rejected AX resize
+-- on the next A. Keep only the last window, and only for this exact layout.
+local lastEdgeResize
+
 local function apply(win, frame, action, dragBase, origin, options)
     options = options or {}
     local automatic = options.automatic == true
     local preserveMembership = options.repair == true
-    if action == "span" or action == "fullspan" then
+    local spanning = action == "span" or action == "fullspan"
+    if spanning then
         local ready, reason = M.windowPresentationReady(win)
         if not ready then return false, reason end
     end
@@ -434,20 +439,33 @@ local function apply(win, frame, action, dragBase, origin, options)
     local existingEntry = getSaved(win)
     if origin then existingEntry = origin.entry end
     local entry = remember(win)
-    win:setFrame(frame, 0)
-    local actual = rect(win:frame())
+    local actual = spanning and rect(win:frame())
+    local vertical = spanning and dragBase and frame.h > dragBase.h + 32
+        and frame.w == dragBase.w and frame.x == dragBase.x and frame.y == dragBase.y
+    local directEdge = vertical and lastEdgeResize and lastEdgeResize.id == win:id()
+        and lastEdgeResize.pid == win:pid() and lastEdgeResize.layout == topology()
+        and lastEdgeResize.target.x == frame.x and lastEdgeResize.target.y == frame.y
+        and lastEdgeResize.target.w == frame.w and lastEdgeResize.target.h == frame.h
+        and actual.x == frame.x and actual.y == frame.y and actual.w == frame.w
+        and actual.h >= 100 and actual.h <= dragBase.h
+    if directEdge then
+        -- The current bottom edge is already on the upper display. Growing
+        -- straight from it avoids a visible intermediate single-screen frame.
+        dragBase = actual
+    elseif not spanning or not fits(actual, frame) then
+        win:setFrame(frame, 0)
+        actual = rect(win:frame())
+    end
     -- AppKit can silently clamp window height to one display even when
     -- separate Spaces are disabled. Allow one terminal row/column of rounding,
     -- but never report a single-screen result as a successful spanning layout.
-    local spanning = action == "span" or action == "fullspan"
-    if spanning and (math.abs(actual.x - frame.x) > tolerance
-        or math.abs(actual.y - frame.y) > tolerance
-        or math.abs(actual.w - frame.w) > 32
-        or math.abs(actual.h - frame.h) > 32) then
+    if spanning and not fits(actual, frame) then
         if dragBase then
             local pending = { win = win, record = M.lastAction, hadSaved = existingEntry ~= nil,
                 action = action, quiet = automatic, automatic = automatic, repair = preserveMembership }
             local id, pid = identity(win)
+            pending.record.method = directEdge and "edge" or "ax-then-edge"
+            if directEdge then lastEdgeResize = nil end
             M._pendingSpan = pending
             local started, controller = pcall(spanDrag.start, win, dragBase, frame, function(ok, result, reason)
                 if M._pendingSpan == pending then M._pendingSpan = nil end
@@ -455,6 +473,9 @@ local function apply(win, frame, action, dragBase, origin, options)
                 pending.record.succeeded = ok
                 pending.record.detail = reason
                 if ok then
+                    if vertical then
+                        lastEdgeResize = {id=id, pid=pid, layout=topology(), target=rect(frame)}
+                    end
                     entry.action = action
                     entry.maintenanceDisabled = nil
                     entry.spanScreens, entry.spanTarget = spanScreens(frame), rect(frame)
@@ -497,7 +518,7 @@ local function apply(win, frame, action, dragBase, origin, options)
                     notice((reason or "跨屏未完成") .. (restoredExactly and "；已恢复原位置"
                         or "；应用未恢复原跨屏尺寸，请重试布局快捷键"))
                 end
-            end, M.windowPresentationReady)
+            end, M.windowPresentationReady, {displayLayout=topology, retryMiss=vertical and not automatic})
             if not started then
                 M._pendingSpan = nil
                 if action == "fullspan" and not preserveMembership then M.endFullSpanMode(win) end
@@ -617,6 +638,15 @@ local function savedSpanFrame(win, action)
     return frame, reason, base
 end
 
+local function spanMenuOptions(frame, origin)
+    local primary = hs.screen.primaryScreen()
+    local full = primary:fullFrame()
+    local separate = frame.x + frame.w <= full.x or frame.x >= full.x + full.w
+        or frame.y + frame.h <= full.y or frame.y >= full.y + full.h
+    local inset = origin and origin.screenUUID == primary:getUUID() and origin.screenFrame.y - full.y or nil
+    return {keepMenu=separate, originalInset=inset}
+end
+
 local function fullSpan(win, force, intendedScreen)
     local entry = getSaved(win)
     local registered = menuMode.contains(win)
@@ -657,6 +687,7 @@ local function fullSpan(win, force, intendedScreen)
     local pending = { win = win, record = record, hadSaved = origin.entry ~= nil, action = "fullspan" }
     local function cancel(reason)
         if M._pendingSpan ~= pending then return end
+        if pending.releaseTimer then pending.releaseTimer:stop() end
         M._pendingSpan = nil
         menuMode.leave(win)
         if not origin.entry and saved[id] == remembered then saved[id] = nil end
@@ -665,8 +696,22 @@ local function fullSpan(win, force, intendedScreen)
     end
     pending.controller = { cancel = cancel }
     M._pendingSpan = pending
-    local entered = menuMode.enter(win, function()
+    local function placeAfterRelease()
         if M._pendingSpan ~= pending then return end
+        local flags = hs.eventtap.checkKeyboardModifiers()
+        if flags.cmd or flags.alt or flags.ctrl or flags.shift or flags.fn or next(hs.eventtap.checkMouseButtons()) then
+            local now = hs.timer.secondsSinceEpoch()
+            pending.waitStarted = pending.waitStarted or now
+            if now - pending.waitStarted > 4 then return cancel("请松开快捷键和鼠标后再按一次") end
+            -- Let menu preparation overlap the chord. Don't resize to a
+            -- clamped intermediate frame and leave it there while keys are held.
+            pending.releaseTimer = hs.timer.doAfter(.01, placeAfterRelease)
+            return
+        end
+        if pending.waitStarted then
+            local focusedID, focusedPID = identity(hs.window.focusedWindow())
+            if focusedID ~= id or focusedPID ~= remembered.pid then return cancel("焦点已切换，跨屏操作已取消") end
+        end
         M._pendingSpan = nil
         local ok, result, detail = pcall(apply, win, frame, "fullspan", base, origin)
         if not ok then
@@ -675,7 +720,9 @@ local function fullSpan(win, force, intendedScreen)
         elseif detail ~= "pending" then
             record.pending, record.succeeded, record.detail = nil, result == true, detail
         end
-    end, cancel)
+    end
+    local entered = menuMode.enter(win, placeAfterRelease, cancel,
+        spanMenuOptions(frame, not origin.entry and remembered))
     if not entered then return false, record.detail end
     return true, "pending"
 end
@@ -884,7 +931,9 @@ local function workspaceOperation(win, spec, snapshot, callback)
             if spec.span and spec.fullBounds then
                 op.phase = "menu"
                 op.menuEntered = true
-                if not menuMode.enter(win, place, function(reason) finish(false, reason) end) then
+                local frame, reason = targetFrame()
+                if not frame then return finish(false, reason) end
+                if not menuMode.enter(win, place, function(err) finish(false, err) end, spanMenuOptions(frame)) then
                     return finish(false, "菜单栏未能切换")
                 end
             else place() end

@@ -1,4 +1,4 @@
--- Hide the system menu bar while any registered window spans both displays.
+-- Track full spans. Only spans covering the primary display need to hide its menu.
 -- Use preferences + a distributed notification; System Events may block on TCC.
 local M = {}
 -- loadfile(path)(state) transfers an active instance without restoring or
@@ -11,6 +11,7 @@ local insetCommand = "'" .. (hs.configdir .. "/helpers/menu-bar-inset"):gsub("'"
 local backup = inherited and inherited.backup
 local members = inherited and inherited.members or {}
 local restoreTimer, watchdog, generation = nil, nil, 0
+local restoreProbe
 
 local function log(message)
     hs.printf("[menu_bar_mode] %s", tostring(message))
@@ -47,15 +48,61 @@ local function setPreference(hidden)
     return true
 end
 
-local function topInset()
-    local ok, output = execute(insetCommand)
-    if not ok then error("无法读取菜单栏实际高度：" .. output) end
+local function parseInset(output)
     local value = output:match("^%s*(.-)%s*$")
     local inset = tonumber(value)
     if not value:match("^%d+%.?%d*$") or not inset or inset == math.huge then
         error("菜单栏高度返回值无效：" .. output)
     end
     return inset
+end
+
+local function topInset()
+    local ok, output = execute(insetCommand)
+    if not ok then error("无法读取菜单栏实际高度：" .. output) end
+    return parseInset(output)
+end
+
+-- Use a fresh process for post-change measurements. Hammerspoon's cached
+-- NSScreen.visibleFrame can still describe the previous menu state.
+local function measure(callback)
+    local task, timer, finished
+    local function cancel()
+        finished = true
+        if timer then timer:stop() end
+        if task then pcall(function() task:terminate() end) end
+    end
+    local function complete(ok, value)
+        if finished then return end
+        task = nil
+        cancel()
+        callback(ok, value)
+    end
+    if hs.task then
+        local launched, running = pcall(function()
+            task = hs.task.new(hs.configdir .. "/helpers/menu-bar-inset", function(code, output, err)
+                if code == 0 then complete(pcall(parseInset, output))
+                else complete(false, "无法读取菜单栏实际高度：" .. tostring(err)) end
+            end)
+            return task and task:start()
+        end)
+        if launched and running then
+            timer = hs.timer.doAfter(2, function()
+                cancel()
+                callback(false, "菜单栏高度读取超时")
+            end)
+            return cancel
+        end
+    end
+    timer = hs.timer.doAfter(0, function() complete(pcall(topInset)) end)
+    return cancel
+end
+
+local function hasMenuOwners()
+    for _, member in pairs(members) do
+        if not member.keepMenu then return true end
+    end
+    return false
 end
 
 local function identity(win)
@@ -106,10 +153,12 @@ end
 local function cancelRestoration()
     generation = generation + 1
     if restoreTimer then restoreTimer:stop(); restoreTimer = nil end
+    if restoreProbe then restoreProbe(); restoreProbe = nil end
 end
 
 local function stopMemberTimer(member)
     if member.timer then member.timer:stop(); member.timer = nil end
+    if member.probe then member.probe(); member.probe = nil end
 end
 
 local function callback(fn, ...)
@@ -144,7 +193,7 @@ function M.isActive()
 end
 
 function M.restoringTopInset()
-    if next(members) == nil and backup then return backup.topInset end
+    if not hasMenuOwners() and backup then return backup.topInset end
     return nil
 end
 
@@ -154,7 +203,7 @@ end
 
 local function restorePreference()
     cancelRestoration()
-    if watchdog then watchdog:stop(); watchdog = nil end
+    if not next(members) and watchdog then watchdog:stop(); watchdog = nil end
     if not backup then return true end
     local token, restoring = generation, backup
     -- Deleting a previously absent key alone leaves the running UI hidden.
@@ -162,12 +211,13 @@ local function restorePreference()
     local ok, err = setPreference(restoring.value)
     if not ok then log(err); return false end
     local started = hs.timer.secondsSinceEpoch()
-    local function verify()
+    local function verify(measured, inset)
         if token ~= generation then return end
-        if math.abs(topInset() - restoring.topInset) > 1 then
+        restoreProbe = nil
+        if not measured or math.abs(inset - restoring.topInset) > 1 then
             if hs.timer.secondsSinceEpoch() - started > 5 then
                 if restoreTimer then restoreTimer:stop(); restoreTimer = nil end
-                log("菜单栏恢复尚未生效，保留恢复记录供下次重试")
+                log(measured and "菜单栏恢复尚未生效，保留恢复记录供下次重试" or inset)
             end
             return
         end
@@ -185,11 +235,7 @@ local function restorePreference()
         backup = nil
     end
     local function tick()
-        local checked, checkError = pcall(verify)
-        if not checked then
-            if restoreTimer then restoreTimer:stop(); restoreTimer = nil end
-            log(checkError)
-        end
+        if not restoreProbe and token == generation then restoreProbe = measure(verify) end
     end
     restoreTimer = hs.timer.doEvery(.15, tick)
     tick()
@@ -197,6 +243,7 @@ local function restorePreference()
 end
 
 function M.leave(win)
+    local hadOwner = hasMenuOwners()
     if win ~= nil then
         local memberKey, member = findMember(win)
         if not member then return true end
@@ -206,7 +253,8 @@ function M.leave(win)
         for _, member in pairs(members) do stopMemberTimer(member) end
         members = {}
     end
-    if next(members) == nil then return restorePreference() end
+    if not next(members) and watchdog then watchdog:stop(); watchdog = nil end
+    if not hasMenuOwners() and (hadOwner or win == nil) then return restorePreference() end
     return true
 end
 
@@ -226,66 +274,92 @@ local function startWatchdog()
     end)
 end
 
-function M.enter(win, ready, failed)
+function M.enter(win, ready, failed, options)
+    options = options or {}
     local memberKey, id, pid = identity(win)
     if not memberKey then
         callback(failed, "原窗口已关闭")
         return false
     end
+    -- A window on two secondary displays needs registration for tab repairs
+    -- and undo, but hiding an unrelated primary menu would resize other apps.
+    if options.keepMenu and members[memberKey] and not members[memberKey].keepMenu then
+        M.leave(win)
+    end
     -- A new enter during restoration inherits the first backup and cancels
     -- its delayed deletion. Never capture our own temporary true/false value.
-    if not backup then
+    if not options.keepMenu and not backup then
         local original, readError = readPreference()
         if not original then callback(failed, readError); return false end
-        local measured, inset = pcall(topInset)
-        if not measured then callback(failed, tostring(inset)); return false end
-        original.topInset = inset
+        -- The window manager may already have measured this exact inset
+        -- when capturing the original frame during the same key press.
+        local originalInset = options.originalInset
+        if originalInset == nil then
+            local measured, inset = pcall(topInset)
+            if not measured then callback(failed, tostring(inset)); return false end
+            originalInset = inset
+        end
+        original.topInset = originalInset
         local stored, storeError = pcall(hs.settings.set, key, original)
         if not stored then callback(failed, tostring(storeError)); return false end
         backup = original
     end
-    cancelRestoration()
+    if not options.keepMenu then cancelRestoration() end
+    local alreadyActive = hasMenuOwners()
     local previous = members[memberKey]
     if previous then stopMemberTimer(previous) end
-    local member = { key = memberKey, win = win, id = id, pid = pid, pending = true }
+    local member = { key = memberKey, win = win, id = id, pid = pid, pending = true,
+        keepMenu = options.keepMenu }
     members[memberKey] = member
     local function fail(reason)
         if members[memberKey] ~= member then return end
         stopMemberTimer(member)
         members[memberKey] = previous and not previous.pending and previous or nil
-        if next(members) == nil then restorePreference() end
+        if not member.keepMenu and not hasMenuOwners() then restorePreference() end
+        if not next(members) and watchdog then watchdog:stop(); watchdog = nil end
         callback(failed, reason)
     end
     member.fail = fail
-    local ok, err = setPreference(true)
-    if not ok then fail(err); return false end
+    if not member.keepMenu and not alreadyActive then
+        local ok, err = setPreference(true)
+        if not ok then fail(err); return false end
+    end
     local started = hs.timer.secondsSinceEpoch()
-    local function verify()
+    local check
+    local function verify(measured, inset)
         if members[memberKey] ~= member then return end
+        member.probe = nil
+        if not measured then return fail(tostring(inset)) end
         local closed, readable = expired(member)
         if closed then return fail("原窗口已关闭") end
-        if not readable then return end
-        if math.abs(topInset()) <= 1 then
+        if readable and (member.keepMenu or math.abs(inset) <= 1) then
             stopMemberTimer(member)
             member.pending = false
             local called, callbackError = callback(ready)
             if not called then fail("跨屏准备失败：" .. tostring(callbackError)) end
-        elseif hs.timer.secondsSinceEpoch() - started > 5 then
-            fail("菜单栏未能隐藏，请重试")
+            return
         end
+        if hs.timer.secondsSinceEpoch() - started > 5 then return fail("菜单栏未能隐藏，请重试") end
+        if not member.keepMenu and alreadyActive and inset > 1 then
+            alreadyActive = false
+            local ok, err = setPreference(true)
+            if not ok then return fail(err) end
+        end
+        member.timer = hs.timer.doAfter(.15, check)
     end
-    local function check()
+    check = function()
+        if members[memberKey] ~= member then return end
         member.timer = nil
-        local checked, checkError = pcall(verify)
-        if not checked then fail(tostring(checkError)) end
-        if members[memberKey] == member and member.pending then
-            member.timer = hs.timer.doAfter(.15, check)
+        if member.keepMenu then
+            member.timer = hs.timer.doAfter(0, function() verify(true) end)
+        else
+            member.probe = measure(verify)
         end
     end
     -- Already-hidden menu bars need no fixed 150 ms delay. Stay asynchronous
     -- so callers finish registering their operation before ready() can run;
     -- a real transition still polls until its measured inset reaches zero.
-    member.timer = hs.timer.doAfter(0, check)
+    check()
     startWatchdog()
     return true
 end

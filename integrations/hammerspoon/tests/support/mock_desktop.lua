@@ -58,7 +58,8 @@ local function environment(options)
   end
   local menu={}
   function menu.contains(win)return win and e.members[win:id()]~=nil or false end
-  function menu.enter(win,ready)
+  function menu.enter(win,ready,failed,menuOptions)
+    e.menuOptions=menuOptions
     e.members[win:id()]=win
     timer(.01,function()if menu.contains(win)then ready()end end)
     return true
