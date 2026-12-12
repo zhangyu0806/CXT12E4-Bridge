@@ -22,9 +22,9 @@ python3 integrations/hammerspoon/tests/run.py
 | `test_placement.lua` | 2 | Claude 布局和默认配置 |
 | `test_screen_navigation.lua` | 19 | 按编号循环移屏、拔插与重排、尺寸与恢复链路、上下物理方向、无效目标无副作用、可选初始化无 L 冲突 |
 | `test_span_tabs.lua` | 13 | 标签点击、轻微抖动、快速连点、延迟回缩、键盘导航、真实拖窗、A 恢复与普通窗口隔离 |
-| `test_span_drag.lua` | 21 | 直拉底边、组合键松开、真实重排与菜单通知、未响应补试、跨屏耗时、移动 / 按下回执、鼠标接管、反馈去重、松键等待、可见性、拒绝单屏和重复 A |
+| `test_span_drag.lua` | 30 | 直拉底边、组合键松开、真实重排与菜单通知、未响应补试、跨屏耗时、移动 / 按下 / 松开回执、指针归还时机、迟到的尺寸更新、鼠标接管、反馈去重、松键等待、可见性、拒绝单屏和重复 A |
 | `test_menu_bar_mode.lua` | 19 | 主副屏混合登记、异步校验与超时、慢菜单栏过渡、取消、AX 短暂异常、窗口身份、偏好恢复和无闪烁重载 |
-| **合计** | **242** | |
+| **合计** | **251** | |
 
 默认加载公开包中的源码和示例角色占位符。可设置绝对路径 `WM_TEST_SOURCE`、`LAYOUT_TEST_SOURCE`、`SCREEN_NAVIGATION_TEST_SOURCE` 对比其他源码；显示器默认值必须与公开测试夹具相同。测试夹具中的 `REPLACE_WITH_*` 和 `TEST_UNUSED_SCREEN_UUID` 是合成标识，不对应真实设备。
 

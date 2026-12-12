@@ -34,7 +34,10 @@ function M.start(win, base, target, done, presented, options)
             state.positionAcknowledgedAt, state.positionTimestamp = nil, item:timestamp()
         elseif kind == types.leftMouseDown then
             state.downAcknowledged, state.downTimestamp = false, item:timestamp()
-        elseif kind == types.leftMouseUp then state.downAcknowledged = false end
+        elseif kind == types.leftMouseUp then
+            state.downAcknowledged = false
+            state.upTimestamp, state.upAcknowledged = item:timestamp(), false
+        end
         state.lastPostAt = clock()
         state.lastPost = {type=kind, point={x=point.x,y=point.y},
             time=hs.timer.secondsSinceEpoch(), phase=state.phase,
@@ -72,7 +75,7 @@ function M.start(win, base, target, done, presented, options)
             and item:getProperty(event.properties.mouseEventDeltaY) == 0
     end
 
-    local function finish(ok, reason)
+    local function finish(ok, reason, verifiedFrame)
         if state.finished then return end
         local finalState = controller.diagnostics()
         state.finished = true
@@ -89,7 +92,7 @@ function M.start(win, base, target, done, presented, options)
             pcall(hs.mouse.absolutePosition, state.mouse)
         end
         local valid, exists = pcall(alive)
-        local actual = valid and exists and win:frame() or nil
+        local actual = valid and exists and (verifiedFrame or win:frame()) or nil
         M.lastRun = { ok = ok, duration = clock() - startedAt, windowID = id, retried = state.retried,
             dragEvents = state.dragEvents, reason = reason, phase = finalState.phase,
             cancelledPhase = not ok and finalState.phase or nil, lastPost = finalState.lastPost,
@@ -110,6 +113,10 @@ function M.start(win, base, target, done, presented, options)
             and not state.positionAcknowledgedAt then
             state.positionAcknowledgedAt = clock()
         end
+        if item:getType() == types.leftMouseUp and state.upTimestamp
+            and item:timestamp() == state.upTimestamp then
+            state.upAcknowledged = true
+        end
         if not state.down then return end
         if item:getType() == types.leftMouseDown and item:timestamp() == state.downTimestamp
             and not state.downAcknowledged then
@@ -126,7 +133,7 @@ function M.start(win, base, target, done, presented, options)
 
     function controller.mouseMoved()
         if state.finished or state.down then return end
-        if state.retried and state.phase == "settling" then
+        if state.retried and state.phase ~= "verifying" then
             return finish(false, "user-interrupted")
         end
         if state.hoverStartedAt then
@@ -148,19 +155,39 @@ function M.start(win, base, target, done, presented, options)
         return flags.cmd or flags.alt or flags.ctrl or flags.shift or flags.fn
     end
 
+    local function atTarget(f)
+        return math.abs(f.x - target.x) <= 4 and math.abs(f.y - target.y) <= 4
+            and math.abs(f.w - target.w) <= 32 and math.abs(f.h - target.h) <= 32
+    end
+
+    -- Schedule each phase from the event or acknowledgement that starts it.
+    -- Recheck the deadline on wake in case real pointer motion reset the hover.
+    local function nextDelay()
+        local now = clock()
+        local interval = state.retried and .03 or .018
+        if state.phase == "hovering" and now - state.hoverStartedAt < 1 then
+            if not state.positionAcknowledgedAt then return .004 end
+            return math.max(state.positionAcknowledgedAt, state.lastPointerMotionAt or 0)
+                + (state.retried and .10 or .06) - now
+        elseif state.phase == "priming" then
+            if state.downAcknowledged then return state.acknowledgedAt + interval - now end
+        elseif state.phase == "dragging" then
+            return state.lastPostAt + interval - now
+        elseif state.phase == "releasing" then
+            return state.lastPostAt + (state.retried and .03 or .016) - now
+        elseif state.phase == "verifying" then
+            if state.nextCheck then return state.nextCheck - now end
+            -- If the tap missed up, keep the original verification delay.
+            if not state.upAcknowledged and now - state.lastPostAt < .02 then return .004 end
+        elseif state.phase == "settling" then
+            return state.since + state.settleDelay - now
+        end
+        return 0
+    end
+
     local function step()
         local now = clock()
         local checkedBase
-        -- Don't issue synchronous AX reads on idle ticks. Recheck the window
-        -- and focus on every tick that could actually post an event.
-        local stepDelay = state.retried and .03 or .02
-        if state.phase == "hovering" and now - state.hoverStartedAt < 1 then
-            if not state.positionAcknowledgedAt or
-                now - math.max(state.positionAcknowledgedAt, state.lastPointerMotionAt or 0) < (state.retried and .10 or .06) then return end
-        elseif state.phase == "priming" and state.downAcknowledged and now - state.acknowledgedAt < stepDelay then
-            return
-        elseif (state.phase == "dragging" or state.phase == "releasing" or state.phase == "verifying")
-            and now - state.since < stepDelay then return end
         if not alive() then return finish(false, "原窗口已关闭") end
         if win:isFullScreen() then return finish(false, "窗口进入了系统全屏") end
         if state.hoverStartedAt and not state.down and state.phase ~= "verifying"
@@ -178,19 +205,21 @@ function M.start(win, base, target, done, presented, options)
                 end
                 return
             end
+            local presentedFrame
             if presented then
-                local ready, reason = presented(win)
+                local ready, reason, _, frame = presented(win)
                 if not ready then
                     if now-startedAt >= 1 then finish(false, reason) end
                     return
                 end
+                presentedFrame = frame
             end
             if not state.hoverStartedAt then state.mouse = hs.mouse.absolutePosition() end
             local needsFocus = not focused or focused:id() ~= id
             if needsFocus then win:focus() end
             -- An explicit size write also makes shrinking a previously dragged
             -- Electron window reliable before positioning it on the top screen.
-            local current = win:frame()
+            local current = not needsFocus and presentedFrame or win:frame()
             local needsBase = math.abs(current.x - base.x) > 4 or math.abs(current.y - base.y) > 4
                 or math.abs(current.w - base.w) > 4 or math.abs(current.h - base.h) > 4
             if needsBase then
@@ -210,27 +239,36 @@ function M.start(win, base, target, done, presented, options)
         -- Escape still cancels through its independent hotkey callback.
         if state.phase == "verifying" then
             local f = win:frame()
-            local ok = math.abs(f.x - target.x) <= 4 and math.abs(f.y - target.y) <= 4
-                and math.abs(f.w - target.w) <= 32 and math.abs(f.h - target.h) <= 32
-            -- Do not write target again: an AX write can undo the live resize.
-            if ok then return finish(true) end
-            if now - state.since < .2 then return end
+            -- Return the pointer once the release and size have been checked.
+            -- A second AX write can undo an otherwise successful live resize.
+            if atTarget(f) then return finish(true, nil, f) end
+            state.nextCheck = now + .01
+            local unchanged = math.abs(f.x-base.x)<=1 and math.abs(f.y-base.y)<=1
+                and math.abs(f.w-base.w)<=1 and math.abs(f.h-base.h)<=1
+            if not unchanged then state.partialSeen = true end
+            state.unchangedChecks = (state.unchangedChecks or 0) + 1
+            -- An acknowledged release and repeated identical readings allow a
+            -- retry sooner. Keep the full budget for partial or delayed frames.
+            local elapsed = now - state.since
+            local early = not state.partialSeen and state.upAcknowledged
+                and state.unchangedChecks >= 3 and elapsed >= .10
+            if elapsed < .2 and not early then return end
             -- A busy application may miss the first resize entirely. Retry
             -- only an explicit A, once, from the same unmoved edge. Automatic
             -- maintenance and presets already have separate retry budgets.
             if options.retryMiss and not state.retried and state.mouse and not state.restorationUnsafe
                 and not modifiersDown() and not next(hs.eventtap.checkMouseButtons())
-                and math.abs(f.x-base.x)<=1 and math.abs(f.y-base.y)<=1
-                and math.abs(f.w-base.w)<=1 and math.abs(f.h-base.h)<=1 then
+                and unchanged then
                 local focused = hs.window.focusedWindow()
                 if focused and focused:id()==id and focused:pid()==pid and not win:isMinimized() then
                     state.retried = true
+                    state.unchangedChecks = 0
                     state.phase, state.since = "settling", now
                     state.hoverStartedAt, state.settleDelay = nil, 0
                     return
                 end
             end
-            finish(false, "应用未接受跨屏拖动")
+            if elapsed >= .2 then finish(false, "应用未接受跨屏拖动") end
             return
         end
 
@@ -259,6 +297,7 @@ function M.start(win, base, target, done, presented, options)
                 if not ready then return finish(false, reason) end
             end
             local f = checkedBase or win:frame()
+            if state.retried and atTarget(f) then return finish(true, nil, f) end
             if math.abs(f.x - base.x) > 4 or math.abs(f.y - base.y) > 4
                 or math.abs(f.w - base.w) > 32 or math.abs(f.h - base.h) > 32 then
                 return finish(false, "应用未能铺满起始屏幕")
@@ -288,11 +327,14 @@ function M.start(win, base, target, done, presented, options)
             -- Recheck everything after the asynchronous hover. Posting down at
             -- a different pointer position would cause a second, unguarded warp.
             if next(hs.eventtap.checkMouseButtons()) then return finish(false, "user-interrupted") end
+            local f
             if presented then
-                local ready, reason = presented(win)
+                local ready, reason, _, frame = presented(win)
                 if not ready then return finish(false, reason) end
+                f = frame
             end
-            local f = win:frame()
+            f = f or win:frame()
+            if state.retried and atTarget(f) then return finish(true, nil, f) end
             if math.abs(f.x-base.x)>4 or math.abs(f.y-base.y)>4
                 or math.abs(f.w-base.w)>32 or math.abs(f.h-base.h)>32 then
                 return finish(false, "起始窗口位置已变化，跨屏操作已取消")
@@ -332,7 +374,7 @@ function M.start(win, base, target, done, presented, options)
         elseif state.phase == "releasing" then
             post(types.leftMouseUp, state.point)
             state.down = false
-            state.phase, state.since = "verifying", now
+            state.phase, state.since, state.nextCheck = "verifying", state.lastPostAt, nil
         end
     end
 
@@ -349,13 +391,27 @@ function M.start(win, base, target, done, presented, options)
     state.escape = hs.hotkey.bind({}, "escape", function()
         finish(false, "跨屏操作已取消")
     end)
-    state.timer = hs.timer.doEvery(.01, function()
-        local ok, err = pcall(step)
+    local function tick()
+        if state.finished then return end
+        local ok, err = pcall(function()
+            local previous = state.phase
+            if nextDelay() <= 0 then step() end
+            if state.finished then return end
+            local delay = nextDelay()
+            if delay <= 0 then delay = previous == state.phase and .01 or .001 end
+            state.timer = hs.timer.doAfter(math.max(delay, .001), tick)
+        end)
         if not ok then
             hs.printf("[window_span_drag] %s", tostring(err))
             finish(false, "跨屏拖动出错，请重试")
         end
-    end)
+    end
+    if options.onReady then
+        options.onReady(controller)
+        tick()
+    else
+        state.timer = hs.timer.doAfter(0, tick)
+    end
     return controller
 end
 

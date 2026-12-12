@@ -140,6 +140,7 @@ local function environment(options)
             e.posted=e.posted or{};e.posted[#e.posted+1]={kind=kind,position=copy(position),tag=self:getProperty(42),stamp=self:timestamp(),at=e.time}
             if options.deferOwnMove and kind=='move' then e.queuedMove=self
             elseif options.deferOwnDown and kind=='down' then e.queuedDown=self
+            elseif options.deferOwnUp and kind=='up' then e.queuedUp=self
             else for _,tap in ipairs(e.taps)do if tap.active and tap.kinds[kind]then tap.fn(self)end end end
             if kind=='move'then e.hoverStarted=e.time end
             if kind=='down'then e.dragStart=copy(position);e.resizeArmed=not options.requiredHoverTime or(e.hoverStarted and e.time-e.hoverStarted>=options.requiredHoverTime)end

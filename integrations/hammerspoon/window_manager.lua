@@ -50,7 +50,7 @@ function M.windowPresentationReady(win)
         end
         return false, "cg-window-missing"
     end)
-    if ok and ready then return true end
+    if ok and ready then return true, nil, nil, diagnostic.ax end
     diagnostic.reason = ok and detail or tostring(ready)
     M.lastPresentationFailure = diagnostic
     return false, presentationMessage, diagnostic
@@ -518,7 +518,12 @@ local function apply(win, frame, action, dragBase, origin, options)
                     notice((reason or "跨屏未完成") .. (restoredExactly and "；已恢复原位置"
                         or "；应用未恢复原跨屏尺寸，请重试布局快捷键"))
                 end
-            end, M.windowPresentationReady, {displayLayout=topology, retryMiss=vertical and not automatic})
+            end, M.windowPresentationReady, {
+                displayLayout=topology, retryMiss=vertical and not automatic,
+                -- The first hover can be sent as soon as the guard can receive
+                -- it. Avoid an extra run-loop turn on the manual vertical path.
+                onReady=vertical and not automatic and function(c) pending.controller = c end or nil,
+            })
             if not started then
                 M._pendingSpan = nil
                 if action == "fullspan" and not preserveMembership then M.endFullSpanMode(win) end
@@ -529,6 +534,7 @@ local function apply(win, frame, action, dragBase, origin, options)
                 return notice("跨屏拖动未能启动，已恢复原位置")
             end
             pending.controller = controller
+            if M._pendingSpan ~= pending then return pending.record.succeeded, pending.record.detail end
             return true, "pending"
         end
         win:setFrame(previousFrame, 0)
