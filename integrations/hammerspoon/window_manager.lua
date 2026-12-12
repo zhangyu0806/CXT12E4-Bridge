@@ -520,6 +520,7 @@ local function apply(win, frame, action, dragBase, origin, options)
                 end
             end, M.windowPresentationReady, {
                 displayLayout=topology, retryMiss=vertical and not automatic,
+                hideCursor=action == "fullspan" and (not automatic or options.maintenance),
                 -- The first hover can be sent as soon as the guard can receive
                 -- it. Avoid an extra run-loop turn on the manual vertical path.
                 onReady=vertical and not automatic and function(c) pending.controller = c end or nil,
@@ -1607,7 +1608,7 @@ local function maintainSpan(win)
         time = now, windowID = id, attempt = state.attempts }
     M.lastAction = record
     local ok, result, detail = pcall(apply, win, target, action, base, nil,
-        { automatic = true, repair = true })
+        { automatic = true, repair = true, maintenance = true })
     if not ok then
         record.succeeded, record.detail = false, tostring(result)
         hs.printf("[window_manager] Span maintenance failed: %s", tostring(result))
@@ -1656,6 +1657,7 @@ function M.stop(preserveMenuMode)
         M._pendingSpan.quiet = true
         M._pendingSpan.controller.cancel("窗口配置已停止")
     end
+    if spanDrag.flushCursor then spanDrag.flushCursor() end
     if not preserveMenuMode then menuMode.stop() end
     for _, hotkey in ipairs(M._hotkeys) do hotkey:delete() end
     M._hotkeys = {}

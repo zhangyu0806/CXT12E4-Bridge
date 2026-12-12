@@ -4,7 +4,7 @@
 
 2026-12-12 优化三键 + A。左侧两屏都不是主显示器时，铺满和恢复只调整当前窗口，保留主屏菜单栏。左侧包含主显示器时，仍会隐藏菜单栏，最后一个占用菜单栏的窗口退出后恢复原设置。切换标签时的跨屏保持和整套布局撤销都继续有效。
 
-按一次并松开组合键。应用若限制跨屏尺寸，Hammerspoon 会短暂借用鼠标拖动窗口边缘。拖动过程中仍会确认窗口、焦点和按键状态。收到松开鼠标键的回执后会尽快检查尺寸，确认铺满就归还鼠标。若你已移动鼠标，指针留在你选择的位置。
+按一次并松开组合键。应用若限制跨屏尺寸，Hammerspoon 会短暂借用鼠标拖动窗口边缘。安装下方可选扩展后，三键 + A 和已登记的跨屏铺满窗口自动恢复时，会在移动前隐藏指针，松开鼠标键并检查尺寸后将指针送回原位，再显示。中途手动接管鼠标，指针会在你选择的位置显示。按 Esc 可取消。直接调整尺寸和普通分屏不会隐藏指针。
 
 同一个窗口再次展开时，如果上边和左右边已经对齐，可直接从当前底边展开，减少停在上屏的时间。若收到松开回执、连续检查确认窗口完全没变且焦点和鼠标都没被接管，手动触发的上下双屏铺满最早可在松开约 100 毫秒后准备补试。最多补试一次。若窗口在等待时已铺满，就跳过第二次拖动。真正拔插或重排显示器仍会中止拖动。
 
@@ -36,6 +36,16 @@
    ```
 
    该工具只读取主显示器的菜单栏顶部占用高度，不激活应用。源文件随包提供，生成的二进制不进仓库。
+
+   **可选：隐藏模拟拖动时的指针**。在本目录运行以下命令。示例假定 Hammerspoon 位于 `/Applications`。请使用本机 Hammerspoon 自带的 LuaSkin 编译，更新 Hammerspoon 后若扩展无法加载，请重新编译。
+
+   ```sh
+   xcrun clang -Os -bundle -F/Applications/Hammerspoon.app/Contents/Frameworks \
+     -framework CoreGraphics -framework CoreFoundation -framework LuaSkin \
+     helpers/span_cursor.c -o "$HOME/.hammerspoon/helpers/span_cursor.so"
+   ```
+
+   扩展使用 macOS 非公开的 WindowServer 接口，仅临时调整 Hammerspoon 自己的后台指针控制，结束后恢复。系统更新可能影响兼容性。扩展缺失或无法启用时，原有拖动仍可用，指针可能可见。正常归位后约 25 毫秒重新显示，独立线程在约 1.5 秒后兜底释放。若要停用，移走 `helpers/span_cursor.so` 并重新加载配置。
 
 4. 将 `workspace_layouts.example.json` 复制为 `~/.hammerspoon/workspace_layouts.json`。在 Hammerspoon Console 执行以下只读命令，找到本机显示器 UUID 和坐标：
 

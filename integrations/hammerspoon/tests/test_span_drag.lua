@@ -27,6 +27,93 @@ local function untilPosted(e,kind,count)
  for _=1,600 do if seen() then return end;e:advance(.001) end
  error('timed out waiting for '..kind)
 end
+-- Simulate the native cursor lease independently of the mock mouse. Record
+-- visibility at every warp and the exact position at which it reappeared.
+local function masked(opts)
+ local e,w,drag=start(opts)
+ local c={hide=0,show=0,warps={},hidden=false}
+ drag.acquireCursor=function()
+  assert(not c.hidden);c.hide=c.hide+1;c.hidden=true
+  return function()
+   c.show=c.show+1;c.hidden=false
+   c.at=hs.mouse.absolutePosition();c.last=e.mouseEvents[#e.mouseEvents]
+  end
+ end
+ local move=hs.mouse.absolutePosition
+ hs.mouse.absolutePosition=function(p)
+  if p then c.warps[#c.warps+1]={hidden=c.hidden,x=p.x,y=p.y} end
+  return move(p)
+ end
+ return e,w,drag,c
+end
+test('manual A hides before first warp and reveals only after returning',function()
+ local e,w,drag,c=masked();e.flags={cmd=true};e:advance(.2)
+ assert(c.hide==0 and #c.warps==0)
+ e.flags={};untilPosted(e,'up',1);e:advance(.012)
+ assert(drag.lastRun.ok and c.hidden and #c.warps==2)
+ assert(c.warps[1].hidden and c.warps[2].hidden and c.warps[2].x==400)
+ e:advance(.03);assert(c.hide==1 and c.show==1 and c.last=='up' and c.at.y==300)
+ assert(e.wm.dispatch('a',w));e:advance(.25);assert(c.hide==1 and c.show==1);e:close()
+end)
+test('the retry stays under one cursor lease',function()
+ local e,w,drag,c=masked({requiredHoverTime=.09});untilPosted(e,'move',2)
+ assert(c.hide==1 and c.hidden and c.show==0)
+ e:advance(.45);assert(drag.lastRun.retried and drag.lastRun.ok and c.show==1 and not c.hidden)
+ assert(c.at.x==400 and c.at.y==300);e:close()
+end)
+test('real pointer takeover before down never warps back',function()
+ local e,w,drag,c=masked();untilPosted(e,'move',1);e:sendMouse('move',{x=900,y=211})
+ assert(c.show==1 and not c.hidden and c.at.x==900 and #c.warps==1)
+ e:advance(.2);assert(not e.dragStart and c.show==1);e:close()
+end)
+test('real pointer takeover during drag releases before revealing',function()
+ local e,w,drag,c=masked();untilPosted(e,'down',1);e:sendMouse('move',{x=809,y=521})
+ assert(c.last=='up' and c.show==1 and not c.hidden and c.at.y==521)
+ e:advance(.3);assert(c.show==1 and #c.warps==1);e:close()
+end)
+test('pointer takeover while verifying cancels automatic repositioning',function()
+ local e,w,drag,c=masked({deferOwnUp=true});untilPosted(e,'up',1)
+ e:sendMouse('move',{x=600,y=632});assert(c.show==1 and c.at.y==632)
+ e:advance(.2);assert(drag.lastRun.ok and #c.warps==1 and c.show==1);e:close()
+end)
+test('Escape during drag releases before cursor restoration',function()
+ local e,w,drag,c=masked();untilPosted(e,'down',1);e.escape();e:advance(.05)
+ assert(c.show==1 and c.last=='up' and c.at.x==400 and not c.hidden and not drag.lastRun.ok);e:close()
+end)
+test('timeout and display removal both balance the hide count',function()
+ for _,unplug in ipairs({false,true})do
+  local e,w,drag,c=masked({deferOwnDown=true});untilPosted(e,'down',1)
+  if unplug then e:changeScreens({e.screens[1],e.screens[3]})end
+  e:advance(1.4);assert(not drag.lastRun.ok and c.show==1 and not c.hidden);e:close()
+ end
+end)
+test('shutdown drains both active and deferred cursor releases exactly once',function()
+ for _,kind in ipairs({'down','up'})do
+  local e,w,drag,c=masked();untilPosted(e,kind,1)
+  if kind=='up' then e:advance(.009);assert(drag.lastRun.ok and c.hidden) end
+  e:close();assert(c.show==1 and not c.hidden);e:advance(.2);assert(c.show==1)
+ end
+end)
+test('failed cursor extension leaves the normal drag usable',function()
+ local e,w,drag,c=masked();drag.acquireCursor=function()error('unavailable')end
+ e:advance(.25);assert(drag.lastRun.ok and c.hide==0 and c.show==0 and e.mouse.x==400);e:close()
+end)
+test('an exception while warping never leaves a hidden cursor',function()
+ local e,w,drag,c=masked();local move=hs.mouse.absolutePosition
+ hs.mouse.absolutePosition=function(p)if p then error('warp failed')end;return move()end
+ e:advance(.25);assert(not drag.lastRun.ok and c.hide==1 and c.show==1 and not c.hidden);e:close()
+end)
+test('a registered fullspan repair also hides and restores the pointer',function()
+ local e,w,drag,c=masked();e:advance(.3);assert(c.show==1)
+ w.frameValue.h=1080;e:emit(w,'title');e:advance(.65)
+ assert(w:frame().h>2100 and c.hide==2 and c.show==2 and c.at.x==400);e:close()
+end)
+test('ordinary single-screen placement never hides the cursor',function()
+ local e=mock.environment({realDrag=true});local w=e:window(1,false);e.focused=w
+ local n=0;package.loaded.window_span_drag.acquireCursor=function()n=n+1 end
+ assert(e.wm.dispatch('left',w));e:advance(.2)
+ assert(n==0 and #e.mouseEvents==0);e:close()
+end)
 test('fast release keeps the full hover but returns the pointer within 10 ms of up',function()
  local e,w,drag=start({requiredHoverTime=.059})
  untilPosted(e,'up',1)

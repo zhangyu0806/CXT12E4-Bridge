@@ -3,6 +3,40 @@
 local M = {}
 local dragEventTag = 0x574D5350 -- shared with window_manager's real-mouse guard
 
+-- Optional local build. Missing or incompatible helpers leave dragging intact.
+if hs.configdir and package.loadlib then
+    local ok, acquire = pcall(function()
+        local open = package.loadlib(hs.configdir .. "/helpers/span_cursor.so", "luaopen_span_cursor")
+        if open then return open() end
+    end)
+    if ok and type(acquire) == "function" then M.acquireCursor = acquire end
+end
+
+-- AppKit can still be finishing a live resize when the pointer is warped
+-- back. Showing in the same turn can leave the resize cursor hidden until
+-- focus changes. Defer only the reveal, never completion of the window action.
+local pendingReveal
+local function takeReveal()
+    local p = pendingReveal
+    pendingReveal = nil
+    if p and p.timer then pcall(function() p.timer:stop() end) end
+    return p and p.release
+end
+
+function M.flushCursor()
+    local release = takeReveal()
+    if release then pcall(release) end
+end
+
+local function revealAfterWarp(release)
+    local p = {release=release}
+    pendingReveal = p
+    local ok, timer = pcall(hs.timer.doAfter, .025, function()
+        if pendingReveal == p then M.flushCursor() end
+    end)
+    if ok and timer then p.timer = timer else M.flushCursor() end
+end
+
 function M.start(win, base, target, done, presented, options)
     options = options or {}
     local displayLayout = options.displayLayout
@@ -21,12 +55,37 @@ function M.start(win, base, target, done, presented, options)
         return win:id() == id and win:pid() == pid
     end
 
+    local function showCursor(afterWarp)
+        local release = state.releaseCursor
+        state.releaseCursor = nil
+        if not release then return end
+        if afterWarp then revealAfterWarp(release) else pcall(release) end
+    end
+
+    local function returnPointer(interrupted)
+        if state.mouse and not state.restorationUnsafe and not interrupted then
+            local restored = pcall(hs.mouse.absolutePosition, state.mouse)
+            return showCursor(restored)
+        end
+        showCursor()
+    end
+
     local function post(kind, point)
         -- Posting a move alone can leave the physical cursor behind, causing
         -- repeated hover attempts. Position it once before
         -- queuing the tagged hover; down still waits for acknowledgement and
         -- verifies the actual pointer, focus and window presentation.
-        if kind == types.mouseMoved then hs.mouse.absolutePosition(point) end
+        if kind == types.mouseMoved then
+            -- One lease covers all moves and a possible retry. Never hide
+            -- while waiting for keys or while trying a normal AX resize.
+            if options.hideCursor and M.acquireCursor and not state.releaseCursor then
+                local ok, release = pcall(function() return takeReveal() or M.acquireCursor() end)
+                if ok and type(release) == "function" then
+                    state.releaseCursor, state.usedCursorGuard = release, true
+                end
+            end
+            hs.mouse.absolutePosition(point)
+        end
         local item = event.newMouseEvent(kind, point, {})
             :setProperty(event.properties.eventSourceUserData, dragEventTag)
         item:timestamp(hs.timer.absoluteTime())
@@ -79,18 +138,20 @@ function M.start(win, base, target, done, presented, options)
         if state.finished then return end
         local finalState = controller.diagnostics()
         state.finished = true
-        if state.timer then state.timer:stop() end
-        if state.watcher then state.watcher:stop() end
-        if state.escape then state.escape:delete() end
+        if state.timer then pcall(function() state.timer:stop() end) end
+        if state.watcher then pcall(function() state.watcher:stop() end) end
+        if state.escape then pcall(function() state.escape:delete() end) end
         -- Always release a button we pressed, including when callbacks fail.
         if state.down then
-            local releasePoint = reason == "user-interrupted" and hs.mouse.absolutePosition() or state.point
+            local releasePoint = state.point
+            if reason == "user-interrupted" then
+                local read, point = pcall(hs.mouse.absolutePosition)
+                if read and point then releasePoint = point end
+            end
             pcall(post, types.leftMouseUp, releasePoint)
             state.down = false
         end
-        if state.mouse and not state.restorationUnsafe and reason ~= "user-interrupted" then
-            pcall(hs.mouse.absolutePosition, state.mouse)
-        end
+        returnPointer(reason == "user-interrupted")
         local valid, exists = pcall(alive)
         local actual = valid and exists and (verifiedFrame or win:frame()) or nil
         M.lastRun = { ok = ok, duration = clock() - startedAt, windowID = id, retried = state.retried,
@@ -98,7 +159,7 @@ function M.start(win, base, target, done, presented, options)
             cancelledPhase = not ok and finalState.phase or nil, lastPost = finalState.lastPost,
             hoverStartedAt=finalState.hoverStartedAt, positionAcknowledgedAt=finalState.positionAcknowledgedAt,
             lastPointerMotionAt=finalState.lastPointerMotionAt, rehoverCount=finalState.rehoverCount,
-            restorationUnsafe=finalState.restorationUnsafe }
+            restorationUnsafe=finalState.restorationUnsafe, usedCursorGuard=state.usedCursorGuard }
         done(ok, actual, reason)
     end
 
@@ -133,7 +194,7 @@ function M.start(win, base, target, done, presented, options)
 
     function controller.mouseMoved()
         if state.finished or state.down then return end
-        if state.retried and state.phase ~= "verifying" then
+        if (state.releaseCursor or state.retried) and state.phase ~= "verifying" then
             return finish(false, "user-interrupted")
         end
         if state.hoverStartedAt then
@@ -146,7 +207,7 @@ function M.start(win, base, target, done, presented, options)
         -- Before mouse-down this is ordinary pointer movement, not a window
         -- edit. After mouse-up the user owns the pointer again: do not warp it
         -- back merely because AX frame verification is still outstanding.
-        if state.phase == "verifying" then state.mouse = nil
+        if state.phase == "verifying" then state.mouse = nil; showCursor()
         elseif state.mouse then state.mouse = hs.mouse.absolutePosition() end
     end
 
@@ -283,6 +344,10 @@ function M.start(win, base, target, done, presented, options)
             if state.phase == "settling" or state.phase == "hovering" then
                 -- No button has been pressed yet; let the user's shortcut
                 -- finish and resume the same fast drag after release.
+                if state.releaseCursor then
+                    returnPointer(false)
+                    state.hoverStartedAt, state.mouse = nil, nil
+                end
                 state.phase, state.since = "waiting", now
                 state.positionTimestamp, state.positionAcknowledgedAt = nil, nil
                 return
@@ -342,6 +407,7 @@ function M.start(win, base, target, done, presented, options)
             local point = hs.mouse.absolutePosition()
             if math.abs(point.x-state.point.x)>1 or math.abs(point.y-state.point.y)>1 then
                 state.restorationUnsafe = true
+                if state.releaseCursor then return finish(false, "user-interrupted") end
                 if (state.rehoverCount or 0) >= 2 then
                     return finish(false, "跨屏鼠标定位未能稳定，请重试")
                 end
