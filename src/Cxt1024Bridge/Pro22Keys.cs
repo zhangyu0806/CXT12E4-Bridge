@@ -95,6 +95,18 @@ namespace Cxt1024Bridge
             return i == 4 ? "*" : i == 5 ? "/" : Digit[i] >= 0 ? Digit[i].ToString() : "";
         }
 
+        internal static DesktopShortcut ClipboardShortcut(int layer, int slot, string process)
+        {
+            const DesktopShortcutModifiers ctrl = DesktopShortcutModifiers.Control;
+            const DesktopShortcutModifiers ctrlAlt = ctrl | DesktopShortcutModifiers.Alt;
+            if (slot == 1) return new DesktopShortcut(Vk.C, ctrlAlt, false, "PixPin screenshot");
+            if (slot != 2) return null;
+            // PixPin can take foreground during capture. Never stack a pin on the overlay.
+            if (string.Equals(process, "PixPin", StringComparison.OrdinalIgnoreCase)) return null;
+            return layer == 1 ? new DesktopShortcut(Vk.V, ctrl, false, "Paste at current focus")
+                              : new DesktopShortcut(Vk.V, ctrlAlt, false, "PixPin pin");
+        }
+
         private void Tap(int i, int layer)
         {
             if (Numeric) { _fire("number", i); return; }
@@ -126,6 +138,7 @@ namespace Cxt1024Bridge
                 else if (valueText.Length == 1) InputSender.TypeText(valueText);
                 return;
             }
+            double deadline = WindowsControllerClock.Now + 0.5;
             EnqueueForContext(window, generation, delegate
             {
                 if (kind == "task") SwitchTask(value);
@@ -135,8 +148,14 @@ namespace Cxt1024Bridge
                 {
                     switch (value)
                     {
-                        case 1: InputSender.Chord(Vk.C, Vk.LeftControl, Vk.LeftAlt); break;
-                        case 2: InputSender.Chord(Vk.V, Vk.LeftControl, Vk.LeftAlt); break;
+                        case 1:
+                        case 2:
+                            // Do not turn plain paste into a global hotkey if a modifier is held.
+                            if (value == 2 && layer == 1 && (!InputSender.WaitForKeyRelease(Vk.Alt, 80) ||
+                                !InputSender.WaitForKeyRelease(Vk.Shift, 0))) return;
+                            ExecuteDesktopShortcut(layer, Pro22Keys.ClipboardShortcut(layer, value,
+                                ForegroundResolver.Capture().ProcessName), window, generation, deadline);
+                            break;
                         case 3: InputSender.Tap(Vk.End); break;
                         case 4: InputSender.Tap(Vk.PageDown); break;
                         case 5: InputSender.Tap(Vk.Home); break;

@@ -38,7 +38,22 @@ namespace Cxt1024Bridge
             {
                 keys.Update(1<<key,0,1); keys.Update(0,40,1); expect("task" + (Array.IndexOf(digits,key)+1));
             }
+            var prt = Pro22Keys.ClipboardShortcut(1,1,"ChatGPT");
+            var scr = Pro22Keys.ClipboardShortcut(1,2,"ChatGPT");
+            Check(prt.Key == Vk.C && prt.Modifiers == (DesktopShortcutModifiers.Control | DesktopShortcutModifiers.Alt)
+                && !prt.IsCopyQ, "PRT Ctrl+Alt+C");
+            Check(scr.Key == Vk.V && scr.Modifiers == DesktopShortcutModifiers.Control && !scr.IsCopyQ,
+                "SCR Ctrl+V, no pin, refocus or submit");
+            Check(Pro22Keys.ClipboardShortcut(0,2,"PixPin") == null, "no recursive pins");
+            Check(Pro22Keys.ClipboardShortcut(0,2,"browser").Modifiers == prt.Modifiers, "other work layers unchanged");
             int fn = 1<<17;
+            foreach (int key in new[] {1,2})
+            {
+                keys.Update(1<<key,0,1); keys.Update(0,60,1); expect("left"+key);
+                keys.Update(fn,0,1); keys.Update(fn | 1<<key,50,1); keys.Update(0,110,1);
+                expect("taskbar"+(key+9));
+                keys.Update(1<<key,0,1); keys.Cancel(); keys.Update(0,100,0); expect("");
+            }
             foreach (int key in new[]{ 4,5,21,18,10 })
             {
                 keys.Update(fn,10,1); keys.Update(fn | 1<<key,150,1); keys.Update(fn,210,1); keys.Update(0,890,1);

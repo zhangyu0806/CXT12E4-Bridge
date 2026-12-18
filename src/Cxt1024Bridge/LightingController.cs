@@ -132,7 +132,7 @@ namespace Cxt1024Bridge
             long retryAfter = 0;
             while (true)
             {
-                _changed.WaitOne(500);
+                _changed.WaitOne(pro.WaitMilliseconds(clock.ElapsedMilliseconds));
                 if (_stopping)
                     break;
 
@@ -178,7 +178,7 @@ namespace Cxt1024Bridge
                         pro.Update(device, cycleStarted,
                             device.Is22Config
                                 ? ProLighting.Colors22(taskStates, taskPresent, terminalStates, terminalPresent, _numeric)
-                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle);
+                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle, layer);
                         cachedDevice = device;
                         lastSuccess = 0;
                         continue;

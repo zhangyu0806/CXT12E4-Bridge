@@ -57,6 +57,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 @media(max-width:900px){.layers{grid-template-columns:repeat(4,1fr)}.preview{grid-template-columns:1fr}.detail{padding:14px}.knobs a{max-width:70px}.knobs a:nth-child(n+3){max-width:120px}.knobs a:last-child{max-width:145px}}
 @media(max-width:640px){main{margin:10px auto 28px;width:96%}.card{padding:12px}.grid2{grid-template-columns:1fr}.board{padding:8px;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}.knobs{display:none}.cap{padding:6px 4px 9px;min-height:66px;border-radius:7px}.cap small{font-size:10px}.cap span{font-size:11px}.cap strong{font-size:13px}.dot{width:8px;height:8px}.head{padding:20px 3px 14px}.head p{font-size:13px}.layers button{padding:7px;font-size:12px}.section-nav.four a{padding:5px 1px;font-size:12px}.layers small{margin-bottom:1px}.preview{gap:12px}.mode{width:100%}.mode button{flex:1}th,td{padding:7px 3px;font-size:12px}.manual-heading .manual-print{display:none}}
 @media print{.manual-selector,.manual-print,.head .pill,footer{display:none}.card,.board,table{break-inside:avoid}.card{margin:6px 0}*{print-color-adjust:exact}main{width:100%;margin:0}.layers button:not([aria-pressed=true]){display:none}.layers{display:block}}
+@media (prefers-reduced-motion:no-preference){.layer-pulse .dot{animation:layer-pulse 1.5s steps(1,end) infinite}@keyframes layer-pulse{0%{background:#ff00d8}14%,100%{background:var(--led)}}}
 </style>
 </head>
 <body>
@@ -75,7 +76,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <div class="preview"><div class="board" id="board" aria-label="22 个按键和四个旋钮"></div>
 <aside class="detail" id="detail" aria-live="polite"></aside></div>
 <div class="legend" id="legend"></div>
-<p class="note">灯色为示例。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
+<p class="note">灯色为示例，粉色短闪指示当前层。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
 </section>
 <div class="grid2">
 <section class="card"><h2>工作模式 · FN 组合</h2>
@@ -92,8 +93,10 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <section class="card" id="knobs"><div class="split"><h2>旋钮</h2><span class="badge" id="dialLayer"></span></div>
 <table><thead><tr><th>位置</th><th>逆时针</th><th>按下</th><th>顺时针</th></tr></thead><tbody id="enc"></tbody></table>
 <p class="note">旋钮按应用自动切层，NUM 不改变旋钮动作。显示默认配置，本机分层设置中的自定义动作优先。</p></section>
-<section class="card"><h2>什么时候绿灯会变白</h2>
-<ul><li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
+<section class="card"><h2>层号和任务灯</h2>
+<ul><li>启用层号提示后，数字 1–8 中对应当前层的一键约每 1.5 秒短闪粉色，约 0.21 秒后恢复状态色。Codex 闪 1，终端闪 2，通用层闪 8。数字模式同样提示层号。数字 9 只显示任务状态。</li>
+<li>Codex 工作模式短按 PRT 发 Ctrl+Alt+C 调用 PixPin。SCR 直接发 Ctrl+V，在当前焦点粘贴，不移动焦点、不自动发送。PixPin 自己在前台时忽略 SCR，避免反复贴图。</li>
+<li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
 <li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。无会话或编号重复时该位置熄灭。如果只有 01–06 在线，ALT 和 FN 要等 07、08 会话启动后才亮。</li>
 <li>完成未读亮绿，通过对应键成功打开后转白。等待回答保持黄色，数字输入不确认已读。未完成、切换失败或新一轮任务不会被提前标成已读。</li>
 <li>＊、／、0、回车和空闲状态灯使用相同的白光亮度。NUM 工作时同亮，数字模式亮紫灯。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
@@ -101,8 +104,9 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
 <li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
 <li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
+<li>可选层号提示只用于 22E4 Pro。备份后，选用空闲的 6 号自定义静态灯效，命名为 <code>CXT 22E4 Pulse</code>，使用非零亮度，保留 7 号为全局灯效。不要覆盖已有方案。未配置时只显示状态。取消提示时先关闭 Bridge，再改掉 6 号的名称。</li>
 <li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
-<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.2">22E4 Pro 专用发布页</a></footer>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.3">22E4 Pro 专用发布页</a></footer>
 </main>
 <script>
 'use strict';
@@ -127,6 +131,8 @@ function keyInfo(i,profile,num) {
   if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'工作模式',badge:'模式切换',hold,chord};
   if(s) {
     name=num?calc[s]:short[s];info=num?(s===4?'Tab 跳到下一格':s===7?'删除前一个字符':'输入 '+calc[s]):nav[s];
+    if(!num && l===1 && s===1) info='Ctrl + Alt + C · 调用 PixPin 截图';
+    if(!num && l===1 && s===2) {name='直接粘贴';info='Ctrl + V · 在当前焦点粘贴，不切换焦点，不发送。';}
     hold=t;lamp=tmux[s];badge='tmux 0'+s;
     if(!num && s<=2) chord='FN + '+caps[i]+' 切到任务栏第 '+(s+9)+' 位';
     if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
@@ -157,6 +163,7 @@ function render(){
     const k=keyInfo(i,layer,numeric),el=get('k'+i);
     el.setAttribute('aria-pressed',i===selected);
     el.innerHTML='<strong>'+caps[i]+led(k.lamp)+'</strong><small>'+(k.badge||'&nbsp;')+'</small><span>'+k.name+'</span>';
+    el.classList.toggle('layer-pulse', caps[i]===String(layer.n));
     el.title=caps[i]+' · '+k.name+' '+k.hold;
     if(i===selected){
       get('detail').innerHTML='<h3>'+caps[i]+' · '+k.name+'</h3><span class="badge">'+(k.badge||'快捷操作')+'</span>'+

@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Cxt1024Bridge
 {
-    // USB 12E4 Pro and 22E4 Pro, stock protocol 3. Never send legacy VIA/QMK lighting commands.
+    // USB Pro, stock protocol 3. The ordinary 12E4 lighting protocol never runs here.
     // A named, globally selected slot is the user's opt-in. The Hub owns its
     // binding and brightness. Only the LED colors belong to the Bridge.
     internal sealed class ProLighting
@@ -113,21 +113,21 @@ namespace Cxt1024Bridge
                 global[10] == 1 && global[11] == Slot;
         }
 
-        private byte[] ReadSlot()
+        private byte[] ReadSlot(byte slot = Slot)
         {
             var data = new byte[96];
             for (byte offset = 0; offset < data.Length; offset += ChunkSize)
             {
-                byte[] reply = Request(0x1F, 0x26, Slot, offset);
-                CheckChunk(reply, offset);
+                byte[] reply = Request(0x1F, 0x26, slot, offset);
+                CheckChunk(reply, slot, offset);
                 Buffer.BlockCopy(reply, 5, data, offset, ChunkSize);
             }
             return data;
         }
 
-        private static void CheckChunk(byte[] reply, int offset)
+        private static void CheckChunk(byte[] reply, byte slot, int offset)
         {
-            if (reply[2] != Slot || reply[3] != offset || reply[4] != 0)
+            if (reply[2] != slot || reply[3] != offset || reply[4] != 0)
                 throw new IOException("Pro did not confirm the lighting chunk.");
         }
 
@@ -155,20 +155,76 @@ namespace Cxt1024Bridge
             // every update, including reconnects, retries, and process restarts.
             if (colors.SequenceEqual(data.Skip(ColorOffset).Take(colors.Length))) return true;
             Buffer.BlockCopy(colors, 0, data, ColorOffset, colors.Length);
+            WriteSlot(Slot, data);
+            changed = true;
+            return true;
+        }
+
+        private void WriteSlot(byte slot, byte[] data)
+        {
             Array.Clear(data, 89, 7); // Firmware supplies checksum and revision on commit.
             for (byte offset = 0; offset < data.Length; offset += ChunkSize)
             {
                 var packet = new byte[4 + ChunkSize];
                 packet[0] = 0x1F;
                 packet[1] = 0x27;
-                packet[2] = Slot;
+                packet[2] = slot;
                 packet[3] = offset;
                 Buffer.BlockCopy(data, offset, packet, 4, ChunkSize);
-                CheckChunk(Request(packet), offset);
+                CheckChunk(Request(packet), slot, offset);
             }
-            if (!ReadSlot().Take(89).SequenceEqual(data.Take(89)))
-                throw new IOException("12E4 Pro lighting readback mismatch.");
-            changed = true;
+            if (!ReadSlot(slot).Take(89).SequenceEqual(data.Take(89)))
+                throw new IOException("Pro lighting readback mismatch in slot " + slot);
+        }
+
+        // Reserved separately, only on a 22E4 with explicit opt-in. The active
+        // effect is volatile. The global binding always remains on slot 7.
+        private const byte PulseSlot = 6, BaseEffect = 51 + Slot, PulseEffect = 51 + PulseSlot;
+        private static readonly byte[] PulseName = Encoding.ASCII.GetBytes("CXT 22E4 Pulse".PadRight(16, '\0'));
+
+        private int ActiveEffect()
+        {
+            byte[] r = Request(8, 3, 2);
+            if (r[1] != 3 || r[2] != 2) throw new IOException("Cannot read the 22E4 active effect.");
+            return r[3];
+        }
+
+        private void SelectTemporaryEffect(byte effect)
+        {
+            // RGB matrix channel 3, effect 2. Never send a lighting save (9).
+            byte[] r = Request(7, 3, 2, effect);
+            if (r[1] != 3 || r[2] != 2 || ActiveEffect() != effect)
+                throw new IOException("22E4 temporary effect was not confirmed.");
+        }
+
+        internal bool Pulse22(int layer, byte[] colors, Action dwell)
+        {
+            if (!_is22 || layer < 0 || layer > 7 || colors == null || colors.Length != 66 || !Selected())
+                return false;
+            byte[] normal = ReadSlot(), pulse = ReadSlot(PulseSlot);
+            if (!Name22.SequenceEqual(normal.Take(16)) || normal[16] != 1 || normal[83] != 0 || normal[88] == 0 ||
+                !PulseName.SequenceEqual(pulse.Take(16)) || pulse[16] != 1 || pulse[83] != 0 || pulse[88] == 0 ||
+                !colors.SequenceEqual(normal.Skip(ColorOffset).Take(66))) return false;
+            int active = ActiveEffect();
+            if (active == PulseEffect) SelectTemporaryEffect(BaseEffect); // recover after an interrupted pulse
+            else if (active != BaseEffect) return false;
+
+            int key = Array.IndexOf(Pro22Keys.Digit, layer == 0 ? 8 : layer);
+            int pos = ColorOffset + 3 * Led22(key);
+            byte[] target = (byte[])normal.Clone();
+            PulseName.CopyTo(target, 0);
+            target[pos] = 219; target[pos + 1] = target[pos + 2] = 255;
+            if (!target.Take(89).SequenceEqual(pulse.Take(89))) WriteSlot(PulseSlot, target);
+            try
+            {
+                SelectTemporaryEffect(PulseEffect);
+                dwell();
+            }
+            finally
+            {
+                try { SelectTemporaryEffect(BaseEffect); }
+                catch (IOException) { SelectTemporaryEffect(BaseEffect); }
+            }
             return true;
         }
     }
@@ -185,11 +241,29 @@ namespace Cxt1024Bridge
         private string _status;
         private string _model;
 
-        internal void Update(HidDeviceInfo device, long now, byte[] colors, bool idle)
+        private int _stableLayer = -1, _reportedLayer = -1, _pulseFailures;
+        private long _nextPulse, _pulseBackoff;
+
+        internal int WaitMilliseconds(long now)
+        {
+            long remaining = _nextPulse - now;
+            return remaining > 0 && remaining < 500 ? (int)remaining : 500;
+        }
+
+        internal void Update(HidDeviceInfo device, long now, byte[] colors, bool idle, int layer)
         {
             _model = device.Is22Config ? "22E4 Pro" : "12E4 Pro";
-            if (now < _nextAttempt || (now < _nextCheck && _confirmed != null &&
-                idle == _preview && (idle || colors.SequenceEqual(_confirmed)))) return;
+            int requested = device.Is22Config && Pro22Input.Attached && !idle ? layer : -1;
+            if (requested != _stableLayer)
+            {
+                _stableLayer = requested;
+                // Coalesce transient focus changes, including the screenshot overlay.
+                _nextPulse = requested < 0 ? 0 : now + 700;
+            }
+            bool pulseDue = requested >= 0 && now >= _nextPulse && now >= _pulseBackoff && _pulseFailures < 2;
+            bool syncDue = now >= _nextCheck || _confirmed == null || idle != _preview ||
+                (!idle && !colors.SequenceEqual(_confirmed));
+            if (now < _nextAttempt || (!syncDue && !pulseDue)) return;
 
             _nextAttempt = now + 5000; // also back off on a timeout or rejected write
             Process[] hubs = Process.GetProcessesByName("CXT Hub");
@@ -205,13 +279,13 @@ namespace Cxt1024Bridge
             // One retry allows recovery from an interrupted transfer. Keep probing
             // the device but never repeatedly save a rejected frame.
             if (_lastAttempt == null || !colors.SequenceEqual(_lastAttempt)) _failures = 0;
-            bool changed;
+            bool changed = false;
             bool writing = false;
             using (var session = new HidSession(device))
             {
                 var protocol = new ProLighting(delegate(byte[] packet)
                 {
-                    if (!writing && packet[0] == 0x1F && packet[1] == 0x27)
+                    if (!writing && packet[0] == 0x1F && packet[1] == 0x27 && packet[2] == ProLighting.Slot)
                     {
                         if (_failures >= 2)
                         {
@@ -224,18 +298,46 @@ namespace Cxt1024Bridge
                     }
                     return session.ExchangeRaw(packet, 450);
                 }, device.Is22Config);
-                if (!protocol.Sync(colors, idle, _preview || _confirmed == null, out changed))
+                if (syncDue && !protocol.Sync(colors, idle, _preview || _confirmed == null, out changed))
                 {
                     Report(device.Is22Config ? "inactive: select static preset 7 named CXT 22E4 Bridge on stock v2.0.3" : "inactive: select static preset 7 named CXT Bridge on stock v3.0.3");
                     _confirmed = null;
                     return;
+                }
+                if (pulseDue)
+                {
+                    _nextPulse = now + 1500;
+                    try
+                    {
+                        // Only the lighting worker waits. No HID or timer work on the input path.
+                        if (protocol.Pulse22(layer, colors, delegate { System.Threading.Thread.Sleep(210); }))
+                        {
+                            _pulseFailures = 0;
+                            if (_reportedLayer != layer)
+                                Logger.Info("22E4 Pro layer pulse verified: L" + (layer == 0 ? 8 : layer));
+                            _reportedLayer = layer;
+                        }
+                        else
+                        {
+                            _reportedLayer = -1;
+                            _pulseBackoff = now + 30000;
+                            _nextCheck = 0;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _pulseFailures++;
+                        _pulseBackoff = now + 30000;
+                        _reportedLayer = -1;
+                        Logger.Error("22E4 Pro pulse suspended, retaining status lights", ex);
+                    }
                 }
             }
             if (!idle) _failures = 0;
             _confirmed = colors;
             _preview = idle;
             _nextAttempt = now + 500;
-            _nextCheck = now + 15000;
+            if (syncDue) _nextCheck = now + 15000;
             Report(idle ? "idle preview" : "Codex and tmux status lights active");
             if (changed) Logger.Info(_model + " LED colors updated and verified.");
         }

@@ -49,9 +49,23 @@ for (const [l,[work,num]] of keys.entries()){
     if(l===0)assert.equal(work[digits[i]].name,'任务 '+(i+1));
   }
   assert.deepEqual(sessions.map(x=>num[x].name),['+','-','=','Tab','(',')','退格','.']);
+  assert.equal(work[0].name,'PixPin 截图');
+  assert.equal(work[1].name,l===0?'直接粘贴':'PixPin 贴图');
+  if(l===0){
+    assert.match(work[0].info,/Ctrl \+ Alt \+ C/);
+    assert.match(work[1].info,/Ctrl \+ V/);
+    assert(!work[1].info.includes('Alt'));
+  }
   assert.equal(num[2].lamp,'数字模式');
   assert.equal(work[2].lamp,'工作模式');
   assert.match(js, /palette\[state\]\|\|'#ffffff'/);
   assert.match(js, /工作模式:'#ffffff',数字模式:'#b55bff'/);
 }
+const reference=JSON.parse(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.reference.json'),'utf8'));
+assert.deepEqual(reference.codexShortPress,{PRT:'Ctrl+Alt+C', SCR:'Ctrl+V'});
+const pulse=reference.lighting.layerPulse;
+assert.equal(pulse.slot,6);
+assert.equal(pulse.intervalMs,1500);
+assert.equal(pulse.durationMs,210);
+assert(page.includes(pulse.name) && page.includes('layer-pulse'));
 console.log('PASS: 22E4 Pro, 8 Windows profiles, 352 key previews, 4 encoders/layer, mode and hold semantics.');

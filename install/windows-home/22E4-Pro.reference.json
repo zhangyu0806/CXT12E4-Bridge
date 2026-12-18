@@ -83,6 +83,16 @@
     "mode": "static",
     "binding": "global",
     "brightness": 255,
+    "layerPulse": {
+      "optional": true,
+      "name": "CXT 22E4 Pulse",
+      "slot": 6,
+      "mode": "static",
+      "digits": [1, 2, 3, 4, 5, 6, 7, 8],
+      "intervalMs": 1500,
+      "durationMs": 210,
+      "hsv": [219, 255, 255]
+    },
     "whiteHSV": [0, 0, 255],
     "numIndicator": { "work": "white", "numeric": "purple" },
     "rows": [
@@ -172,5 +182,6 @@
       "Enter"
     ]
   ],
+  "codexShortPress": { "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V" },
   "holdMs": 650
 }
