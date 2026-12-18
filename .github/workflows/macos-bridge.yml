@@ -1,17 +1,36 @@
 name: macOS Bridge
 
 on:
+  # Manual parity tests read Windows C# sources and the WSL integration tests run here.
   push:
     branches: [main]
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'CONTRIBUTING.md'
+      - 'audit/**'
+      - 'spec/**'
+      - 'build.ps1'
+      - 'install/windows-home/**'
+      - '.github/workflows/windows-bridge.yml'
+      - '.github/workflows/hammerspoon.yml'
   pull_request:
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'CONTRIBUTING.md'
+      - 'audit/**'
+      - 'spec/**'
+      - 'build.ps1'
+      - 'install/windows-home/**'
+      - '.github/workflows/windows-bridge.yml'
+      - '.github/workflows/hammerspoon.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-bridge-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build-and-test:
