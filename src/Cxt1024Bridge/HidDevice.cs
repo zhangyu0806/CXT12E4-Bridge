@@ -19,6 +19,16 @@ namespace Cxt1024Bridge
         internal ushort OutputReportLength;
         internal ushort FeatureReportLength;
 
+        internal bool IsCxt12E4Pro
+        {
+            get
+            {
+                return VendorId == 0x5754 && ProductId == 0x12E4 &&
+                       UsagePage == 0xFFC0 && Usage == 0x00C1 &&
+                       InputReportLength == 33 && OutputReportLength == 33 && FeatureReportLength == 0;
+            }
+        }
+
         internal bool IsCxt1024Raw
         {
             get
@@ -110,7 +120,8 @@ namespace Cxt1024Bridge
                         // Inspect only this keyboard. Opening every HID interface on the
                         // machine can block on unrelated Bluetooth/vendor devices.
                         if (string.IsNullOrEmpty(path) ||
-                            path.IndexOf("vid_5754&pid_c401", StringComparison.OrdinalIgnoreCase) < 0)
+                            (path.IndexOf("vid_5754&pid_c401", StringComparison.OrdinalIgnoreCase) < 0 &&
+                             path.IndexOf("vid_5754&pid_12e4&mi_01#", StringComparison.OrdinalIgnoreCase) < 0))
                             continue;
                         HidDeviceInfo device = ReadDeviceInfo(path);
                         if (device != null)
@@ -177,6 +188,20 @@ namespace Cxt1024Bridge
                     NativeMethods.HidD_FreePreparsedData(preparsed);
                 }
             }
+        }
+
+        // Keep VIA, EEPROM, keymap and bootloader operations restricted to the original model.
+        internal static HidDeviceInfo FindLightingDevice()
+        {
+            HidDeviceInfo legacy = null, pro = null;
+            foreach (HidDeviceInfo device in Enumerate())
+            {
+                if (device.IsCxt1024Raw && legacy == null) legacy = device;
+                if (!device.IsCxt12E4Pro) continue;
+                if (pro != null) throw new InvalidOperationException("Multiple 12E4 Pro lighting interfaces.");
+                pro = device;
+            }
+            return pro ?? legacy;
         }
 
         internal static HidDeviceInfo FindCxt1024Raw()

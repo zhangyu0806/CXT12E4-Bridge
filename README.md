@@ -34,7 +34,7 @@ cd CXT12E4-Bridge
 
 ## Windows 安装
 
-要求 Windows 10/11 x64，以及系统的 .NET Framework 64 位 C# 编译器。键盘需先有本项目的兼容固件；Xbox 通过 USB 或蓝牙连接，并由 XInput 识别。安装器无需管理员权限。
+要求 Windows 10/11 x64，以及系统的 .NET Framework 64 位 C# 编译器。普通版键盘需有本项目的兼容固件，USB 12E4 Pro 按下方说明使用原厂 v3.0.3。Xbox 通过 USB 或蓝牙连接，并由 XInput 识别。安装器无需管理员权限。
 
 在 PowerShell 运行：
 
@@ -117,7 +117,9 @@ node tests/layer-profile-manual.test.js
 
 ## 固件与兼容性
 
-键盘目标为 QMK 的 `cxt_studio/12e4`。当前 Bridge 面向项目自定义固件的 USB 标识 `5754:c401`、固件版本 `0100`；原厂固件不能直接当作同一输入协议使用。构建 keymap、协议和恢复信息见 [固件说明](firmware/cxt12e4_chatgpt_bridge/README.md)。仓库不包含完整 QMK 源码；需在匹配硬件的 QMK 工作树中构建，桌面安装器不会执行刷写。
+**Windows · 12E4 Pro** 支持 USB `5754:12e4` 原厂 v3.0.3。使用 [Pro 设置说明](install/windows-home/README.md#12e4-pro) 配置 F13–F24 和专用静态灯效。Codex 和 tmux 未读亮绿，成功切入后转白。请勿给 Pro 刷普通版固件。
+
+**普通版** 的 QMK 目标为 `cxt_studio/12e4`。项目自定义固件的 USB 标识为 `5754:c401`、固件版本 `0100`；原厂固件不能直接当作同一输入协议使用。构建 keymap、协议和恢复信息见 [固件说明](firmware/cxt12e4_chatgpt_bridge/README.md)。仓库不包含完整 QMK 源码；需在匹配硬件的 QMK 工作树中构建，桌面安装器不会执行刷写。
 
 应用快捷键和辅助功能控件依赖应用版本、语言、焦点与权限。例如模型选择、Obsidian 命令、Notion 全宽菜单和通讯输入框识别都有适用范围。Windows 的 Obsidian 模板 / 大纲自动选择仍有旧版库路径依赖，不能自动识别任意库；可在分层设置中替换此动作。
 

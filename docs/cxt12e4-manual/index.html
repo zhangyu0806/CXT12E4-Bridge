@@ -348,10 +348,12 @@
     </section>
 
     <section class="section keyboard-only">
-      <div class="section-header"><h2>Codex 六任务状态灯</h2><p>所有层中，键1、2、3、5、6、7始终对应任务1–6并显示实时状态；当前层指示灯另外叠加显示。</p></div>
+      <div class="section-header"><h2>Codex 六任务状态灯</h2><p>所有层中，键1、2、3、5、6、7始终对应任务1–6并显示实时状态；普通版另有层指示灯。</p></div>
+      <p><strong>Windows · 12E4 Pro</strong>　USB 原厂 v3.0.3 可用，无需刷普通版固件。先在 CXT Hub 备份，设置第 0 层 F13–F24，在「灯效管理 → 自定义方案」将可专用的 7 号槽设为静态，取名 <code>CXT Bridge</code>。亮度调到非零，点「使用灯效」设为全局，取消本层单独的灯效绑定，再退出 CXT Hub。<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/README.md#12e4-pro">查看完整配置</a></p>
+      <p>Pro 上的任务、会话都用常亮状态色。L1 短按任务键，或长按 650 毫秒切到对应 tmux 会话，成功打开后该键由绿转白。Bridge 只在颜色变化时保存并回读专用方案。退出后可能保留最后一次颜色。在 CXT Hub 换用其他全局灯效即可停用。</p>
       <div class="status-grid">
         <div class="status" style="--status:#ffffff"><span class="status-light" style="border:1px solid #d0d5dd"></span><strong>白色 · 空闲 / 已查看</strong><small>已查看完成结果、尚未运行或手动停止；停止不算错误。</small></div>
-        <div class="status thinking" style="--status:#0000ff"><span class="status-light"></span><strong>深蓝动态 · 运行中</strong><small>亮度流动/闪烁，表示任务正在运行。</small></div>
+        <div class="status thinking" style="--status:#0000ff"><span class="status-light"></span><strong>蓝色 · 运行中</strong><small>普通版亮度流动，Pro 蓝色常亮。</small></div>
         <div class="status" style="--status:#00b000"><span class="status-light"></span><strong>深绿色 · 完成未查看</strong><small>通过 12E4 任务键或 Xbox 选择打开后转白。</small></div>
         <div class="status" style="--status:#ffb000"><span class="status-light"></span><strong>琥珀黄 · 等待输入</strong><small>正在等你的回答或操作；边工作边提问也亮黄。</small></div>
         <div class="status" style="--status:#ff0000"><span class="status-light"></span><strong>红色 · 出错</strong><small>任务明确失败；手动停止不会亮红灯。</small></div>
@@ -361,7 +363,7 @@
     </section>
 
     <section class="section keyboard-only">
-      <div class="section-header"><h2>层指示灯位置与颜色</h2><p>L1–L8依次在键1–8双呼吸；两组六个实时状态灯仍在所有层保留，提示结束后立即恢复被覆盖的任务或 session 状态。</p></div>
+      <div class="section-header"><h2>层指示灯位置与颜色（普通版）</h2><p>L1–L8依次在键1–8双呼吸；两组六个实时状态灯仍在所有层保留，提示结束后立即恢复被覆盖的任务或 session 状态。</p></div>
       <div class="layer-map" id="layerMap"></div>
     </section>
 
@@ -405,15 +407,15 @@
       <details>
         <summary>灯光与硬件备注</summary>
         <div class="detail-body"><ul>
-          <li>Windows全局键盘和鼠标连续40分钟没有输入时，Bridge会暂停灯光心跳，固件随后熄灭全部12颗灯；下一次真实键鼠输入后自动恢复当前任务、tmux和层提示状态，不影响快捷键。</li>
-          <li>Bridge 心跳中断约 3 秒后，固件会熄灭所有灯，避免保留错误状态。</li>
+          <li>Windows 连续 40 分钟没有键鼠输入时，普通版暂停心跳熄灯，Pro 请求临时暗屏。恢复输入后回到当前状态。</li>
+          <li>普通版自定义固件在 Bridge 心跳中断约 3 秒后熄灯。</li>
           <li>输入接收、日志和状态镜像已分开运行；输入钩子每10秒自动刷新。若再次出现“灯亮但按键无效”或短暂全灭，请保留发生时间，日志会记录输入收发与心跳延迟，便于定位。</li>
           <li>Windows 通知区的当前层图标使用铺满画布的高对比方形色块和最大化数字；亮色层自动显示黑字，暗色层自动显示白字，比旧版小圆图标更醒目。</li>
-          <li>12颗灯同时纯白诊断：运行 <code>Cxt12E4Bridge.exe --all-light-test-white 15</code>；测试结束后恢复实时灯光，不写固件或 EEPROM。</li>
-          <li>所有层从底排左侧开始，键9、10、11、12、8、4依次对应 tmux session 01–06；L1–L8依次在键1–8短暂双呼吸，平时仍显示任务或 session 状态。深蓝运行态继续做亮度流动。</li>
+          <li>普通版 12 颗灯同时纯白诊断可运行 <code>Cxt12E4Bridge.exe --all-light-test-white 15</code>；测试结束后恢复实时灯光，不写固件或 EEPROM。</li>
+          <li>所有层从底排左侧开始，键9、10、11、12、8、4依次对应 tmux session 01–06；普通版 L1–L8 在键 1–8 短暂双呼吸，Pro 保持状态色。</li>
           <li>Bridge 读取实时 tmux pane/session 清单，以session ID、创建时间和server PID区分同名重建会话；pane编号复用或tmux重启不会再让4–6号灯串位。同一01–06编号同时存在多个session时，对应灯熄灭且长按拒绝切换。WSL传输超时或异常不再等同于session消失：已有可信清单时继续显示最后一次已验证状态，并按2秒逐步退避到最多60秒重试；只有tmux明确报告no-server才清灯。Bridge重启后仅在同一次Windows启动内使用最长1小时的严格清单缓存，跨系统重启、过期或损坏缓存均拒绝；缓存只续显灯光，长按切换仍须实时确认session。任意层长按灯位在WSL内紧邻switch-client取得同源revision截点：切换前已有完成确认成白色，切入后才完成仍锁绿。外部tmux切换没有可靠的先后事件，因此不会自动清绿，请用灯位长按完成“切回并确认”。即使thinking→completed整轮夹在两次轮询之间，新revision也不会漏掉。</li>
           <li>OpenCode 与 Claude Code 使用各自的官方插件/hooks事件上报状态；Claude被用户中断时以其后续idle_prompt通知恢复白色，专用过滤器不会误处理Grok输入，并只在原状态仍为运行/等待时写idle，不会覆盖正常Stop已经写入的completed绿灯；Grok专有hooks独立放在其hooks目录，不污染Claude设置。Grok在计划批准或权限放行后，一旦继续调用工具，会把同一pane遗留的黄色等待态恢复为蓝色运行态；其他pane若确实仍在等待，session仍保持黄色。已有进程需要在/hooks中重载或重启一次才会加载新上报器。</li>
-          <li>两把键盘均已同步 v11 固件：第一把于 2026-08-25 刷入，第二把于 2026-08-26 刷入。v11 保留 ChatGPT 与 tmux 两组六灯及深蓝运行呼吸，并把 tmux session 01–06 的灯位改为键9、10、11、12、8、4；用户可见的L1–L8仍按键1–8顺序做醒目的双呼吸层提示，L8在固件协议内部仍使用索引0。两次刷写的 DFU 内置校验均通过；第二把又独立读回完整 28,672 字节应用区，与源镜像逐字节一致，重新枚举后的 Raw HID 协议1探测通过。</li>
+          <li>普通版 v11 历史记录。第一把于 2026-08-25 刷入，第二把于 2026-08-26 刷入。v11 保留 ChatGPT 与 tmux 两组六灯及深蓝运行呼吸，并把 tmux session 01–06 的灯位改为键9、10、11、12、8、4；用户可见的L1–L8仍按键1–8顺序做醒目的双呼吸层提示，L8在固件协议内部仍使用索引0。两次刷写的 DFU 内置校验均通过；第二把又独立读回完整 28,672 字节应用区，与源镜像逐字节一致，重新枚举后的 Raw HID 协议1探测通过。</li>
           <li>键2绿通道曾出现间歇性失效：白色会暂时表现为粉色，随后可能恢复。这是灯珠硬件问题，不是任务状态。</li>
           <li>键10红通道测试异常，因此 L6 使用不依赖红通道的冰蓝色，L7 使用绿色。</li>
           <li>灯珠型号确认为 <code>SK6812MINI-E</code>：3228 封装、5V、四脚侧翼；更换时优先选 12mA 版本，并再次核对缺口方向和焊盘定义。</li>

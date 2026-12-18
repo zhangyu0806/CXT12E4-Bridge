@@ -68,7 +68,15 @@ Windows 本机安装会先运行完整 `--self-test`。macOS 上的交叉编译�
 - 本地 Codex 任务若在电脑关机或重启前仍记为运行、且没有结束事件，Bridge 会根据本机启动时间将这次中断恢复为白色；已有完成记录按是否已查看保持绿色或白色。Bridge 不凭运行时长判定完成。同一次开机期间若缺少结束记录，仍无法可靠确认任务是否已结束。
 - 当前官方接口接入严格只读，不会启动、恢复、分叉、中断或修改任何任务。运行 `Cxt12E4Bridge.exe --codex-app-server-probe` 可生成只读兼容报告；若 Codex CLI 安装在非默认位置，可设置 `CXT_CODEX_PATH` 指向 `codex.exe`。
 
-原厂 Rev.8 固件只向主机开放整板 RGB，因此 Bridge 在原厂固件下完全禁止灯光写入，避免再次出现12灯全亮。配套的 CXT 12E4 自定义 QMK 固件通过 Raw HID 提供真正逐键输出：
+### Windows 12E4 Pro 状态灯
+
+USB 版 Pro 使用原厂 v3.0.3。先在 CXT Hub 备份，设置第 0 层的 F13–F24 触发键，将可专用的自定义槽 7 命名为 `CXT Bridge`，选择静态、非零亮度并设为全局，退出 CXT Hub。请勿给 Pro 刷普通版固件。需要停用状态灯时，在 Hub 换用其他全局灯效。
+
+Codex 键 1、2、3、5、6、7 在 L1 短按打开任务。tmux 键 9、10、11、12、8、4 长按 650 毫秒切到已有的 01–06 会话。新完成亮绿，成功打开后转白。运行亮蓝、等待亮黄、错误亮红，无任务或会话时熄灭。Pro 不叠加呼吸闪烁。Bridge 只在颜色变化时保存并回读专用槽，保留原亮度。退出后可能保留最后一次颜色。下面的 QMK 心跳、动画、硬件诊断和刷写说明仅供普通版使用。
+
+### 普通版 12E4
+
+普通版原厂 Rev.8 只开放整板 RGB，Bridge 对它禁用灯光写入。普通版自定义 QMK 固件通过 Raw HID 提供逐键输出。
 
 - 所有层：键1、2、3、5、6、7始终分别显示六个 Codex 任务；Mac / Windows 统一为白=空闲、已查看或手动停止，深蓝流水=运行中，深绿常亮=完成未查看，琥珀黄=等待输入，红=明确失败。通过 12E4 任务键或 Xbox 选择面板成功打开已完成任务后转白；查看确认只对应当前轮次并持久保存，重启 Bridge 后仍为白色。尚未查看的完成保持绿色；下一轮运行转蓝、完成后重新亮绿。手动停止转白，不算错误。等待你回答时亮黄，包括边工作边提问；对应问题全部回答后，若仍在运行则转蓝，最终完成转绿。本轮回复结束不等于提问已解决：只要本轮仍有未回答且未在 Bridge 忽略的提问，就保持黄色，点开也不会提前确认完成；对应问题答完后，继续运行转蓝，确实完成才转绿。手动停止仍转白，新一轮按新状态判断。发出问题的受理回执不算用户回答。
 
@@ -215,7 +223,7 @@ Windows 本机安装会先运行完整 `--self-test`。macOS 上的交叉编译�
 
 - 原始完整备份：`outputs\backups\cxt1024-before-bridge-20260807-182315.json`
 - 最终写入前即时备份及 SHA-256 记录在 `outputs\backups\cxt1024-configuration-report-final.json`。
-- 当前两把键盘均已同步 v11：`outputs\firmware\CXT12E4-ChatGPT-Bridge-v11.hex`，SHA-256：`D5A2E269137E9BC4ABA9187567453CB1B8B5A1045D7141BD27625C085E8C8CD1`。第二把于 2026-08-26 完成 DFU 写入和独立 Intel HEX 读回；源镜像与设备镜像的完整 `0x0000–0x6FFF` 应用区 SHA-256 同为 `D5B70F66441FA42244B9143FF774E8CBBF5F7913E892243E6A234D61377B8755`，28,672 字节 0 个不一致；重新枚举后的 Raw HID 协议 1 探测通过。v11 保留两组六灯与深蓝运行呼吸，把 tmux session 01–06 的灯位改为键9、10、11、12、8、4；用户可见的 L1–L8 分别用键1–8，L8在固件协议内部仍使用索引0。证据见 `docs\reviews\2026-08-25-tmux-bottom-row-mapping\FLASH-RECORD-v11-2026-08-25.md` 和 `docs\reviews\2026-08-26-second-keyboard-v11-sync\FLASH-RECORD-v11-2026-08-26.md`。
+- 普通版历史固件 v11 为 `outputs\firmware\CXT12E4-ChatGPT-Bridge-v11.hex`，SHA-256：`D5A2E269137E9BC4ABA9187567453CB1B8B5A1045D7141BD27625C085E8C8CD1`。第二把于 2026-08-26 完成 DFU 写入和独立 Intel HEX 读回；源镜像与设备镜像的完整 `0x0000–0x6FFF` 应用区 SHA-256 同为 `D5B70F66441FA42244B9143FF774E8CBBF5F7913E892243E6A234D61377B8755`，28,672 字节 0 个不一致；重新枚举后的 Raw HID 协议 1 探测通过。v11 保留两组六灯与深蓝运行呼吸，把 tmux session 01–06 的灯位改为键9、10、11、12、8、4；用户可见的 L1–L8 分别用键1–8，L8在固件协议内部仍使用索引0。证据见 `docs\reviews\2026-08-25-tmux-bottom-row-mapping\FLASH-RECORD-v11-2026-08-25.md` 和 `docs\reviews\2026-08-26-second-keyboard-v11-sync\FLASH-RECORD-v11-2026-08-26.md`。
 - 自定义固件源码：`firmware\cxt12e4_chatgpt_bridge`，目标为 QMK 官方 `cxt_studio/12e4`。
 - 原厂 Rev.8 固件仍可从 CXT 官方固件下载页取得；正式刷写前必须先保存该恢复文件并验证实体复位键。
 - Bridge 不包含自动刷固件代码；进入 bootloader 与刷写必须作为单独的、明确确认的步骤执行。

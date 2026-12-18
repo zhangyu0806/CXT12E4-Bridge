@@ -28,6 +28,8 @@ namespace Cxt1024Bridge
         private readonly string[] _taskIds = new string[6];
         private readonly AiTaskState[] _terminalStates = new AiTaskState[6];
         private readonly bool[] _terminalPresent = new bool[6];
+        private bool _tasksSampled;
+        private bool _terminalsSampled;
         private bool _factoryFirmwareLogged;
         private bool _customFirmwareLogged;
         private bool _idleLightsOff;
@@ -64,6 +66,7 @@ namespace Cxt1024Bridge
         {
             lock (_gate)
             {
+                _tasksSampled = true;
                 for (int i = 0; i < _taskStates.Length; i++)
                 {
                     _taskStates[i] = AiTaskState.Idle;
@@ -91,6 +94,7 @@ namespace Cxt1024Bridge
         {
             lock (_gate)
             {
+                _terminalsSampled = true;
                 for (int i = 0; i < _terminalStates.Length; i++)
                 {
                     _terminalStates[i] = AiTaskState.Idle;
@@ -117,6 +121,8 @@ namespace Cxt1024Bridge
             HidDeviceInfo cachedDevice = null;
             long lastSuccess = 0;
             var clock = Stopwatch.StartNew();
+            var pro = new ProLightingWorker();
+            long retryAfter = 0;
             while (true)
             {
                 _changed.WaitOne(500);
@@ -124,6 +130,7 @@ namespace Cxt1024Bridge
                     break;
 
                 int layer;
+                bool sampled;
                 var taskStates = new AiTaskState[6];
                 var taskPresent = new bool[6];
                 var taskIds = new string[6];
@@ -132,6 +139,7 @@ namespace Cxt1024Bridge
                 lock (_gate)
                 {
                     layer = _layer;
+                    sampled = _tasksSampled && _terminalsSampled;
                     Array.Copy(_taskStates, taskStates, taskStates.Length);
                     Array.Copy(_taskPresent, taskPresent, taskPresent.Length);
                     Array.Copy(_taskIds, taskIds, taskIds.Length);
@@ -143,7 +151,29 @@ namespace Cxt1024Bridge
                 {
                     // Preserve the existing Passport mirror, off the HID path.
                     PassportStatusExport.Write(taskStates, taskPresent, terminalStates, terminalPresent, taskIds);
-                    if (ShouldSuspendLightingForIdle())
+                    long cycleStarted = clock.ElapsedMilliseconds;
+                    if (cycleStarted < retryAfter) continue;
+                    bool idle = ShouldSuspendLightingForIdle();
+                    Volatile.Write(ref _phaseAt, Environment.TickCount);
+                    _phase = cachedDevice == null ? "device-discovery" : "hid-exchange";
+                    HidDeviceInfo device = cachedDevice ?? HidEnumerator.FindLightingDevice();
+                    if (device == null)
+                    {
+                        retryAfter = cycleStarted + 3000;
+                        continue;
+                    }
+                    if (device.IsCxt12E4Pro)
+                    {
+                        // Avoid persisting an empty startup frame while the first WSL poll is in flight.
+                        // A missing WSL installation must not block Codex indefinitely.
+                        if (!sampled && cycleStarted < 6000) continue;
+                        pro.Update(device, cycleStarted,
+                            ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle);
+                        cachedDevice = device;
+                        lastSuccess = 0;
+                        continue;
+                    }
+                    if (idle)
                     {
                         lastSuccess = 0;
                         if (!_idleLightsOff)
@@ -159,12 +189,6 @@ namespace Cxt1024Bridge
                         _idleLightsOff = false;
                     }
 
-                    long cycleStarted = clock.ElapsedMilliseconds;
-                    Volatile.Write(ref _phaseAt, Environment.TickCount);
-                    _phase = cachedDevice == null ? "device-discovery" : "hid-exchange";
-                    HidDeviceInfo device = cachedDevice ?? HidEnumerator.FindCxt1024Raw();
-                    if (device == null)
-                        throw new InvalidOperationException("CXT 12E4 raw HID interface is unavailable.");
                     if (!Cxt12E4LightingProtocol.IsCustomFirmware(device))
                     {
                         if (!_factoryFirmwareLogged)
@@ -198,6 +222,8 @@ namespace Cxt1024Bridge
                 }
                 catch (Exception ex)
                 {
+                    if (cachedDevice == null || cachedDevice.IsCxt12E4Pro)
+                        retryAfter = clock.ElapsedMilliseconds + 3000;
                     cachedDevice = null; // Re-enumerate after unplug / reconnect / failed exchange.
                     Logger.Error("Unable to update CXT 12E4 per-key lighting", ex);
                 }

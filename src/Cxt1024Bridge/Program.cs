@@ -204,11 +204,11 @@ namespace Cxt1024Bridge
             int matches = 0;
             foreach (HidDeviceInfo device in devices)
             {
-                if (device.VendorId != 0x5754 || device.ProductId != 0xC401)
+                if (!device.IsCxt12E4Pro && (device.VendorId != 0x5754 || device.ProductId != 0xC401))
                     continue;
-                Console.WriteLine((device.IsCxt1024Raw ? "RAW  " : "HID  ") + device);
+                Console.WriteLine((device.IsCxt12E4Pro ? "PRO  " : device.IsCxt1024Raw ? "RAW  " : "HID  ") + device);
                 Console.WriteLine("     " + device.Path);
-                if (device.IsCxt1024Raw)
+                if (device.IsCxt1024Raw || device.IsCxt12E4Pro)
                     matches++;
             }
             Console.WriteLine("CXT 12E4 raw HID interfaces found: " + matches.ToString(CultureInfo.InvariantCulture));
@@ -532,6 +532,7 @@ namespace Cxt1024Bridge
 
         private static int SelfTest()
         {
+            ProLightingTests.Run();
             WindowsProfileTests.Run();
             WindowsControllerTests.Run();
             WindowsDeviceIntegrationTests.Run();

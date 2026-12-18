@@ -445,7 +445,7 @@ namespace Cxt1024Bridge
             }
         }
 
-        private static int TaskSlotForKey(int key)
+        internal static int TaskSlotForKey(int key)
         {
             switch (key)
             {
