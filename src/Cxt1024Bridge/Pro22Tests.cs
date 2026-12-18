@@ -70,7 +70,12 @@ namespace Cxt1024Bridge
             Check(num[6]==200 && num[7]==255 && num[8]==255 &&
                 work[6]==0 && work[7]==0 && work[8]==255 &&
                 Enumerable.Range(0,66).All(i => i/3==2 || num[i]==work[i]), "NUM white at rest, purple in numeric mode, all other LEDs unchanged");
-            Check(work[60+2]==100 && work[63+2]==100, "bottom row");
+            var idle = ProLighting.Colors22(Enumerable.Repeat(AiTaskState.Idle,9).ToArray(), present,
+                Enumerable.Repeat(AiTaskState.Idle,8).ToArray(), online, false);
+            Check(Enumerable.Range(0,66).All(i => idle[i] == (i%3 == 2 ? 255 : 0)), "uniform white on all 22 keys");
+            var empty = ProLighting.Colors22(task,new bool[9],term,new bool[8],false);
+            Check(Enumerable.Range(1,22).All(k => empty[3*ProLighting.Led22(k)+2] ==
+                (new[] {3,4,5,21,22}.Contains(k) ? 255 : 0)), "absent slots stay off, all five fixed keys use full white");
             try
             {
                 Pro22Input.Attached = true;

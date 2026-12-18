@@ -70,7 +70,7 @@ namespace Cxt1024Bridge
                 {
                     if (present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
                 }
-                else colors[pos+2] = 100; // fixed low white on *, /, 0, Enter
+                else SetColor(colors, pos, AiTaskState.Idle); // *, /, 0 and Enter match the idle keys.
             }
             return colors;
         }

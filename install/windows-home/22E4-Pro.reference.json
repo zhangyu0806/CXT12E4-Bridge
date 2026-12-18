@@ -83,6 +83,7 @@
     "mode": "static",
     "binding": "global",
     "brightness": 255,
+    "whiteHSV": [0, 0, 255],
     "numIndicator": { "work": "white", "numeric": "purple" },
     "rows": [
       [

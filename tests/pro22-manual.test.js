@@ -51,6 +51,7 @@ for (const [l,[work,num]] of keys.entries()){
   assert.deepEqual(sessions.map(x=>num[x].name),['+','-','=','Tab','(',')','退格','.']);
   assert.equal(num[2].lamp,'数字模式');
   assert.equal(work[2].lamp,'工作模式');
+  assert.match(js, /palette\[state\]\|\|'#ffffff'/);
   assert.match(js, /工作模式:'#ffffff',数字模式:'#b55bff'/);
 }
 console.log('PASS: 22E4 Pro, 8 Windows profiles, 352 key previews, 4 encoders/layer, mode and hold semantics.');
