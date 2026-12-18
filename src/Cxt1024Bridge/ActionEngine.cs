@@ -130,10 +130,12 @@ namespace Cxt1024Bridge
             if (layer == 1 && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
             {
                 long content = _layers.ContentGeneration;
+                bool pro22 = Pro22Input.Attached;
                 int received = Environment.TickCount;
                 Func<bool> taskAnchor = _chatGpt.CaptureModelTaskGuard();
                 Func<bool> windowGuard = InputContextGuard(expectedForeground, expectedGeneration);
-                Func<bool> guard = delegate { return windowGuard() && _layers.ContentGeneration == content; };
+                Func<bool> guard = delegate { return windowGuard() && _layers.ContentGeneration == content &&
+                    Pro22Input.Attached == pro22; };
                 Logger.Info(string.Format(CultureInfo.InvariantCulture, "L1 K{0} {1} model intent", encoder, gesture));
                 if (gesture != EncoderGesture.Press)
                     _dispatcher.EnqueueReasoning(expectedForeground, expectedGeneration, content,
@@ -153,7 +155,7 @@ namespace Cxt1024Bridge
                         if (!fresh()) return;
                         if (!_chatGpt.RunModelAction(guard, delegate
                         {
-                            return encoder == 1 ? _chatGpt.SetReasoningUltraAndFast() : _chatGpt.SetReasoningHighAndStandard();
+                            return encoder == 1 ? _chatGpt.SetReasoningUltraAndFast(k1Press: true) : _chatGpt.SetReasoningHighAndStandard();
                         })) Logger.Warn("L1 model preset cancelled or failed verification.");
                     });
                 return;

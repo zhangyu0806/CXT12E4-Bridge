@@ -191,6 +191,11 @@
   "codexShortcuts": {
     "previousThread": "Ctrl+Alt+[", "nextThread": "Ctrl+Alt+]", "openSideChat": "Ctrl+Alt+S", "stepWorkspaceLayout": "Ctrl+Shift+B", "toggleSidebar": "Ctrl+Shift+S"
   },
+  "codexK1Ultra": {
+    "default": "manual",
+    "localPreferenceFile": "22e4-pro-k1-ultra.txt",
+    "optInValue": "use-full-access"
+  },
   "codexCompletion": {
     "finishAsyncOnSuccess": true,
     "unread": "green",

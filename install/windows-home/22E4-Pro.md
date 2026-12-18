@@ -40,9 +40,15 @@
 
 ## L1 旋钮与 Windows Codex
 
-- K1 旋转沿 Sol、Astra 两组强度移动，从轻度到 Max。支持原 GPT-6 菜单和新版 GPT-6.3 Astra、GPT-6.2 Sol。当前系列内调档保留型号，跨系列优先选择菜单里的 GPT-6.3 Astra 或 GPT-6.2 Sol。按 K1 选择 Astra Ultra + Fast，按 K2 选择 Astra High + Standard。新版菜单可能用“深度”描述按钮上的“高”，Bridge 按档位序号识别，调档后再核对按钮。七档菜单不会自动启用 Persistent。若 Ultra 请求权限，请自行决定，Bridge 不代选。
+- K1 旋转沿 Sol、Astra 两组强度移动，从轻度到 Max。支持原 GPT-6 菜单和新版 GPT-6.3 Astra、GPT-6.2 Sol。当前系列内调档保留型号，跨系列优先选择菜单里的 GPT-6.3 Astra 或 GPT-6.2 Sol。按 K1 选择 Astra Ultra + Fast，按 K2 选择 Astra High + Standard。新版菜单可能用“深度”描述按钮上的“高”，Bridge 按档位序号识别，调档后再核对按钮。七档菜单不会自动启用 Persistent。Ultra 的完整访问权限默认手动确认，可按下方说明单独开启。
 - K2 逆时针、顺时针分别用 Windows Codex 的 `Ctrl+Alt+[`、`Ctrl+Alt+]` 切到侧栏上一项、下一项。PGD 使用 `Ctrl+Alt+S`。PGU 使用 Ctrl+Shift+B，ALT 使用 Ctrl+Shift+S。自定义快捷键时请保持这些快捷键与本机绑定一致。Bridge 仅向触发时的前台 Codex 窗口发送快捷键。
 - K3 逐词移动，按下聚焦输入框。K4 滚动对话，按下跳到底部。
+
+### K1 的 Ultra 完整访问确认
+
+在这台电脑上将 %LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-k1-ultra.txt 保存为 UTF-8 文本，内容仅为 <code>use-full-access</code>，即可启用。删除文件恢复手动确认。设置按 Windows 用户保存，下次按键生效，不用重启或重刷。
+
+启用后，按下 K1 选择 Astra Ultra 时，若触发对应的权限弹窗，Bridge 在原前台 Codex 窗口内选择一次“使用完整访问权限”，然后继续设置 Fast。此选项会授予 Codex 完整访问权限。旋转 K1、按 K2、已有弹窗、其他权限请求或窗口已切换时不会自动确认。关闭这项设置只影响后续按键，已经授予的权限需在 Codex 中调整。
 
 ## 可选层号提示
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Windows.Automation;
 
@@ -1216,14 +1217,9 @@ namespace Cxt1024Bridge
             return SetReasoningRank(HighReasoningRank);
         }
 
-        internal bool SetReasoningUltra()
+        internal bool SetReasoningUltraAndFast(bool k1Press = false)
         {
-            return SetReasoningRank(UltraReasoningRank);
-        }
-
-        internal bool SetReasoningUltraAndFast()
-        {
-            if (!SetReasoningUltra())
+            if (!SetReasoningRank(UltraReasoningRank, k1Press))
                 return false;
             if (!SetFastMode())
             {
@@ -1251,8 +1247,13 @@ namespace Cxt1024Bridge
             return verified;
         }
 
-        private bool SetReasoningRank(int desiredRank)
+        private bool SetReasoningRank(int desiredRank, bool k1Press = false)
         {
+            // Only answer a prompt created by this selection, never a pending one.
+            AutomationElement existing;
+            if (desiredRank == UltraReasoningRank &&
+                (!TryFindUltraFullAccessDialog(GetRoot(), out existing) || existing != null))
+                return ModelActionFailed("could not rule out an existing Ultra dialog before K1");
             if (desiredRank < 0 || desiredRank > UltraReasoningRank || !EnsureAstraModelSelected())
                 return false;
             AutomationElement root = GetRoot();
@@ -1266,7 +1267,7 @@ namespace Cxt1024Bridge
             AutomationElement compactSlider = WaitForCompactReasoningSlider(450);
             if (compactSlider != null)
             {
-                bool selected = SelectCompactReasoningRank(compactSlider, desiredRank);
+                bool selected = SelectCompactReasoningRank(compactSlider, desiredRank, k1Press: k1Press);
                 CloseIntelligenceMenu();
                 return selected && VerifyAstraReasoningSelection(desiredRank);
             }
@@ -1285,7 +1286,7 @@ namespace Cxt1024Bridge
                 }
             }
 
-            bool changed = target != null && SelectReasoningOption(target);
+            bool changed = target != null && SelectReasoningOption(target, k1Press);
             CloseIntelligenceMenu();
             return changed && VerifyAstraReasoningSelection(desiredRank);
         }
@@ -1304,7 +1305,7 @@ namespace Cxt1024Bridge
             return ModelContextCurrent() && FocusWindow() && ModelContextCurrent();
         }
 
-        private bool SelectCompactReasoningRank(AutomationElement slider, int desiredRank, bool astra = true)
+        private bool SelectCompactReasoningRank(AutomationElement slider, int desiredRank, bool astra = true, bool k1Press = false)
         {
             if (!ModelContextCurrent() || slider == null || desiredRank < 0 || desiredRank > UltraReasoningRank)
                 return false;
@@ -1329,7 +1330,7 @@ namespace Cxt1024Bridge
                         return ModelActionFailed("slider focus changed before detent " + i);
                     int next = current + (desiredRank > current ? 1 : -1);
                     InputSender.Tap(next > current ? Vk.Right : Vk.Left);
-                    if (next == UltraReasoningRank && !ConfirmUltraFullAccessIfPrompted())
+                    if (next == UltraReasoningRank && !ConfirmUltraFullAccessIfPrompted(expectedWindow, k1Press))
                         return false;
                     int started = Environment.TickCount;
                     do
@@ -1380,14 +1381,15 @@ namespace Cxt1024Bridge
                 NativeMethods.GetForegroundWindow() == expectedWindow;
         }
 
-        private bool SelectReasoningOption(AutomationElement option)
+        private bool SelectReasoningOption(AutomationElement option, bool k1Press = false)
         {
             if (option == null)
                 return false;
             int rank = GetReasoningRank(SafeName(option));
+            IntPtr expectedWindow = NativeMethods.GetForegroundWindow();
             if (!Invoke(option))
                 return false;
-            bool completed = rank != 5 || ConfirmUltraFullAccessIfPrompted();
+            bool completed = rank != UltraReasoningRank || ConfirmUltraFullAccessIfPrompted(expectedWindow, k1Press);
             if (completed)
                 RememberReasoningRank(rank);
             return completed;
@@ -1432,80 +1434,122 @@ namespace Cxt1024Bridge
             _lastReasoningSelectionAt = 0;
         }
 
-        private static bool ConfirmUltraFullAccessIfPrompted()
+        internal const string Pro22UltraPreference = "22e4-pro-k1-ultra.txt";
+
+        internal static bool Pro22UltraEnabled(string directory)
         {
-            AutomationElement dialog = WaitForUltraFullAccessDialog(1200);
-            if (dialog == null)
-                return true;
-
-            if (Pro22Input.Attached)
-                return ModelActionFailed("Ultra permission prompt requires a manual choice on 22E4 Pro");
-
-            AutomationElement fullAccess = FindButton(
-                dialog,
-                "使用完整访问权限",
-                "Use full access",
-                "Use full access permissions");
-            if (fullAccess == null || !Invoke(fullAccess))
+            try
             {
-                Logger.Warn("Ultra permission dialog appeared, but the full-access choice was unavailable.");
-                return false;
+                string path = Path.Combine(directory, Pro22UltraPreference);
+                return File.Exists(path) && new FileInfo(path).Length <= 64 &&
+                    File.ReadAllText(path).Trim() == "use-full-access";
             }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
 
+        internal static bool IsUltraAccessChoice(string name)
+        {
+            return NameEquals(name, "使用完整访问权限", "Use full access", "Use full access permissions");
+        }
+
+        internal static bool DispatchUltraChoice(bool guardedPreset, bool pro22, bool optedIn,
+            string title, string button, Func<bool> stillCurrent, Func<bool> click)
+        {
+            if (!guardedPreset || (pro22 && !optedIn) ||
+                !IsUltraFullAccessDialogName(title) || !IsUltraAccessChoice(button)) return false;
+            return stillCurrent() && click();
+        }
+
+        private static bool ConfirmUltraFullAccessIfPrompted(IntPtr expectedWindow, bool k1Press)
+        {
+            // K1 runs inside RunModelAction. Keep its original package, HWND,
+            // foreground, thread and layer guards across the asynchronous prompt.
+            string executable;
+            Func<bool> guard;
+            if (expectedWindow == IntPtr.Zero || NativeMethods.GetForegroundWindow() != expectedWindow ||
+                !TryBindCodexInput(ModelContextCurrent, out executable, out guard)) return false;
             int started = Environment.TickCount;
+            AutomationElement dialog;
             do
             {
-                if (FindUltraFullAccessDialog(GetRoot()) == null)
+                if (!guard()) return false;
+                if (!TryFindUltraFullAccessDialog(GetRoot(expectedWindow), out dialog))
+                    return ModelActionFailed("missing Codex window or ambiguous Ultra dialog");
+                if (dialog != null) break;
+                Thread.Sleep(40);
+            }
+            while (unchecked(Environment.TickCount - started) < 1200);
+            if (dialog == null) return guard();
+
+            bool pro22 = Pro22Input.Attached;
+            bool optedIn = pro22 && Pro22UltraEnabled(Path.GetDirectoryName(Logger.LogPath));
+            AutomationElement choice = null;
+            var buttons = dialog.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            foreach (AutomationElement button in buttons)
+            {
+                if (SafeOffscreen(button) || !IsUltraAccessChoice(SafeName(button))) continue;
+                if (choice != null) return ModelActionFailed("ambiguous Ultra confirmation");
+                choice = button;
+            }
+            if (choice == null || !DispatchUltraChoice(k1Press && _modelContext != null, pro22, optedIn,
+                SafeName(dialog), SafeName(choice), delegate
                 {
-                    Logger.Info("Ultra enabled with full access permission.");
+                    return !SafeOffscreen(dialog) && !SafeOffscreen(choice) && SafeEnabled(choice) &&
+                        SupportsInvoke(choice) && guard();
+                }, delegate { return Invoke(choice); }))
+                return ModelActionFailed("Ultra permission left for manual confirmation");
+
+            // This choice dismisses the dialog. Never also invoke Continue or retry.
+            started = Environment.TickCount;
+            do
+            {
+                if (!guard()) return false;
+                AutomationElement root = GetRoot(expectedWindow);
+                if (TryFindUltraFullAccessDialog(root, out dialog) && dialog == null)
+                {
+                    Logger.Info("K1 confirmed Ultra full access in the original Codex window.");
                     return true;
                 }
                 Thread.Sleep(40);
             }
             while (unchecked(Environment.TickCount - started) < 1000);
-
-            Logger.Warn("Ultra full-access choice was invoked, but its confirmation dialog remained open.");
-            return false;
+            return ModelActionFailed("Ultra permission dialog did not close");
         }
 
-        private static AutomationElement WaitForUltraFullAccessDialog(int timeoutMilliseconds)
+        private static bool TryFindUltraFullAccessDialog(AutomationElement root, out AutomationElement match)
         {
-            int started = Environment.TickCount;
-            do
+            match = null;
+            if (root == null) return false;
+            var condition = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window);
+            foreach (AutomationElement window in root.FindAll(TreeScope.Descendants, condition))
             {
-                AutomationElement dialog = FindUltraFullAccessDialog(GetRoot());
-                if (dialog != null)
-                    return dialog;
-                Thread.Sleep(40);
+                if (SafeOffscreen(window) || !IsUltraFullAccessDialogName(SafeName(window))) continue;
+                if (match != null) return false;
+                match = window;
             }
-            while (unchecked(Environment.TickCount - started) < timeoutMilliseconds);
-            return null;
-        }
-
-        private static AutomationElement FindUltraFullAccessDialog(AutomationElement root)
-        {
-            if (root == null)
-                return null;
-            var condition = new PropertyCondition(
-                AutomationElement.ControlTypeProperty,
-                ControlType.Window);
-            AutomationElementCollection windows = root.FindAll(TreeScope.Descendants, condition);
-            for (int i = 0; i < windows.Count; i++)
-            {
-                if (!SafeOffscreen(windows[i]) &&
-                    IsUltraFullAccessDialogName(SafeName(windows[i])))
-                    return windows[i];
-            }
-            return null;
+            return true;
         }
 
         internal static bool IsUltraFullAccessDialogName(string name)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                return false;
-            return name.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                (name.IndexOf("完整访问权限", StringComparison.Ordinal) >= 0 ||
-                 name.IndexOf("full access", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 80 ||
+                name.IndexOfAny(new[] { '\r', '\n' }) >= 0) return false;
+            string title = name.Trim().TrimEnd('?', '？').TrimEnd();
+            if (NameEquals(title, "Use Ultra with full access", "Enable Ultra with full access",
+                "Use Ultra with full access permissions", "Enable Ultra with full access permissions"))
+                return true;
+            // Match the whole question, ignoring spacing and optional question particles.
+            title = title.Replace(" ", "").Replace("\u00a0", "").Replace("\u202f", "");
+            if (title.StartsWith("是否", StringComparison.Ordinal)) title = title.Substring(2);
+            if (title.StartsWith("要", StringComparison.Ordinal)) title = title.Substring(1);
+            if (title.EndsWith("吗", StringComparison.Ordinal)) title = title.Substring(0, title.Length - 1);
+            return NameEquals(title, "启用Ultra搭配完整访问权限", "使用Ultra搭配完整访问权限",
+                "搭配完整访问权限使用Ultra", "使用Ultra并启用完整访问权限", "为Ultra启用完整访问权限",
+                "使用具有完整访问权限的Ultra", "使用拥有完整访问权限的Ultra", "使用具备完整访问权限的Ultra",
+                "在完整访问权限下使用Ultra", "以完整访问权限使用Ultra", "使用完整访问权限启用Ultra",
+                "使用完整访问权限运行Ultra", "使用完整访问权限的Ultra", "使用Ultra和完整访问权限");
         }
 
         private static bool OpenReasoningOptions(

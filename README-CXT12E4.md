@@ -8,7 +8,7 @@
 
 [八层交互手册](https://cxt12e4.11166666.xyz/22e4.html) · [安装与键帽对照](install/windows-home/22E4-Pro.md)
 
-数字 1–9 对应 Codex 任务。运行中等待回答亮黄。Codex 确认本轮成功结束后，即使异步提问卡没有回复也亮绿。按任务键成功打开已完成的任务后转白。L1 点按打开，其他工作层可长按 650 毫秒切入。左侧两列从上到下按行对应 tmux 01–08，长按切换。L1 工作模式短按 PRT 发 Ctrl+Alt+C 截图，SCR 只发 Ctrl+V。短按 END 从最新回复分叉，PGD 在主对话旁打开侧边聊天，HOM 打开右栏 ChatGPT，PGU 和 ／ 开关右侧分栏（Ctrl+Shift+B），ALT 和 ＊ 开关左侧栏（Ctrl+Shift+S）。原 FN 加乘号、除号、0 三个组合已取消。K2 旋转用 Ctrl+Alt+[ 和 Ctrl+Alt+] 切换侧栏相邻项，PGD 用 Ctrl+Alt+S。新版菜单中的“深度”与按钮的“高”会按同一档识别。K1 支持 GPT-6.3 Astra 和 GPT-6.2 Sol，按下 K1 选 Astra Ultra + Fast，按下 K2 选 Astra High + Standard。22E4 Pro 遇到 Ultra 的权限弹窗时由用户选择。6 号静态灯效命名为 `CXT 22E4 Pulse` 并保持全局使用 7 号后，当前层的数字键约每 1.5 秒按下方原层色表连闪两下，随即恢复状态色。白色指示灯统一使用最高亮度值。NUM 白灯表示工作模式，紫灯表示数字模式，此时 PRT、SCR、FN 短按输入 +、-、小数点，数字输入保留未读。空白键始终为回车。常用组合和亮度设置见专用手册。下文 12E4 键号及六任务说明适用于 12 键设备。
+数字 1–9 对应 Codex 任务。运行中等待回答亮黄。Codex 确认本轮成功结束后，即使异步提问卡没有回复也亮绿。按任务键成功打开已完成的任务后转白。L1 点按打开，其他工作层可长按 650 毫秒切入。左侧两列从上到下按行对应 tmux 01–08，长按切换。L1 工作模式短按 PRT 发 Ctrl+Alt+C 截图，SCR 只发 Ctrl+V。短按 END 从最新回复分叉，PGD 在主对话旁打开侧边聊天，HOM 打开右栏 ChatGPT，PGU 和 ／ 开关右侧分栏（Ctrl+Shift+B），ALT 和 ＊ 开关左侧栏（Ctrl+Shift+S）。原 FN 加乘号、除号、0 三个组合已取消。K2 旋转用 Ctrl+Alt+[ 和 Ctrl+Alt+] 切换侧栏相邻项，PGD 用 Ctrl+Alt+S。新版菜单中的“深度”与按钮的“高”会按同一档识别。K1 支持 GPT-6.3 Astra 和 GPT-6.2 Sol，按下 K1 选 Astra Ultra + Fast，按下 K2 选 Astra High + Standard。22E4 Pro 默认手动确认权限。在本机将 %LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-k1-ultra.txt 的内容设为 use-full-access 后，按下 K1 触发的 Ultra 专用弹窗将自动选择一次“使用完整访问权限”。删掉该文件可恢复手动确认。6 号静态灯效命名为 `CXT 22E4 Pulse` 并保持全局使用 7 号后，当前层的数字键约每 1.5 秒按下方原层色表连闪两下，随即恢复状态色。白色指示灯统一使用最高亮度值。NUM 白灯表示工作模式，紫灯表示数字模式，此时 PRT、SCR、FN 短按输入 +、-、小数点，数字输入保留未读。空白键始终为回车。常用组合和亮度设置见专用手册。下文 12E4 键号及六任务说明适用于 12 键设备。
 
 ## 运行方式
 

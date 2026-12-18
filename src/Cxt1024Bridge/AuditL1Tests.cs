@@ -23,6 +23,7 @@ namespace Cxt1024Bridge
             MenuExpansionChecks();
             CompactPositionChecks();
             CurrentWindowsControls();
+            UltraChoiceChecks();
             SidebarSelectionChecks();
             // Rollout/colour checks live in CodexTaskStateTests so Windows and
             // the portable status suite execute the same regression coverage.
@@ -59,6 +60,46 @@ namespace Cxt1024Bridge
             Check(ChatGptAutomation.ChangeMenuExpansion(true, delegate { return ++reads >= 3; },
                 delegate { requests++; }, delegate(int ms) { }), "expansion also waits for current state");
             Check(requests == 1, "only one expand request");
+        }
+
+        private static void UltraChoiceChecks()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "cxt-k1-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, ChatGptAutomation.Pro22UltraPreference);
+            try
+            {
+                Check(!ChatGptAutomation.Pro22UltraEnabled(dir), "default 22E4 Pro prompts manually");
+                File.WriteAllText(path, "yes");
+                Check(!ChatGptAutomation.Pro22UltraEnabled(dir), "reject invalid preference");
+                File.WriteAllText(path, "use-full-access" + Environment.NewLine);
+                Check(ChatGptAutomation.Pro22UltraEnabled(dir), "explicit per-user Ultra setting");
+            }
+            finally
+            {
+                File.Delete(path);
+                Directory.Delete(dir);
+            }
+
+            const string title = "是否启用 Ultra 搭配完整访问权限？", choice = "使用完整访问权限";
+            int clicks = 0;
+            Func<bool> active = delegate { return true; };
+            Func<bool> click = delegate { clicks++; return true; };
+            Check(!ChatGptAutomation.DispatchUltraChoice(true, true, false, title, choice, active, click), "manual 22E4 Pro");
+            Check(!ChatGptAutomation.DispatchUltraChoice(false, true, true, title, choice, active, click), "no encoder context");
+            Check(!ChatGptAutomation.DispatchUltraChoice(true, true, true, title, choice, delegate { return false; }, click), "foreground changed");
+            foreach (string unrelated in new[] { "运行命令？", "Use Pro with Full access?", "Grant this command full access to Ultra?", "使用 Ultra 读取文件需要完整访问权限？", "使用 Ultra 授予其他程序完整访问权限？" })
+                Check(!ChatGptAutomation.DispatchUltraChoice(true, true, true, unrelated, choice, active, click), "ignore other dialogs");
+            foreach (string other in new[] { "继续", "允许", "Continue", "Always allow", "使用完整访问权限并继续" })
+                Check(!ChatGptAutomation.DispatchUltraChoice(true, true, true, title, other, active, click), "ignore other choices");
+            Check(clicks == 0, "no action on any rejected request");
+            Check(ChatGptAutomation.IsUltraFullAccessDialogName("是否要在完整访问权限下使用 Ultra？") &&
+                ChatGptAutomation.IsUltraFullAccessDialogName("要使用具有完整访问权限的 Ultra 吗？"), "localized Ultra questions");
+            Check(ChatGptAutomation.DispatchUltraChoice(true, true, true, title, choice, active, click) && clicks == 1, "confirm once on an opted-in K1 press");
+            Check(ChatGptAutomation.DispatchUltraChoice(true, true, true, "Use Ultra with Full access?", "Use Full access", active, click) && clicks == 2, "current English labels");
+            Check(ChatGptAutomation.DispatchUltraChoice(true, false, false, title, choice, active, click) && clicks == 3, "legacy keyboard behavior");
+            Check(!ChatGptAutomation.DispatchUltraChoice(true, true, true, title, choice, active, delegate { clicks++; return false; }) && clicks == 4, "no retries");
+            Console.WriteLine("PASS: K1 Ultra opt-in, guarded single confirmation and unrelated prompt isolation (simulated).");
         }
 
         private static void CurrentWindowsControls()

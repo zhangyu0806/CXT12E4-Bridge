@@ -83,6 +83,11 @@ for (const [index,[work,num]] of keys.entries()){
 }
 assert.deepEqual(reference.codexCompletion,{finishAsyncOnSuccess:true, unread:'green', viewed:'white'});
 assert(page.includes('未回复的异步提问卡') && page.includes('完成未读也会亮绿') && page.includes('成功打开后转白'));
+assert.equal(reference.codexK1Ultra.default,'manual');
+for (const value of [reference.codexK1Ultra.localPreferenceFile,reference.codexK1Ultra.optInValue,'使用完整访问权限']) {
+  assert(page.includes(value));
+  assert(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.md'),'utf8').includes(value));
+}
 const pulse=reference.lighting.layerPulse;
 assert.equal(pulse.slot,6);
 assert.equal(pulse.intervalMs,1500);
