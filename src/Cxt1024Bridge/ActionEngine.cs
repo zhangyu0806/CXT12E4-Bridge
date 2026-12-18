@@ -12,7 +12,7 @@ namespace Cxt1024Bridge
         private readonly ActionDispatcher _dispatcher;
         private readonly LayerManager _layers;
         private readonly ChatGptAutomation _chatGpt;
-        private readonly int[] _lastTaskTap = new int[6];
+        private readonly int[] _lastTaskTap = new int[9];
         private readonly object _scrollGate = new object();
         private readonly int[] _lastScrollAt = new int[5];
         private readonly int[] _scrollStreak = new int[5];
@@ -255,7 +255,11 @@ namespace Cxt1024Bridge
 
         internal void FocusTerminalSessionForKey(int key, IntPtr expectedForeground, long expectedGeneration)
         {
-            int slot = TerminalSessionSlotForKey(key);
+            FocusTerminalSlot(TerminalSessionSlotForKey(key), expectedForeground, expectedGeneration);
+        }
+
+        internal void FocusTerminalSlot(int slot, IntPtr expectedForeground, long expectedGeneration)
+        {
             if (slot <= 0)
                 return;
             Logger.Info(string.Format(CultureInfo.InvariantCulture, "Global session hold requested tmux slot {0}.", slot));

@@ -1,10 +1,16 @@
 # CXT12E4 Bridge
 
-为 CXT 12 键、4 旋钮键盘和 Xbox 手柄提供 Windows / macOS 桌面 Bridge：随前台应用切换八层按键，用状态灯显示 Codex 任务与 tmux 会话状态，并支持按设备、按层自定义动作。
+支持 CXT 12E4、Windows 版 12E4 Pro、22E4 Pro 和 Xbox 手柄。按前台应用切换八层动作，用状态灯显示 Codex 任务与 tmux 会话进度。
 
 Application-aware keyboard and controller bridges for Windows and macOS, with a QMK keymap and optional terminal status integrations.
 
 [Windows 手册](https://cxt12e4.11166666.xyz/index.html) · [Windows 快捷键](https://cxt12e4.11166666.xyz/shortcuts.html) · [Mac 手册](https://cxt12e4.11166666.xyz/mac/index.html) · [Mac tmux 配置](https://cxt12e4.11166666.xyz/mac/tmux.html) · [个人快捷键参考](https://cxt12e4.11166666.xyz/)
+
+## Windows · 22E4 Pro
+
+[独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18)
+
+USB 22E4 Pro 原厂 v2.0.3 支持 9 个 Codex 任务与 8 个 tmux 会话。NUM 切换数字输入并保留状态灯，右下角在八层固定为 Enter。使用 22E4 Pro 专用入口核对机型和已配置的键位，原有 12E4 和 12E4 Pro 继续使用各自的配置。
 
 ## 项目包含什么
 

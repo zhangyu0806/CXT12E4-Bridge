@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Cxt1024Bridge
+{
+    internal static class Pro22Tests
+    {
+        private static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException("22E4 Pro: " + message);
+        }
+        internal static void Run()
+        {
+            var events = new List<string>();
+            var keys = new Pro22Keys((name, slot) => events.Add(name + slot));
+            Action<string> expect = delegate(string what)
+            {
+                Check(string.Join(",", events) == what, "expected " + what + ", got " + string.Join(",", events));
+                events.Clear();
+            };
+            var layout = Pro22Layout.Bindings();
+            Check(layout.Count == 41 && Enumerable.Range(0, 8).All(i => layout[50*i+44] == 40), "native Enter");
+            Check(!layout.ContainsKey(5) && !layout.ContainsKey(25) && !layout.ContainsKey(35) && !layout.ContainsKey(45), "vendor markers");
+            int[] sessions = { 1,2,6,7,11,12,16,17 };
+            int[] digits = { 18,19,20,13,14,15,8,9,10 };
+            for (int layer = 0; layer < 8; layer++)
+            {
+                foreach (int key in sessions.Concat(digits))
+                {
+                    int m = 1 << key;
+                    keys.Update(m,0,layer); keys.Update(m,649,layer); expect("");
+                    keys.Update(m,650,layer); keys.Update(m,900,layer); keys.Update(0,910,layer);
+                    expect(sessions.Contains(key) ? "tmux" + (Array.IndexOf(sessions,key)+1) : "focus" + (Array.IndexOf(digits,key)+1));
+                }
+            }
+            foreach (int key in digits)
+            {
+                keys.Update(1<<key,0,1); keys.Update(0,40,1); expect("task" + (Array.IndexOf(digits,key)+1));
+            }
+            int fn = 1<<17;
+            foreach (int key in new[]{ 4,5,21,18,10 })
+            {
+                keys.Update(fn,10,1); keys.Update(fn | 1<<key,150,1); keys.Update(fn,210,1); keys.Update(0,890,1);
+                expect(key==4 ? "codex4" : key==5 ? "codex11" : key==21 ? "codex8" : key==18 ? "taskbar1" : "taskbar9");
+            }
+            keys.Update(1<<18,0,1); keys.Cancel(); keys.Update(0,800,2); expect("");
+            keys.Update(1<<18,0,2); keys.Update(0,100,2); expect("mapped9");
+            keys.Update(8,0,1); keys.Update(8,90,1); keys.Update(0,110,1); expect("num1");
+            Check(Pro22Keys.Character(1) == "+" && Pro22Keys.Character(2) == "-" &&
+                Pro22Keys.Character(17) == "." && Pro22Keys.Character(21) == "0", "calculator");
+            for (int key = 1; key <= 21; key++)
+            {
+                if (key == 3) continue;
+                keys.Update(1<<key,0,5); keys.Update(0,Pro22Keys.Session[key]>0 ? 649 : 1000,5);
+                expect("number"+key);
+            }
+            keys.Update(fn,0,5); keys.Update(0,651,5); expect("tmux8");
+            keys.Update(2,0,3); keys.Update(2 | (1<<8),60,3); keys.Update(0,110,3); expect("number1,number8");
+            keys.Update(8,0,2); keys.Update(0,100,2); expect("num0");
+            var task = Enumerable.Repeat(AiTaskState.Completed,9).ToArray();
+            var term = Enumerable.Repeat(AiTaskState.Thinking,8).ToArray();
+            var present = Enumerable.Repeat(true,9).ToArray();
+            var online = Enumerable.Repeat(true,8).ToArray();
+            var work = ProLighting.Colors22(task,present,term,online,false);
+            var num = ProLighting.Colors22(task,present,term,online,true);
+            Check(work.Length == 66 && Enumerable.Range(1,22).Select(ProLighting.Led22).Distinct().Count()==22, "LED coverage");
+            Check(new[] {17,16,15,12,11,10,7,6,5}.All(i => work[i*3]==85), "digit lights");
+            Check(new[] {4,3,9,8,14,13,19,18}.All(i => work[i*3]==170), "session lights");
+            Check(num[6]==200 && num[8]==255 && work[8]==0 &&
+                Enumerable.Range(0,66).All(i => i/3==2 || num[i]==work[i]), "NUM isolates only one LED");
+            Check(work[60+2]==100 && work[63+2]==100, "bottom row");
+            try
+            {
+                Pro22Input.Attached = true;
+                var registry = new ChatGptTaskSlotRegistry(n => Enumerable.Range(1,9)
+                    .Select(i => new ChatGptThreadSlot { Id=i.ToString(), RecencyAtMilliseconds=100-i }).ToList());
+                Check(registry.Snapshot().Count==9 && registry.GetSlot(9).Id=="9","nine stable tasks");
+                var panes = new List<TerminalPaneSnapshot> {
+                    new TerminalPaneSnapshot { SessionName="08-work", SessionId="$88", PaneId="%88" } };
+                var slots = TerminalSixSessionStatusMonitor.ReadSlots(null,panes);
+                Check(slots.Count==8 && slots[7].Present,"session eight");
+                Pro22Input.Attached=false;
+                Check(registry.Snapshot().Count==6 && registry.GetSlot(1).Id=="1","original device capacity");
+            }
+            finally { Pro22Input.Attached = false; }
+            Console.WriteLine("PASS: 22E4 Pro mapping, 8 layers, 9+8 holds, FN, calculator, device isolation and 22 LEDs.");
+        }
+    }
+}

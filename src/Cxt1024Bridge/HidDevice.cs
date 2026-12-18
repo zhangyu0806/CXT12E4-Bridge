@@ -29,6 +29,18 @@ namespace Cxt1024Bridge
             }
         }
 
+        internal bool Is22Config
+        {
+            get { return VendorId == 0x5754 && ProductId == 0x22E4 && UsagePage == 0xFFC0 &&
+                         Usage == 0xC1 && InputReportLength == 33 && OutputReportLength == 33 && FeatureReportLength == 0; }
+        }
+
+        internal bool Is22Input
+        {
+            get { return VendorId == 0x5754 && ProductId == 0x22E4 && UsagePage == 1 &&
+                         Usage == 4 && InputReportLength == 12 && OutputReportLength == 0 && FeatureReportLength == 0; }
+        }
+
         internal bool IsCxt1024Raw
         {
             get
@@ -121,7 +133,9 @@ namespace Cxt1024Bridge
                         // machine can block on unrelated Bluetooth/vendor devices.
                         if (string.IsNullOrEmpty(path) ||
                             (path.IndexOf("vid_5754&pid_c401", StringComparison.OrdinalIgnoreCase) < 0 &&
-                             path.IndexOf("vid_5754&pid_12e4&mi_01#", StringComparison.OrdinalIgnoreCase) < 0))
+                             path.IndexOf("vid_5754&pid_12e4&mi_01#", StringComparison.OrdinalIgnoreCase) < 0 &&
+                             path.IndexOf("vid_5754&pid_22e4&mi_01#", StringComparison.OrdinalIgnoreCase) < 0 &&
+                             path.IndexOf("vid_5754&pid_22e4&mi_02&col02#", StringComparison.OrdinalIgnoreCase) < 0))
                             continue;
                         HidDeviceInfo device = ReadDeviceInfo(path);
                         if (device != null)
@@ -197,8 +211,8 @@ namespace Cxt1024Bridge
             foreach (HidDeviceInfo device in Enumerate())
             {
                 if (device.IsCxt1024Raw && legacy == null) legacy = device;
-                if (!device.IsCxt12E4Pro) continue;
-                if (pro != null) throw new InvalidOperationException("Multiple 12E4 Pro lighting interfaces.");
+                if (!device.IsCxt12E4Pro && !device.Is22Config) continue;
+                if (pro != null) throw new InvalidOperationException("Multiple Pro lighting interfaces.");
                 pro = device;
             }
             return pro ?? legacy;

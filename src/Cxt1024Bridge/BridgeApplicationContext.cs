@@ -25,6 +25,7 @@ namespace Cxt1024Bridge
         private readonly ActionEngine _actions;
         private readonly TriggerProcessor _triggers;
         private readonly KeyboardHook _hook;
+        private readonly Pro22Input _pro22;
         private readonly HookInputPump _inputPump;
         private readonly ChatGptSixSlotStatusMonitor _statusMonitor;
         private readonly TerminalSixSessionStatusMonitor _terminalStatusMonitor;
@@ -120,6 +121,7 @@ namespace Cxt1024Bridge
             _actions.TerminalSessionOpened += _terminalStatusMonitor.AcknowledgeSession;
             InitializeDeviceSettings();
             _hook.Install();
+            _pro22 = new Pro22Input(_layers, _actions, _lighting);
             _controller.Start();
             Logger.Info("Bridge started. " + initial);
         }
@@ -326,6 +328,7 @@ namespace Cxt1024Bridge
             if (_profileSettings != null && !_profileSettings.IsDisposed) _profileSettings.Close();
             if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
             if (_questionManager != null && !_questionManager.IsDisposed) _questionManager.Close();
+            _pro22.Dispose();
             _hook.Dispose();
             _inputPump.Dispose();
             _triggers.Dispose();

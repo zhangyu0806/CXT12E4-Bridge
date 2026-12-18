@@ -680,7 +680,7 @@ namespace Cxt1024Bridge
 
         internal void AcknowledgeSession(TerminalSessionTarget target)
         {
-            if (target == null || target.Slot < 1 || target.Slot > 6 || string.IsNullOrEmpty(target.SessionIdentity))
+            if (target == null || target.Slot < 1 || target.Slot > 8 || string.IsNullOrEmpty(target.SessionIdentity))
                 return;
             bool changed;
             bool sampledCompleted = false;
@@ -836,7 +836,7 @@ namespace Cxt1024Bridge
             string directory,
             IList<TerminalPaneSnapshot> livePanes)
         {
-            var result = new TerminalSessionStatusSlot[6];
+            var result = new TerminalSessionStatusSlot[Pro22Input.Attached ? 8 : 6];
             for (int i = 0; i < result.Length; i++)
             {
                 result[i] = new TerminalSessionStatusSlot
@@ -934,7 +934,7 @@ namespace Cxt1024Bridge
                             continue;
                     }
                     int slot = ParseSessionSlot(liveSession == null ? fields[0] : liveSession.SessionName);
-                    if (slot < 1 || slot > 6 || ambiguousSlots[slot - 1])
+                    if (slot < 1 || slot > result.Length || ambiguousSlots[slot - 1])
                         continue;
                     bool present;
                     AiTaskState state = ParseState(fields[2], out present);
@@ -976,7 +976,7 @@ namespace Cxt1024Bridge
 
         internal static int ParseSessionSlot(string sessionName)
         {
-            // The public convention is an exact two-digit prefix (01..06).
+            // The public convention is an exact two-digit prefix (01..06 or 01..08 on 22E4).
             // Do not silently treat a legacy single-digit name such as "1-old"
             // as slot 01: its LED and switch target would then disagree with the
             // documented live-session namespace.
@@ -1161,7 +1161,7 @@ namespace Cxt1024Bridge
         internal static bool SwitchToSlot(int slot, out TerminalSessionTarget target)
         {
             target = null;
-            if (slot < 1 || slot > 6)
+            if (slot < 1 || slot > 8)
                 return false;
 
             target = ResolveSessionTarget(

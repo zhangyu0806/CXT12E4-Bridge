@@ -27,7 +27,7 @@ namespace Cxt1024Bridge
         }
     }
 
-    // Keeps the six physical task keys stable. Opening an already assigned task
+    // Keeps the physical task keys stable. Opening an already assigned task
     // changes its catalog recency but must never move it to another physical key.
     // A genuinely new/unassigned foreground task may replace only the least-recent
     // assigned slot.
@@ -36,7 +36,7 @@ namespace Cxt1024Bridge
         private const int SlotCount = 6;
         private const int RefreshCandidateCount = 32;
         private readonly object _gate = new object();
-        private readonly ChatGptThreadSlot[] _slots = new ChatGptThreadSlot[SlotCount];
+        private ChatGptThreadSlot[] _slots = new ChatGptThreadSlot[SlotCount];
         private readonly Func<int, List<ChatGptThreadSlot>> _readRecent;
         private bool _initialized;
 
@@ -57,8 +57,10 @@ namespace Cxt1024Bridge
             List<ChatGptThreadSlot> candidates = _readRecent(RefreshCandidateCount);
             lock (_gate)
             {
+                int capacity = Pro22Input.Attached ? 9 : SlotCount;
+                if (_slots.Length != capacity) Array.Resize(ref _slots, capacity);
                 RefreshLocked(candidates);
-                var result = new List<ChatGptThreadSlot>(SlotCount);
+                var result = new List<ChatGptThreadSlot>(_slots.Length);
                 for (int i = 0; i < _slots.Length; i++)
                     if (_slots[i] != null)
                         result.Add(_slots[i].Clone());
@@ -68,13 +70,13 @@ namespace Cxt1024Bridge
 
         internal ChatGptThreadSlot GetSlot(int slot)
         {
-            if (slot < 1 || slot > SlotCount)
+            if (slot < 1 || slot > 9)
                 throw new ArgumentOutOfRangeException("slot");
             // The status monitor refreshes the catalog off the action queue.
             // A key press must never wait for App Server / SQLite or contend
             // with that I/O. Until the first refresh, no slot is assigned.
             lock (_gate)
-                return _slots[slot - 1] == null ? null : _slots[slot - 1].Clone();
+                return slot > _slots.Length || _slots[slot - 1] == null ? null : _slots[slot - 1].Clone();
         }
 
         internal static ChatGptThreadSlot[] ReconcileForTest(

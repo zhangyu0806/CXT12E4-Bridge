@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -23,11 +24,17 @@ namespace Cxt1024Bridge
         private readonly Thread _worker;
         private int _layer;
         private bool _stopping;
-        private readonly AiTaskState[] _taskStates = new AiTaskState[6];
-        private readonly bool[] _taskPresent = new bool[6];
-        private readonly string[] _taskIds = new string[6];
-        private readonly AiTaskState[] _terminalStates = new AiTaskState[6];
-        private readonly bool[] _terminalPresent = new bool[6];
+        private readonly AiTaskState[] _taskStates = new AiTaskState[9];
+        private readonly bool[] _taskPresent = new bool[9];
+        private readonly string[] _taskIds = new string[9];
+        private readonly AiTaskState[] _terminalStates = new AiTaskState[8];
+        private readonly bool[] _terminalPresent = new bool[8];
+        private volatile bool _numeric;
+        internal void SetNumeric(bool enabled)
+        {
+            _numeric = enabled;
+            _changed.Set();
+        }
         private bool _tasksSampled;
         private bool _terminalsSampled;
         private bool _factoryFirmwareLogged;
@@ -131,11 +138,11 @@ namespace Cxt1024Bridge
 
                 int layer;
                 bool sampled;
-                var taskStates = new AiTaskState[6];
-                var taskPresent = new bool[6];
-                var taskIds = new string[6];
-                var terminalStates = new AiTaskState[6];
-                var terminalPresent = new bool[6];
+                var taskStates = new AiTaskState[9];
+                var taskPresent = new bool[9];
+                var taskIds = new string[9];
+                var terminalStates = new AiTaskState[8];
+                var terminalPresent = new bool[8];
                 lock (_gate)
                 {
                     layer = _layer;
@@ -150,7 +157,8 @@ namespace Cxt1024Bridge
                 try
                 {
                     // Preserve the existing Passport mirror, off the HID path.
-                    PassportStatusExport.Write(taskStates, taskPresent, terminalStates, terminalPresent, taskIds);
+                    PassportStatusExport.Write(taskStates.Take(6).ToArray(), taskPresent.Take(6).ToArray(),
+                        terminalStates.Take(6).ToArray(), terminalPresent.Take(6).ToArray(), taskIds.Take(6).ToArray());
                     long cycleStarted = clock.ElapsedMilliseconds;
                     if (cycleStarted < retryAfter) continue;
                     bool idle = ShouldSuspendLightingForIdle();
@@ -162,13 +170,15 @@ namespace Cxt1024Bridge
                         retryAfter = cycleStarted + 3000;
                         continue;
                     }
-                    if (device.IsCxt12E4Pro)
+                    if (device.IsCxt12E4Pro || device.Is22Config)
                     {
                         // Avoid persisting an empty startup frame while the first WSL poll is in flight.
                         // A missing WSL installation must not block Codex indefinitely.
                         if (!sampled && cycleStarted < 6000) continue;
                         pro.Update(device, cycleStarted,
-                            ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle);
+                            device.Is22Config
+                                ? ProLighting.Colors22(taskStates, taskPresent, terminalStates, terminalPresent, _numeric)
+                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle);
                         cachedDevice = device;
                         lastSuccess = 0;
                         continue;
@@ -202,10 +212,10 @@ namespace Cxt1024Bridge
                     using (var lighting = new Cxt12E4LightingProtocol(device))
                         lighting.SetState(
                             layer,
-                            taskStates,
-                            taskPresent,
-                            terminalStates,
-                            terminalPresent,
+                            taskStates.Take(6).ToArray(),
+                            taskPresent.Take(6).ToArray(),
+                            terminalStates.Take(6).ToArray(),
+                            terminalPresent.Take(6).ToArray(),
                             false);
                     cachedDevice = device; // Avoid SetupAPI enumeration on every heartbeat.
                     long now = clock.ElapsedMilliseconds;
@@ -222,7 +232,7 @@ namespace Cxt1024Bridge
                 }
                 catch (Exception ex)
                 {
-                    if (cachedDevice == null || cachedDevice.IsCxt12E4Pro)
+                    if (cachedDevice == null || cachedDevice.IsCxt12E4Pro || cachedDevice.Is22Config)
                         retryAfter = clock.ElapsedMilliseconds + 3000;
                     cachedDevice = null; // Re-enumerate after unplug / reconnect / failed exchange.
                     Logger.Error("Unable to update CXT 12E4 per-key lighting", ex);

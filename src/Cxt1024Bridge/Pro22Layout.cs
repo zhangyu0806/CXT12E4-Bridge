@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Cxt1024Bridge
+{
+    internal static class Pro22Layout
+    {
+        // VIA 5 x 10 x 8. Do not replace vendor encoder markers in column 5.
+        internal static Dictionary<int, int> Bindings()
+        {
+            var keys = new Dictionary<int, int>();
+            for (int i = 0; i < 21; i++)
+                keys[i < 20 ? (i / 5) * 10 + i % 5 : 43] = 0x7400 + i;
+            for (int layer = 0; layer < 8; layer++) keys[layer * 50 + 44] = 0x28;
+            int[] cw = { 21, 24, 18, 15 }, ccw = { 19, 22, 16, 13 }, press = { 14, 17, 20, 23 };
+            int[] push = { 15, 40, 41, 42 };
+            for (int i = 0; i < 4; i++)
+            {
+                keys[i * 10 + 6] = 0x1168 + cw[i] - 13;
+                keys[i * 10 + 7] = 0x1168 + ccw[i] - 13;
+                keys[push[i]] = 0x1168 + press[i] - 13;
+            }
+            return keys;
+        }
+
+        internal static bool IsReady(HidDeviceInfo device, bool full)
+        {
+            if (!device.Is22Config) return false;
+            using (var session = new HidSession(device))
+            {
+                var fw = session.Exchange(0x16, null, 600);
+                if (fw[1] != 3 || fw[2] != 2 || fw[3] != 0 || fw[4] != 3 || fw[18] != 8) return false;
+                var caps = session.Exchange(31, new byte[] { 37 }, 600);
+                if (caps[10] != 22) return false;
+                int length = full ? 800 : 100;
+                byte[] matrix = new byte[length];
+                for (int offset = 0; offset < length; offset += 28)
+                {
+                    byte n = (byte)Math.Min(28, length - offset);
+                    var part = session.Exchange(18, new byte[] { (byte)(offset >> 8), (byte)offset, n }, 600);
+                    Buffer.BlockCopy(part, 4, matrix, offset, n);
+                }
+                foreach (var key in Bindings())
+                {
+                    if (key.Key * 2 >= length) continue;
+                    if ((matrix[key.Key * 2] * 256 + matrix[key.Key * 2 + 1]) != key.Value) return false;
+                }
+                if (!full) return true;
+                // A layer-specific request is not a global selection. Read FF explicitly.
+                var query = new byte[32];
+                query[0] = 31; query[1] = 28; query[2] = 255;
+                var global = session.ExchangeRaw(query, 600);
+                if (global[0] != 31 || global[1] != 28 || global[3] != 255 ||
+                    global[6] != 58 || global[10] != 1 || global[11] != 7) return false;
+                var chunk = session.Exchange(31, new byte[] { 38, 7, 0 }, 600);
+                return chunk[4] == 0 && chunk[21] == 1 &&
+                    System.Text.Encoding.ASCII.GetString(chunk, 5, 16) == "CXT 22E4 Bridge\0";
+            }
+        }
+
+        internal static int Check()
+        {
+            var devices = HidEnumerator.Enumerate();
+            if (devices.Count(d => d.Is22Input) == 1 && devices.Count(d => d.Is22Config) == 1 &&
+                IsReady(devices.Single(d => d.Is22Config), true))
+            {
+                Console.WriteLine("PASS: 22E4 Pro USB v2.0.3, 21 buttons, 12 encoder actions, hardware Enter on 8 layers and global preset 7.");
+                return 0;
+            }
+            Console.Error.WriteLine("22E4 Pro device, layout or lighting profile mismatch. No changes made.");
+            return 3;
+        }
+    }
+}

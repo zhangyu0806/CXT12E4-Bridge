@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>22E4 Pro · Windows 八层功能手册</title>
+<link rel="stylesheet" href="manual-navigation.css?v=20261022-platform-sections">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18273d;--muted:#51647c;--line:#d6e0ec;--blue:#005d9c;--paper:#fff}
+body{margin:0;background:#f2f5f9;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main{width:min(1160px,96%);margin:24px auto 56px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,44px);line-height:1.2;letter-spacing:-.035em}h2{font-size:20px;line-height:1.4}
+a{color:var(--blue);text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid #008be4;outline-offset:3px}
+.brand,.head,.split,.legend,.titleline,.mode,.knobs,.meta{display:flex;align-items:center}
+.brand strong,.brand small{display:block}
+.section-nav.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.head,.titleline,.split{justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head{padding:30px 4px 22px}.head p{color:var(--muted);margin-top:9px}
+.pill,.mode,.badge{font-size:13px;font-weight:650}
+.pill,.badge{background:#e3edf9;color:#12496c;padding:5px 10px;border-radius:7px}
+.layers{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-bottom:15px}
+.layers button{border:1px solid var(--line);background:white;text-align:left;border-radius:11px;padding:10px;line-height:1.4;font-weight:650;font-size:13px}
+.layers small{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.layers [aria-pressed=true]{background:#203954;color:white;border-color:#203954}
+.layers [aria-pressed=true] small{color:#a9dcff}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:22px;margin:14px 0}
+.mode{border-radius:11px;padding:4px;background:#edf1f7;gap:4px}
+.mode button{border:none;border-radius:8px;background:transparent;padding:8px 16px}
+.mode button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #19345718;color:#005d9c}
+.mode #num[aria-pressed=true]{background:#6529ab;color:white}
+.preview{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(245px,1fr);gap:20px;margin:18px 0}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 1.66fr;gap:8px;padding:14px;border-radius:18px;background:#233047;box-shadow:inset 0 -3px #142133;align-content:center}
+.cap{--led:#556478;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:2px;padding:8px 9px 10px;border-radius:10px;background:linear-gradient(#fcfdff,#eaf0f7);border:1px solid #cbd6e3;box-shadow:inset 0 -4px #c0cbdb;color:#192c42;line-height:1.3;min-height:75px;min-width:0}
+.cap[aria-pressed=true]{outline:3px solid #62c3ff;outline-offset:1px;background:#e2f3ff}
+.cap:hover{background:#d8ecff}
+.cap strong{font-size:16px;display:flex;align-items:center;width:100%;justify-content:space-between}
+.cap small{font-size:11px;color:#4b5e77}
+.cap span{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.cap:nth-child(21){grid-column:4}.knobs{grid-column:6;grid-row:1/6;display:grid;grid-template-columns:1fr 1fr;gap:7px;justify-items:center;align-content:space-evenly}
+.knobs a{border-radius:50%;background:radial-gradient(circle,#f9feff 54%,#367fa8 55% 59%,#b6c6d0 60%);width:97%;aspect-ratio:1;display:grid;place-items:center;text-decoration:none;box-shadow:0 5px 5px #101e36;color:#244166;font-size:13px;font-weight:750}
+.knobs a:nth-child(n+3){grid-column:1/3;width:75%}.knobs a:last-child{width:95%}
+.dot{width:11px;height:11px;background:var(--led);display:inline-block;border:1px solid #0002;border-radius:50%;box-shadow:0 0 5px var(--led);flex-shrink:0}
+.legend{gap:10px 19px;flex-wrap:wrap;color:var(--muted);font-size:13px}.legend span{display:flex;align-items:center;gap:6px}
+.detail{background:#f5f8fc;border-radius:14px;padding:20px;border:1px solid #dfe8f2}
+.detail h3{font-size:24px;margin-bottom:8px}.detail h4{margin:15px 0 2px;font-size:12px;color:var(--blue)}
+.detail p{font-size:14px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--muted);margin-top:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid2 .card{margin:0}
+ul,ol{margin:10px 0 0;padding-left:20px}li+li{margin-top:6px}
+table{width:100%;text-align:left;border-collapse:collapse;margin-top:12px;table-layout:fixed;font-size:14px}
+th,td{border-bottom:1px solid #e6ebf3;padding:10px 6px;vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--blue)}tbody tr:last-child>*{border:0}th:first-child{width:20%}
+kbd,code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#edf2f8;padding:1px 5px;border-radius:4px}
+summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);font-size:13px;padding:6px}
+@media(max-width:900px){.layers{grid-template-columns:repeat(4,1fr)}.preview{grid-template-columns:1fr}.detail{padding:14px}.knobs a{max-width:70px}.knobs a:nth-child(n+3){max-width:120px}.knobs a:last-child{max-width:145px}}
+@media(max-width:640px){main{margin:10px auto 28px;width:96%}.card{padding:12px}.grid2{grid-template-columns:1fr}.board{padding:8px;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}.knobs{display:none}.cap{padding:6px 4px 9px;min-height:66px;border-radius:7px}.cap small{font-size:10px}.cap span{font-size:11px}.cap strong{font-size:13px}.dot{width:8px;height:8px}.head{padding:20px 3px 14px}.head p{font-size:13px}.layers button{padding:7px;font-size:12px}.section-nav.four a{padding:5px 1px;font-size:12px}.layers small{margin-bottom:1px}.preview{gap:12px}.mode{width:100%}.mode button{flex:1}th,td{padding:7px 3px;font-size:12px}.manual-heading .manual-print{display:none}}
+@media print{.manual-selector,.manual-print,.head .pill,footer{display:none}.card,.board,table{break-inside:avoid}.card{margin:6px 0}*{print-color-adjust:exact}main{width:100%;margin:0}.layers button:not([aria-pressed=true]){display:none}.layers{display:block}}
+</style>
+</head>
+<body>
+<main>
+<header class="manual-header">
+<div class="manual-heading"><div class="brand"><span class="brand-mark">22E4</span><span><strong>CXT 功能手册</strong><small>Windows · 22E4 Pro</small></span></div><button type="button" class="manual-print" onclick="window.print()">打印 / 存 PDF</button></div>
+<nav class="manual-selector" aria-label="手册导航">
+<div class="manual-choice-row"><span class="manual-choice-label">系统</span><div class="platform-nav"><a href="22e4.html" aria-current="true">Windows</a><a href="mac/index.html">Mac</a></div></div>
+<div class="manual-choice-row"><span class="manual-choice-label">内容</span><div class="section-nav four"><a id="legacy" href="index.html?device=keyboard">12E4</a><a href="22e4.html" aria-current="true">22E4 Pro</a><a id="xbox" href="index.html?device=xbox">手柄</a><a href="shortcuts.html">快捷键</a></div></div>
+</nav>
+</header>
+<div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看 tmux，数字 1–9 看 Codex。按 NUM 切换数字输入，空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
+<nav class="layers" id="layers" aria-label="应用层"></nav>
+<section class="card">
+<div class="titleline"><h2 id="layerTitle">L1 · Codex</h2><div class="mode" aria-label="模式预览"><button id="work">工作模式</button><button id="num">NUM 数字模式</button></div></div>
+<div class="preview"><div class="board" id="board" aria-label="22 个按键和四个旋钮"></div>
+<aside class="detail" id="detail" aria-live="polite"></aside></div>
+<div class="legend" id="legend"></div>
+<p class="note">灯色为示例。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
+</section>
+<div class="grid2">
+<section class="card"><h2>工作模式 · FN 组合</h2>
+<ul><li>先按 FN，在 650 毫秒内按目标键。触发组合后不再切换 tmux。</li>
+<li>任意应用层用 FN + 1–9 切换任务栏第 1–9 位。FN + PRT、SCR 分别切到第 10、11 位。</li>
+<li>在 Codex 层用 FN + ＊ 分叉，FN + ／ 在右侧分栏打开 ChatGPT，FN + 0 开关快速聊天。</li>
+<li>单独长按 FN 切到 tmux 08。单独短按 FN 不执行操作。</li></ul></section>
+<section class="card"><h2>数字模式 · 计算和录表</h2>
+<ul><li>NUM 紫灯亮起，0–9、＊、／ 输入对应字符。PRT 为 +，SCR 为 −，FN 短按为小数点。</li>
+<li>END 输入等号，HOM、PGU 输入左右括号。PGD 为 Tab，ALT 为退格。</li>
+<li>试一遍 <kbd>1</kbd> <kbd>PRT</kbd> <kbd>2</kbd> <kbd>SCR</kbd> <kbd>3</kbd> <kbd>FN</kbd> <kbd>0</kbd>，得到 <code>1+2-3.0</code>。</li>
+<li>切换应用保持数字模式。再按 NUM 返回工作模式。重连或重启 Bridge 默认回到工作模式。</li></ul></section>
+</div>
+<section class="card" id="knobs"><div class="split"><h2>旋钮</h2><span class="badge" id="dialLayer"></span></div>
+<table><thead><tr><th>位置</th><th>逆时针</th><th>按下</th><th>顺时针</th></tr></thead><tbody id="enc"></tbody></table>
+<p class="note">旋钮按应用自动切层，NUM 不改变旋钮动作。显示默认配置，本机分层设置中的自定义动作优先。</p></section>
+<section class="card"><h2>什么时候绿灯会变白</h2>
+<ul><li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
+<li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。没有会话或编号重复时该位置熄灭。</li>
+<li>完成未读亮绿，通过对应键成功打开后转白。等待回答保持黄色，数字输入不确认已读。未完成、切换失败或新一轮任务不会被提前标成已读。</li>
+<li>＊、／、0、回车为较暗的定位白灯。NUM 只在数字模式亮紫。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
+<details class="card"><summary>安装、亮度与排查</summary>
+<ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
+<li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
+<li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
+<li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18">22E4 Pro 专用发布页</a></footer>
+</main>
+<script>
+'use strict';
+const profiles = [{"n":1,"name":"Codex","keys":[],"enc":[["K1 · 左上小旋钮","降低强度；Astra轻度再逆转进入Sol最高","Astra Ultra + Fast","提高强度；Sol最高再顺转进入Astra轻度"],["K2 · 右上小旋钮","上一个相邻任务","Astra 高 / High + 普通 / Standard","下一个相邻任务"],["K3 · 中间大旋钮","光标向前移动一词","聚焦输入框","光标向后移动一词"],["K4 · 下方大旋钮","对话加速向上滚动","跳到对话底部","对话加速向下滚动"]]},{"n":2,"name":"终端 / tmux","keys":[["右侧新建 pane","在当前window内：Ctrl+S → L"],["下方新建 pane","在当前window内：Ctrl+S → J；原左侧新建已取消"],["左右 pane 切换","有右侧pane则向右，否则向左；双pane直接往返，不跨window"],["上下 pane 切换","有下方pane则向下，否则向上；双pane直接往返，不跨window"],["缩放当前 pane","直接调用tmux放大到整个window／恢复原布局"],["切换pane均分布局","两个及以上pane：横向一排／纵向一列切换；混合布局先归一为横排"],["轮换 pane 位置","直接在当前window内循环换位"],["window 选择器","在当前客户端列出当前session的window"],["暂存／恢复输入","把当前pane和Agent直接交给专用动作脚本"],["tmux copy-mode","直接进入当前pane历史模式"],["搜索终端历史","Windows Terminal：稳定发送 Ctrl+Shift+F"],["上一个 pane","短按直接回上一个pane"]],"enc":[["K1 · 左上小旋钮","pane边界向左5格","均衡pane宽度","pane边界向右5格"],["K2 · 右上小旋钮","pane边界向上5格","均衡pane高度","pane边界向下5格"],["K3 · 中间大旋钮","当前session上一个window","回到上一个window","当前session下一个window"],["K4 · 下方大旋钮","向上真实加速滚动","滚到历史最底部","向下真实加速滚动"]]},{"n":3,"name":"Notion","keys":[["新页面","Ctrl + N"],["新标签","Ctrl + T"],["页内查找","Ctrl + F"],["切换深浅色","Ctrl + Shift + L"],["评论","Ctrl + Shift + M"],["复制块","Ctrl + D"],["块菜单","Ctrl + /"],["复制页面链接","Ctrl + L"],["删除块","Delete"],["待办块","Ctrl + Shift + 4"],["代码块","Ctrl + Shift + 8"],["全屏","点按 F11"]],"enc":[["K1 · 左上小旋钮","页面后退","上一级","页面前进"],["K2 · 右上小旋钮","上一个标签","快速搜索","下一个标签"],["K3 · 中间大旋钮","宽表格向左滚动","切换页面全宽","宽表格向右滚动"],["K4 · 下方大旋钮","页面向上滚动","跳到顶部","页面向下滚动"]]},{"n":4,"name":"Obsidian","keys":[["新笔记","Ctrl + N"],["快速切换","Ctrl + O"],["库内搜索","Ctrl + Shift + F"],["命令面板","Ctrl + P"],["内部链接","输入 [["],["切换任务","Ctrl + Enter"],["改名 / 移动","F2"],["复制笔记链接","命令：Copy Obsidian URL"],["关闭","短按 Ctrl+W"],["今日日记","命令：Open today's daily note"],["模板 / 大纲","有模板配置时模板，否则大纲"],["编辑 / 阅读","点按 Ctrl+E"]],"enc":[["K1 · 左上小旋钮","历史后退","显示反向链接","历史前进"],["K2 · 右上小旋钮","上一个标签","恢复关闭标签","下一个标签"],["K3 · 中间大旋钮","缩小","恢复 100%","放大"],["K4 · 下方大旋钮","内容向上滚动","跳到顶部","内容向下滚动"]]},{"n":5,"name":"Blender","keys":[["对象 / 编辑模式","Tab"],["挤出","E"],["移动","G"],["旋转","R"],["缩放","S"],["内插面","I"],["倒角","Ctrl + B"],["复制","Shift + D"],["撤销","Ctrl + Z"],["重做","Ctrl + Shift + Z"],["添加","Shift + A"],["操作搜索","点按 F3"]],"enc":[["K1 · 左上小旋钮","绕视角左 · Numpad4","前视 · Numpad1","绕视角右 · Numpad6"],["K2 · 右上小旋钮","绕视角上 · Numpad8","顶视 · Numpad7","绕视角下 · Numpad2"],["K3 · 中间大旋钮","上一帧 · Left","播放 / 暂停 · Space","下一帧 · Right"],["K4 · 下方大旋钮","无修饰键加速向上滚轮","框选中 · NumpadDecimal","无修饰键加速向下滚轮"]]},{"n":6,"name":"Total Commander","keys":[["复制","F5"],["移动","F6"],["新目录","F7"],["批量改名","TC 内部命令 2400"],["复制 Linux 路径","Ctrl + 1"],["复制文件名","Ctrl + 2"],["复制完整路径","Ctrl + 3"],["快速搜索","Alt + Q"],["删除","F8"],["比较","TC 内部命令 2022"],["同步","TC 内部命令 2020"],["压缩 / 解压","点按 Ctrl+Alt+F5"]],"enc":[["K1 · 左上小旋钮","目录后退","上级目录","目录前进"],["K2 · 右上小旋钮","聚焦左面板","交换左右面板","聚焦右面板"],["K3 · 中间大旋钮","上一个标签","锁定当前标签","下一个标签"],["K4 · 下方大旋钮","文件列表向上滚动","快速查看","文件列表向下滚动"]]},{"n":7,"name":"通讯","keys":[["上一会话","Alt + ↑"],["下一会话","Alt + ↓"],["跳到未读","Ctrl + Shift + ↓"],["搜索","Ctrl + F"],["复制","Ctrl + C"],["纯文本粘贴","Ctrl + Shift + V"],["回复待适配","短按不发送；长按任务6不变"],["发送","Enter"],["清空","短按清空"],["表情","Win + ."],["输入换行","Shift + Enter"],["空置","短按空置"]],"enc":[["K1 · 左上小旋钮","光标前移一词","行首 Home","光标后移一词"],["K2 · 右上小旋钮","向左选择一词","全选","向右选择一词"],["K3 · 中间大旋钮","缩小","恢复 100%","放大"],["K4 · 下方大旋钮","内容向上滚动","跳到底部","内容向下滚动"]]},{"n":8,"name":"通用 / 浏览器","keys":[["PixPin 截图","Ctrl + Alt + C"],["PixPin 贴图","Ctrl + Alt + V"],["撤销","Ctrl + Z"],["重做","Ctrl + Y"],["剪切","Ctrl + X"],["复制","Ctrl + C"],["粘贴","Ctrl + V"],["纯文本粘贴","Ctrl + Shift + V"],["新标签","Ctrl + T"],["恢复关闭标签","Ctrl + Shift + T"],["查找","Ctrl + F"],["打开 CopyQ","点按 CopyQ"]],"enc":[["K1 · 左上小旋钮","后退 · Alt+Left","地址栏 · Ctrl+L","前进 · Alt+Right"],["K2 · 右上小旋钮","上一个标签 · Ctrl+Shift+Tab","关闭标签 · Ctrl+W","下一个标签 · Ctrl+Tab"],["K3 · 中间大旋钮","缩小 · Ctrl+Minus","恢复100% · Ctrl+0","放大 · Ctrl+Plus"],["K4 · 下方大旋钮","加速向上滚动","刷新 · F5","加速向下滚动"]]}];
+const caps = ['','PRT','SCR','NUM','＊','／','END','PGD','7','8','9','HOM','PGU','4','5','6','ALT','FN','1','2','3','0','↵'];
+const left = [0,1,2,0,0,0,3,4,0,0,0,5,6,0,0,0,7,8,0,0,0,0,0];
+const legacy = [0,0,0,0,4,8,0,0,1,2,3,0,0,5,6,7,0,0,9,10,11,12,0];
+const short = ['', 'PixPin 截图','PixPin 贴图','End','向下翻页','Home','向上翻页','上个窗口','组合键'];
+const nav = ['', 'Ctrl + Alt + C','Ctrl + Alt + V','End','Page Down','Home','Page Up','Alt + Tab','单独短按无动作'];
+const calc = ['', '+','-','=','Tab','(',')','退格','.'];
+const palette = {运行:'#1674ed',完成未读:'#00b65f',已查看或空闲:'#ffffff',等待操作:'#ffb21b',错误:'#ef3838',无任务或会话:'#465568',数字模式:'#b55bff'};
+const samples = ['','运行','完成未读','已查看或空闲','无任务或会话','等待操作','已查看或空闲','运行','完成未读','错误'];
+const tmux = ['','已查看或空闲','运行','完成未读','无任务或会话','等待操作','已查看或空闲','已查看或空闲','无任务或会话'];
+const get = id => document.getElementById(id);
+const param = new URLSearchParams(location.search);
+let layer = profiles.find(p=>p.n===Number(param.get('layer'))) || profiles[0];
+let numeric = param.get('mode')==='num', selected=18;
+function keyInfo(i,profile,num) {
+  const s=left[i],d=Number(caps[i]),l=profile.n, t='长按 650 毫秒切入并确认 tmux 0'+s;
+  let name, info, hold='', chord='', lamp='定位白灯', badge='';
+  if(i===22) return {name:'回车',info:'右下角空白键固定发送 Enter，八层及数字模式相同。',lamp,badge:'硬件直出',hold,chord};
+  if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'熄灭',badge:'模式切换',hold,chord};
+  if(s) {
+    name=num?calc[s]:short[s];info=num?(s===4?'Tab 跳到下一格':s===7?'删除前一个字符':'输入 '+calc[s]):nav[s];
+    hold=t;lamp=tmux[s];badge='tmux 0'+s;
+    if(!num && s<=2) chord='FN + '+caps[i]+' 切到任务栏第 '+(s+9)+' 位';
+    if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
+  } else {
+    if (d>0) {
+      badge='Codex '+d; lamp=samples[d];
+      if (!num) {hold='长按 650 毫秒打开并聚焦 Codex 任务 '+d; chord='FN + '+d+' 切到任务栏第 '+d+' 位';}
+    }
+    if(num){name='输入 '+caps[i];info='直接输入 '+(i===4?'*':i===5?'/':caps[i])+'，不改变任务已读状态。';}
+    else if(l===1 && d>0){name='任务 '+d;info='打开 Codex 任务 '+d+'，350 毫秒内双击聚焦。';}
+    else if(l===1){
+      [name,info,chord]=i===4?['左侧栏','显示或隐藏左侧任务栏','FN + ＊ 分叉当前任务']:i===5?['右分栏','显示或隐藏右侧分栏','FN + ／ 在右侧分栏打开 ChatGPT']:['新建聊天','新建独立聊天','FN + 0 开关快速聊天'];
+    }
+    else [name,info]=profile.keys[legacy[i]-1];
+  }
+  return {name,info,hold,chord,lamp,badge};
+}
+function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(palette[state]||(state==='熄灭'?'#465568':'#c7d3e0'))+'"></i>';}
+function render(){
+  get('layerTitle').textContent='L'+layer.n+' · '+layer.name;
+  get('dialLayer').textContent=get('layerTitle').textContent;
+  get('legacy').href='index.html?device=keyboard&layer='+layer.n;
+  get('xbox').href='index.html?device=xbox&layer='+layer.n;
+  get('work').setAttribute('aria-pressed',!numeric);
+  get('num').setAttribute('aria-pressed',numeric);
+  for(const b of get('layers').children) b.setAttribute('aria-pressed',Number(b.dataset.layer)===layer.n);
+  for(let i=1;i<=22;i++){
+    const k=keyInfo(i,layer,numeric),el=get('k'+i);
+    el.setAttribute('aria-pressed',i===selected);
+    el.innerHTML='<strong>'+caps[i]+led(k.lamp)+'</strong><small>'+(k.badge||'&nbsp;')+'</small><span>'+k.name+'</span>';
+    el.title=caps[i]+' · '+k.name+' '+k.hold;
+    if(i===selected){
+      get('detail').innerHTML='<h3>'+caps[i]+' · '+k.name+'</h3><span class="badge">'+(k.badge||'快捷操作')+'</span>'+
+        '<h4>短按</h4><p>'+k.info+'</p>'+(k.hold?'<h4>长按</h4><p>'+k.hold+'</p>':'')+
+        (k.chord?'<h4>组合</h4><p>'+k.chord+'</p>':'')+'<h4>灯色示例</h4><p>'+led(k.lamp)+' '+k.lamp+'</p>';
+    }
+  }
+  get('enc').innerHTML=layer.enc.map(row=>'<tr><th>'+row[0]+'</th>'+row.slice(1).map(item=>'<td>'+item+'</td>').join('')+'</tr>').join('');
+}
+function update(){
+  render();
+  const target=new URL(location.href);
+  target.searchParams.set('layer',layer.n);
+  if(numeric)target.searchParams.set('mode','num');else target.searchParams.delete('mode');
+  if(location.protocol!=='file:')history.replaceState(null,'',target.href);
+}
+for(const profile of profiles){
+  const b=document.createElement('button');b.dataset.layer=profile.n;
+  b.innerHTML='<small>L'+profile.n+'</small>'+profile.name;
+  b.onclick=()=>{layer=profile;update();};
+  get('layers').append(b);
+}
+for(let i=1;i<=22;i++){
+  const b=document.createElement('button');b.className='cap';b.id='k'+i;
+  b.onclick=()=>{selected=i;if(i===3)numeric=!numeric;update();};
+  get('board').append(b);
+}
+const knobs=document.createElement('div');knobs.className='knobs';
+knobs.innerHTML=[1,2,3,4].map(n=>'<a href="#knobs" aria-label="查看旋钮 K'+n+'">K'+n+'</a>').join('');
+get('board').append(knobs);
+get('legend').innerHTML=Object.keys(palette).map(label=>'<span>'+led(label)+label+'</span>').join('');
+get('num').onclick=()=>{numeric=true;update();};
+get('work').onclick=()=>{numeric=false;update();};
+render();
+</script>
+</body>
+</html>

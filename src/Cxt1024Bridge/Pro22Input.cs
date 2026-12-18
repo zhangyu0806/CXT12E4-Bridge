@@ -1,0 +1,151 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+namespace Cxt1024Bridge
+{
+    // Stock 22E4 Pro reports JS_0..20 on its own HID joystick collection.
+    // No main-keyboard modifiers, global hook shortcuts or matrix polling for these keys.
+    internal sealed class Pro22Input : IDisposable
+    {
+        [DllImport("hid.dll")]
+        private static extern int HidP_GetUsages(int type, ushort page, ushort collection,
+            [Out] ushort[] usages, ref uint count, IntPtr data, byte[] report, uint size);
+
+        internal static volatile bool Attached;
+        private readonly LayerManager _layers;
+        private readonly ActionEngine _actions;
+        private readonly LightingController _lighting;
+        private readonly ManualResetEvent _quit = new ManualResetEvent(false);
+        private readonly Thread _thread;
+        private IntPtr _window;
+        private long _generation;
+        private int _layer;
+
+        internal Pro22Input(LayerManager layers, ActionEngine actions, LightingController lighting)
+        {
+            _layers = layers;
+            _actions = actions;
+            _lighting = lighting;
+            _thread = new Thread(Run) { IsBackground = true, Name = "CXT 22E4 buttons" };
+            _thread.Start();
+        }
+
+        private void Run()
+        {
+            while (!_quit.WaitOne(0))
+            {
+                try
+                {
+                    var devices = HidEnumerator.Enumerate();
+                    var input = devices.SingleOrDefault(d => d.Is22Input);
+                    if (input != null && devices.Count(d => d.Is22Config) == 1 &&
+                        Pro22Layout.IsReady(devices.Single(d => d.Is22Config), false))
+                        Listen(input);
+                }
+                catch (Exception ex)
+                {
+                    if (!_quit.WaitOne(0)) Logger.Warn("22E4 Pro disconnected or unavailable: " + ex.Message);
+                }
+                finally
+                {
+                    if (Attached)
+                    {
+                        Attached = false;
+                        _lighting.SetNumeric(false);
+                    }
+                }
+                if (_quit.WaitOne(3000)) return;
+            }
+        }
+
+        private void Dispatch(string kind, int value)
+        {
+            if (kind == "num")
+            {
+                _lighting.SetNumeric(value == 1);
+                Logger.Info("22E4 Pro mode: " + (value == 1 ? "numeric" : "work"));
+            }
+            else _actions.Pro22Action(kind, value, _layer, _window, _generation);
+        }
+
+        private void Accept(Pro22Keys keys, int mask, long now)
+        {
+            IntPtr window = NativeMethods.GetForegroundWindow();
+            long generation = _layers.ContextGeneration;
+            int layer = _layers.CurrentLayer;
+            if (_generation != generation || _window != window || _layer != layer)
+                keys.Cancel();
+            _generation = generation;
+            _window = window;
+            _layer = layer;
+            try { keys.Update(mask, now, layer); }
+            catch (Exception ex) { keys.Cancel(); Logger.Error("22E4 Pro input failed", ex); }
+        }
+
+        private void Listen(HidDeviceInfo device)
+        {
+            using (SafeFileHandle handle = NativeMethods.CreateFile(device.Path, NativeMethods.GenericRead,
+                NativeMethods.FileShareRead | NativeMethods.FileShareWrite, IntPtr.Zero,
+                NativeMethods.OpenExisting, NativeMethods.FileFlagOverlapped, IntPtr.Zero))
+            {
+                IntPtr data;
+                if (handle.IsInvalid || !NativeMethods.HidD_GetPreparsedData(handle, out data))
+                    throw new IOException("22E4 Pro button descriptor unavailable.");
+                try
+                {
+                    using (var stream = new FileStream(handle, FileAccess.Read, 12, true))
+                    {
+                        var keys = new Pro22Keys(Dispatch);
+                        var report = new byte[12];
+                        var usages = new ushort[32];
+                        var clock = Stopwatch.StartNew();
+                        int mask = 0;
+                        Attached = true;
+                        Logger.Info("22E4 Pro USB input active. Nine Codex tasks, eight tmux sessions. Mode: work.");
+                        while (!_quit.WaitOne(0))
+                        {
+                            IAsyncResult read = stream.BeginRead(report, 0, 12, null, null);
+                            using (WaitHandle ready = read.AsyncWaitHandle)
+                            {
+                                WaitHandle[] waits = { ready, _quit };
+                                while (true)
+                                {
+                                    int which = WaitHandle.WaitAny(waits, keys.Holding ? 8 : Timeout.Infinite);
+                                    if (which == 0) break;
+                                    if (which == 1)
+                                    {
+                                        NativeMethods.CancelIoEx(handle, IntPtr.Zero);
+                                        try { stream.EndRead(read); } catch (IOException) { }
+                                        return;
+                                    }
+                                    Accept(keys, mask, clock.ElapsedMilliseconds);
+                                }
+                                if (stream.EndRead(read) != 12 || report[0] != 8)
+                                    throw new IOException("Unexpected 22E4 Pro button report.");
+                            }
+                            uint count = 32;
+                            if (HidP_GetUsages(0, 9, 0, usages, ref count, data, report, 12) != 0x110000)
+                                throw new IOException("Unable to decode 22E4 Pro buttons.");
+                            mask = 0;
+                            for (int i = 0; i < count; i++)
+                                if (usages[i] >= 1 && usages[i] <= 21) mask |= 1 << usages[i];
+                            Accept(keys, mask, clock.ElapsedMilliseconds);
+                        }
+                    }
+                }
+                finally { NativeMethods.HidD_FreePreparsedData(data); }
+            }
+        }
+
+        public void Dispose()
+        {
+            _quit.Set();
+            if (_thread.Join(2500)) _quit.Dispose();
+        }
+    }
+}

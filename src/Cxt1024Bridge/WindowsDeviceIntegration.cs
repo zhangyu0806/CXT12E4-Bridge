@@ -58,7 +58,7 @@ namespace Cxt1024Bridge
             var pause = new ToolStripMenuItem("暂停 / 恢复 Xbox"); pause.Click += delegate { _controller.Toggle(); };
             var appPause = new ToolStripMenuItem("在当前应用暂停 / 恢复 Xbox"); appPause.Click += delegate { ToggleProcessPause(); };
             var guide = new ToolStripMenuItem("使用说明（Windows / Mac）");
-            guide.Click += delegate { Process.Start(new ProcessStartInfo("https://cxt12e4.11166666.xyz/index.html?device=xbox") { UseShellExecute = true }); };
+            guide.Click += delegate { Process.Start(new ProcessStartInfo(Pro22Input.Attached ? "https://cxt12e4.11166666.xyz/22e4.html" : "https://cxt12e4.11166666.xyz/index.html?device=xbox") { UseShellExecute = true }); };
             var shortcuts = new ToolStripMenuItem("快捷键总表");
             shortcuts.Click += delegate { Process.Start(new ProcessStartInfo("https://cxt12e4.11166666.xyz/shortcuts.html") { UseShellExecute = true }); };
             int position = _menu.Items.Count - 2;

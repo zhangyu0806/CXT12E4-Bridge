@@ -200,7 +200,7 @@ namespace Cxt1024Bridge
         {
             var elapsed = Stopwatch.StartNew();
             opened = null;
-            if (slot < 1 || slot > 6)
+            if (slot < 1 || slot > 9)
                 throw new ArgumentOutOfRangeException("slot");
 
             try

@@ -4,6 +4,12 @@
 
 在线说明：[Windows](https://cxt12e4.11166666.xyz/index.html?device=xbox) · [macOS](https://cxt12e4.11166666.xyz/mac/index.html?device=xbox)。macOS 安装见 `install/macos/README.md`；下文原键位表为 Windows 默认配置。
 
+## 22E4 Pro · Windows 专用布局
+
+[八层交互手册](https://cxt12e4.11166666.xyz/22e4.html) · [安装与键帽对照](install/windows-home/22E4-Pro.md)
+
+数字 1–9 对应 Codex 任务。L1 点按打开，其他工作层可长按 650 毫秒切入。左侧两列从上到下按行对应 tmux 01–08，长按切换。NUM 紫灯表示数字模式，此时 PRT、SCR、FN 短按输入 +、-、小数点，数字输入保留未读。空白键始终为回车。常用组合和亮度设置见专用手册。下文 12E4 键号及六任务说明适用于 12 键设备。
+
 ## 运行方式
 
 - 主程序名为 `Cxt12E4Bridge.exe`；构建时同时生成兼容旧工具的 `Cxt1024Bridge.exe`。安装器管理当前用户的登录启动，细节见 [Windows 安装说明](install/windows-home/README.md)。

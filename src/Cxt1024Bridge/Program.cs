@@ -17,6 +17,11 @@ namespace Cxt1024Bridge
             try
             {
                 string command = args.Length == 0 ? "--run" : args[0].ToLowerInvariant();
+                if (command == "--chatgpt-status-probe" || command == "--tmux-session-probe")
+                {
+                    foreach (var device in HidEnumerator.Enumerate())
+                        if (device.Is22Input) Pro22Input.Attached = true;
+                }
                 if (command == "--run" || command == "--watchdog" || command == "--watchdog-once")
                     HideStartupConsole();
                 if (command == "--help" || command == "-h" || command == "/?")
@@ -58,6 +63,8 @@ namespace Cxt1024Bridge
                     return BridgeWatchdog.Run(args, true);
                 if (command == "--watchdog-exit")
                     return BridgeWatchdog.ExitRunningWatchdog();
+                if (command == "--check-22e4")
+                    return Pro22Layout.Check();
                 if (command == "--list")
                     return ListDevices();
                 if (command == "--firmware-probe")
@@ -204,6 +211,12 @@ namespace Cxt1024Bridge
             int matches = 0;
             foreach (HidDeviceInfo device in devices)
             {
+                if (device.Is22Config || device.Is22Input)
+                {
+                    Console.WriteLine((device.Is22Input ? "22E4 Pro buttons  " : "22E4 Pro config   ") + device);
+                    if (device.Is22Config) matches++;
+                    continue;
+                }
                 if (!device.IsCxt12E4Pro && (device.VendorId != 0x5754 || device.ProductId != 0xC401))
                     continue;
                 Console.WriteLine((device.IsCxt12E4Pro ? "PRO  " : device.IsCxt1024Raw ? "RAW  " : "HID  ") + device);
@@ -211,7 +224,7 @@ namespace Cxt1024Bridge
                 if (device.IsCxt1024Raw || device.IsCxt12E4Pro)
                     matches++;
             }
-            Console.WriteLine("CXT 12E4 raw HID interfaces found: " + matches.ToString(CultureInfo.InvariantCulture));
+            Console.WriteLine("CXT configuration interfaces found: " + matches.ToString(CultureInfo.InvariantCulture));
             return matches == 1 ? 0 : 3;
         }
 
@@ -533,6 +546,7 @@ namespace Cxt1024Bridge
         private static int SelfTest()
         {
             ProLightingTests.Run();
+            Pro22Tests.Run();
             WindowsProfileTests.Run();
             WindowsControllerTests.Run();
             WindowsDeviceIntegrationTests.Run();
@@ -2287,9 +2301,9 @@ namespace Cxt1024Bridge
                 });
             }
             result["slots"] = described;
-            string path = GetOutputPath(args, "chatgpt-six-slot-status-" + Stamp() + ".json");
+            string path = GetOutputPath(args, (Pro22Input.Attached ? "chatgpt-nine-slot-status-" : "chatgpt-six-slot-status-") + Stamp() + ".json");
             BackupService.WriteJson(path, result);
-            Console.WriteLine("Read-only six-slot ChatGPT status probe completed.");
+            Console.WriteLine("Read-only ChatGPT status probe completed.");
             Console.WriteLine(Path.GetFullPath(path));
             Console.WriteLine("No UI, keyboard, HID, or firmware write was sent.");
             return 0;
@@ -2564,7 +2578,7 @@ namespace Cxt1024Bridge
             Console.WriteLine("  --dump-default-profiles        export both devices' eight default layers; no input/HID writes");
             Console.WriteLine("  --chatgpt-probe [--out PATH]  inspect task slots without invoking the UI");
             Console.WriteLine("  --codex-model-controls [inspect|controls|models|k1|k2|up|down]  scoped inspection or explicit live encoder action");
-            Console.WriteLine("  --chatgpt-status-probe        read six task states without UI/HID writes");
+            Console.WriteLine("  --chatgpt-status-probe        read task states without UI/HID writes");
             Console.WriteLine("  --tmux-session-probe          read live tmux slots without switching a client");
             Console.WriteLine("  --codex-app-server-probe      compare official thread/list with local task catalog");
             Console.WriteLine("  --dry-run [--out PATH]         export the complete plan; sends no input/write");
@@ -2572,6 +2586,7 @@ namespace Cxt1024Bridge
             Console.WriteLine("  --raw-input-probe [SEC]        verify physical F13-F24 WM_INPUT while the suppression hook returns 1");
             Console.WriteLine("  --raw-input-list               list Raw Input keyboard TLC identities; read-only");
             Console.WriteLine("  --list                         list matching HID interfaces");
+            Console.WriteLine("  --check-22e4                   verify 22E4 Pro USB mappings and lighting without writing");
             Console.WriteLine("  --firmware-probe               verify custom Raw HID ping/response only");
             Console.WriteLine("  --task-light-test-white [SEC]  temporary six-key all-white isolation test");
             Console.WriteLine("  --all-light-test-white [SEC]   temporary all-12-key white LED test");

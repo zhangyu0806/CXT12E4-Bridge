@@ -19,6 +19,7 @@ namespace Cxt1024Bridge
             internal int Writes, Previews, Clears;
             internal bool Bound = true, WrongFirmware, WrongOffset, Reject, IgnoreWrites;
 
+            internal bool Large;
             internal Device()
             {
                 Encoding.ASCII.GetBytes("CXT Bridge").CopyTo(Slot, 0);
@@ -34,6 +35,7 @@ namespace Cxt1024Bridge
                 if (p[0] == 0x16)
                 {
                     new byte[] { 0x16, 3, 3, 0, 3 }.CopyTo(r, 0);
+                    if (Large) r[2] = 2;
                     if (WrongFirmware) r[4] = 4;
                     return r;
                 }
@@ -43,6 +45,7 @@ namespace Cxt1024Bridge
                 {
                     case 0x25:
                         new byte[] { 3, 8, 96, 16, 31, 51, 8, 16, 12 }.CopyTo(r, 2);
+                        if (Large) r[10] = 22;
                         break;
                     case 0x1C:
                         Check(p[2] == 255, "query global binding");
@@ -136,7 +139,17 @@ namespace Cxt1024Bridge
                 catch (IOException) { failed = true; }
                 Check(failed && bad.Writes == (bad.WrongOffset ? 0 : bad.Reject ? 1 : 4), "bad device reply or readback");
             }
-            Console.WriteLine("PASS: 12E4 Pro lighting, both banks, readback and write guards.");
+            var large = new Device { Large = true };
+            var frame = ProLighting.Colors22(new AiTaskState[9], new bool[9], new AiTaskState[8], new bool[8], true);
+            var largeAdapter = new ProLighting(large.Exchange, true);
+            Check(!largeAdapter.Sync(frame, false, false, out changed) && large.Writes == 0, "22E4 must not take a 12E4 profile");
+            Check(!new ProLighting(large.Exchange).Sync(white, false, false, out changed) && large.Writes == 0, "12E4 must not send to 22E4");
+            Encoding.ASCII.GetBytes("CXT 22E4 Bridge").CopyTo(large.Slot, 0);
+            large.Slot[88] = 255;
+            Check(largeAdapter.Sync(frame, false, false, out changed) && changed && large.Writes == 4, "22E4 verified transfer");
+            Check(large.Slot[88] == 255 && frame.SequenceEqual(large.Slot.Skip(17).Take(66)), "all LEDs, preserve brightness");
+            Check(largeAdapter.Sync(frame, false, false, out changed) && !changed && large.Writes == 4, "no repeated save");
+            Console.WriteLine("PASS: 12E4 and 22E4 Pro lighting, both banks, readback and write guards.");
         }
     }
 }

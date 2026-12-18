@@ -9,6 +9,12 @@
 - 从 [项目仓库](https://github.com/zhangyu0806/CXT12E4-Bridge) 克隆默认 `main` 分支，或下载源码 ZIP 后解压，进入含 `build.ps1` 的目录。
 - Windows 自带的 .NET Framework 64 位 C# 编译器必须存在于 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`。
 
+## 22E4 Pro
+
+[专用操作说明](22E4-Pro.md) · [硬件对照 JSON](22E4-Pro.reference.json) · [交互手册](https://cxt12e4.11166666.xyz/22e4.html)
+
+USB 5754:22E4 使用原厂 v2.0.3。按说明配置后运行 `Install-22E4-Pro.ps1 -CheckOnly`，再使用同一入口安装。键盘基础层采用 21 个手柄按钮、固定 Enter、4 个右 Ctrl 组合旋钮，并使用名为 `CXT 22E4 Bridge` 的 7 号静态灯效。专用入口检查硬件和配置，不改键盘。
+
 ## 12E4 Pro
 
 Windows 支持 USB 有线 12E4 Pro 原厂 v3.0.3（协议 3）。请勿使用普通版 QMK 固件、VIA 备份或刷写命令。Bridge 安装器不会替你改写 Pro 键位或启用灯效。

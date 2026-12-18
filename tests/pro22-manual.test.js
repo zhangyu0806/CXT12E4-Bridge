@@ -1,0 +1,55 @@
+// Run with the current Windows --dump-default-profiles JSON. --refresh rebuilds the embedded offline table.
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
+const dir = path.resolve(__dirname,'../docs/cxt12e4-manual');
+const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
+const file = path.join(dir,'22e4.html');
+const oldLayers = JSON.parse(vm.runInNewContext('JSON.stringify('+html.match(/const layers = (\[[\s\S]*?\n    \]);/)[1]+')'));
+const expected = oldLayers.sort((a,b)=>a.n-b.n).map(({n,name,keys,enc})=>({
+  n, name:({1:'Codex',2:'终端 / tmux',5:'Blender',6:'Total Commander',8:'通用 / 浏览器'})[n] || name,
+  keys:n===1?[]:keys.map(k=>k.map(t=>t.replace(' / K12组合','').replace('；组合切任务栏','').replace('；长按切 tmux session 01',''))), enc
+}));
+let page=fs.readFileSync(file,'utf8');
+if(process.argv.includes('--refresh')){
+  page=page.replace(/^const profiles = .*;$/m,()=> 'const profiles = '+JSON.stringify(expected)+';');
+  fs.writeFileSync(file,page);
+}
+assert.match(html,/href="22e4.html"/);
+assert.match(fs.readFileSync(path.join(dir,'shortcuts.html'),'utf8'),/href="22e4.html"/);
+assert(!page.includes('K12组合'));
+const js=page.match(/<script>([\s\S]+?)<\/script>/)[1];
+new vm.Script(js);
+const {profiles,keys,legacy} = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +
+  'JSON.stringify({profiles,keys:profiles.map(p=>[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,p,num)))),legacy})',
+  {URLSearchParams,location:{search:''}}));
+assert.deepEqual(profiles,expected);
+assert.deepEqual(legacy.filter(Boolean),[4,8,1,2,3,5,6,7,9,10,11,12]);
+const target=process.argv[2];
+assert(target && !target.startsWith('-'),'Supply the fresh Windows --dump-default-profiles export as first argument.');
+const exported=JSON.parse(fs.readFileSync(target,'utf8').replace(/^\ufeff/,''));
+const sessions=[0,1,5,6,10,11,15,16],digits=[17,18,19,12,13,14,7,8,9];
+for (const [l,[work,num]] of keys.entries()){
+  const layout=exported.find(x=>x.layer===l+1).devices.find(x=>x.device==='keyboard');
+  assert.equal(layout.controls.length,24);
+  for(const [i,old] of legacy.entries()) if(old && l!==0){
+    const action=layout.controls.find(c=>c.control==='button.'+old);
+    assert.equal(action.action,'button.'+old);
+    assert.equal(work[i-1].name,expected[l].keys[old-1][0]);
+  }
+  for(const mode of [work,num]){
+    assert.equal(mode.length,22);assert.equal(mode[21].name,'回车');
+    sessions.forEach((ix,q)=>assert(mode[ix].hold.endsWith('tmux 0'+(q+1))));
+    assert.equal(mode.filter(k=>k.badge.startsWith('tmux')).length,8);
+  }
+  for(let i=0;i<9;i++){
+    assert.equal(num[digits[i]].name,'输入 '+(i+1));
+    assert.equal(work[digits[i]].lamp,num[digits[i]].lamp);
+    assert(work[digits[i]].hold.endsWith('任务 '+(i+1)));
+    assert.equal(num[digits[i]].hold,'');
+    if(l===0)assert.equal(work[digits[i]].name,'任务 '+(i+1));
+  }
+  assert.deepEqual(sessions.map(x=>num[x].name),['+','-','=','Tab','(',')','退格','.']);
+  assert.equal(num[2].lamp,'数字模式');
+  assert.equal(work[2].lamp,'熄灭');
+}
+console.log('PASS: 22E4 Pro, 8 Windows profiles, 352 key previews, 4 encoders/layer, mode and hold semantics.');

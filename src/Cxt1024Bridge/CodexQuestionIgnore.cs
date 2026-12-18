@@ -114,7 +114,7 @@ namespace Cxt1024Bridge
         {
             if (_store.LoadError.Length != 0) throw new IOException(_store.LoadError);
             var result = new List<CodexQuestionRow>();
-            var threads = _threads(); int[] keys = { 1, 2, 3, 5, 6, 7 };
+            var threads = _threads(); int[] keys = Pro22Input.Attached ? new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 } : new[] { 1, 2, 3, 5, 6, 7 };
             for (int i = 0; i < Math.Min(threads.Count, keys.Length); i++)
             {
                 var thread = threads[i];

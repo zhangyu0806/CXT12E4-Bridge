@@ -1,0 +1,174 @@
+{
+  "model": "22E4 Pro",
+  "transport": "USB",
+  "vid": "5754",
+  "pid": "22E4",
+  "firmware": "2.0.3",
+  "protocol": 3,
+  "layer": 0,
+  "buttons": [
+    [
+      "JS_0",
+      "JS_1",
+      "JS_2",
+      "JS_3",
+      "JS_4"
+    ],
+    [
+      "JS_5",
+      "JS_6",
+      "JS_7",
+      "JS_8",
+      "JS_9"
+    ],
+    [
+      "JS_10",
+      "JS_11",
+      "JS_12",
+      "JS_13",
+      "JS_14"
+    ],
+    [
+      "JS_15",
+      "JS_16",
+      "JS_17",
+      "JS_18",
+      "JS_19"
+    ],
+    [
+      "JS_20",
+      "KC_ENT"
+    ]
+  ],
+  "enterAllLayers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "encoderOrder": [
+    "counterclockwise",
+    "clockwise",
+    "press"
+  ],
+  "encoders": [
+    [
+      "RightCtrl+F19",
+      "RightCtrl+F21",
+      "RightCtrl+F14"
+    ],
+    [
+      "RightCtrl+F22",
+      "RightCtrl+F24",
+      "RightCtrl+F17"
+    ],
+    [
+      "RightCtrl+F16",
+      "RightCtrl+F18",
+      "RightCtrl+F20"
+    ],
+    [
+      "RightCtrl+F13",
+      "RightCtrl+F15",
+      "RightCtrl+F23"
+    ]
+  ],
+  "lighting": {
+    "name": "CXT 22E4 Bridge",
+    "slot": 7,
+    "mode": "static",
+    "binding": "global",
+    "brightness": 255,
+    "rows": [
+      [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      [
+        9,
+        8,
+        7,
+        6,
+        5
+      ],
+      [
+        14,
+        13,
+        12,
+        11,
+        10
+      ],
+      [
+        19,
+        18,
+        17,
+        16,
+        15
+      ],
+      [
+        21,
+        20
+      ]
+    ]
+  },
+  "tmux": [
+    [
+      "PRT",
+      "SCR"
+    ],
+    [
+      "END",
+      "PGD"
+    ],
+    [
+      "HOM",
+      "PGU"
+    ],
+    [
+      "ALT",
+      "FN"
+    ]
+  ],
+  "numeric": [
+    [
+      "+",
+      "-",
+      "NUM",
+      "*",
+      "/"
+    ],
+    [
+      "=",
+      "Tab",
+      "7",
+      "8",
+      "9"
+    ],
+    [
+      "(",
+      ")",
+      "4",
+      "5",
+      "6"
+    ],
+    [
+      "Backspace",
+      ".",
+      "1",
+      "2",
+      "3"
+    ],
+    [
+      "0",
+      "Enter"
+    ]
+  ],
+  "holdMs": 650
+}
