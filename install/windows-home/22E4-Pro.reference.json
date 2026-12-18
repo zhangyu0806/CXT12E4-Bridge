@@ -186,10 +186,10 @@
   ],
   "codexShortPress": {
     "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V", "END": "forkThread",
-    "PGD": "openSideChat", "HOM": "https://chatgpt.com/", "PGU": "focusMainChat"
+    "PGD": "openSideChat", "HOM": "https://chatgpt.com/", "PGU": "stepWorkspaceLayout", "ALT": "toggleSidebar"
   },
   "codexShortcuts": {
-    "previousThread": "Ctrl+Alt+[", "nextThread": "Ctrl+Alt+]", "openSideChat": "Ctrl+Alt+S", "focusMainChat": "Alt+L"
+    "previousThread": "Ctrl+Alt+[", "nextThread": "Ctrl+Alt+]", "openSideChat": "Ctrl+Alt+S", "stepWorkspaceLayout": "Ctrl+Shift+B", "toggleSidebar": "Ctrl+Shift+S"
   },
   "codexCompletion": {
     "finishAsyncOnSuccess": true,

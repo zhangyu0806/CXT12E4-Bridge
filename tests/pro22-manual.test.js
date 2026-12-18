@@ -62,18 +62,23 @@ for (const [l,[work,num]] of keys.entries()){
   assert.match(js, /工作模式:'#ffffff',数字模式:'#b55bff'/);
 }
 const reference=JSON.parse(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.reference.json'),'utf8'));
-assert.deepEqual(reference.codexShortPress,{PRT:'Ctrl+Alt+C', SCR:'Ctrl+V', END:'forkThread', PGD:'openSideChat', HOM:'https://chatgpt.com/', PGU:'focusMainChat'});
-assert.deepEqual(reference.codexShortcuts,{previousThread:'Ctrl+Alt+[', nextThread:'Ctrl+Alt+]', openSideChat:'Ctrl+Alt+S', focusMainChat:'Alt+L'});
+assert.deepEqual(reference.codexShortPress,{PRT:'Ctrl+Alt+C', SCR:'Ctrl+V', END:'forkThread', PGD:'openSideChat', HOM:'https://chatgpt.com/', PGU:'stepWorkspaceLayout', ALT:'toggleSidebar'});
+assert.deepEqual(reference.codexShortcuts,{previousThread:'Ctrl+Alt+[', nextThread:'Ctrl+Alt+]', openSideChat:'Ctrl+Alt+S', stepWorkspaceLayout:'Ctrl+Shift+B', toggleSidebar:'Ctrl+Shift+S'});
 for (const [index,[work,num]] of keys.entries()){
   assert.deepEqual([5,6,10].map(i=>work[i].name),index===0?['分叉任务','侧边聊天','右栏 ChatGPT']:['End','向下翻页','Home']);
   assert.deepEqual([5,6,10].map(i=>num[i].name),['=','Tab','(']);
-  assert.equal(work[11].name, index===0?'回主聊天':'向上翻页');
+  assert.equal(work[11].name, index===0?'右分栏':'向上翻页');
+  assert.equal(work[15].name, index===0?'左侧栏':'上个窗口');
+  assert.equal(num[15].name,'退格');
   assert.equal(num[11].name,')');
   if(index===0){
-    assert.match(work[11].info,/Alt \+ L/);
+    assert.match(work[11].info,/Ctrl \+ Shift \+ B/);
+    assert.match(work[15].info,/Ctrl \+ Shift \+ S/);
+    assert.equal(work[11].name,work[4].name);
+    assert.equal(work[15].name,work[3].name);
     for (const i of [3,4,20]) assert.equal(work[i].chord,'');
     assert.match(work[6].info,/Ctrl \+ Alt \+ S/);
-    assert.deepEqual([11,15,16].map(i=>work[i].name),['回主聊天','上个窗口','组合键']);
+    assert.deepEqual([11,15,16].map(i=>work[i].name),['右分栏','左侧栏','组合键']);
   }
 }
 assert.deepEqual(reference.codexCompletion,{finishAsyncOnSuccess:true, unread:'green', viewed:'white'});

@@ -82,7 +82,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <section class="card"><h2>工作模式 · FN 组合</h2>
 <ul><li>先按 FN，在 650 毫秒内按目标键。触发组合后不再切换 tmux。</li>
 <li>任意应用层用 FN + 1–9 切换任务栏第 1–9 位。FN + PRT、SCR 分别切到第 10、11 位。</li>
-<li>Codex 层短按 END 分叉、PGD 打开侧边聊天、HOM 打开右栏 ChatGPT、PGU 返回主聊天。FN 加 ＊、／、0 均无动作。</li>
+<li>Codex 层短按 END 分叉、PGD 打开侧边聊天、HOM 打开右栏 ChatGPT、PGU 开关右侧分栏，ALT 开关左侧栏。原来的 ／ 和 ＊ 仍可分别控制右栏和左栏。FN 加 ＊、／、0 均无动作。</li>
 <li>单独长按 FN 切到 tmux 08。单独短按 FN 不执行操作。</li></ul></section>
 <section class="card"><h2>数字模式 · 计算和录表</h2>
 <ul><li>NUM 紫灯亮起，0–9、＊、／ 输入对应字符。PRT 为 +，SCR 为 −，FN 短按为小数点。</li>
@@ -108,7 +108,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
 <li>可选层号提示只用于 22E4 Pro。备份后，选用空闲的 6 号自定义静态灯效，命名为 <code>CXT 22E4 Pulse</code>，使用非零亮度，保留 7 号为全局灯效。不要覆盖已有方案。未配置时只显示状态。取消提示时先关闭 Bridge，再改掉 6 号的名称。</li>
 <li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
-<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.6">22E4 Pro 专用发布页</a></footer>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.7">22E4 Pro 专用发布页</a></footer>
 </main>
 <script>
 'use strict';
@@ -139,7 +139,8 @@ function keyInfo(i,profile,num) {
     if(!num && l===1 && s===3) {name='分叉任务';info='从最新回复分叉。新版需显示回复的“更多操作”菜单按钮，无法确认目标时不执行。';}
     if(!num && l===1 && s===4) {name='侧边聊天';info='Ctrl + Alt + S · 在当前任务旁打开侧边聊天，保留主对话。';}
     if(!num && l===1 && s===5) {name='右栏 ChatGPT';info='在右侧分栏打开 ChatGPT 网页，左边保留当前任务。';}
-    if(!num && l===1 && s===6) {name='回主聊天';info='Alt + L · 从侧边聊天把焦点移回主对话。';}
+    if(!num && l===1 && s===6) {name='右分栏';info='Ctrl + Shift + B · 显示或隐藏右侧分栏，与 ／ 相同。';}
+    if(!num && l===1 && s===7) {name='左侧栏';info='Ctrl + Shift + S · 显示或隐藏左侧任务栏，与 ＊ 相同。';}
     hold=t;lamp=tmux[s];badge='tmux 0'+s;
     if(!num && s<=2) chord='FN + '+caps[i]+' 切到任务栏第 '+(s+9)+' 位';
     if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
