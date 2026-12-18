@@ -499,12 +499,6 @@ namespace Cxt1024Bridge
             return false;
         }
 
-        internal bool OpenSideChat()
-        {
-            InputSender.Chord(Vk.S, Vk.LeftControl, Vk.LeftAlt);
-            return true;
-        }
-
         internal bool OpenAttachmentMenu()
         {
             return InvokeButton(
@@ -603,8 +597,11 @@ namespace Cxt1024Bridge
             }
         }
 
-        internal bool ForkCurrentTask()
+        internal bool ForkCurrentTask(Func<bool> context)
         {
+            string executable;
+            Func<bool> guard;
+            if (!TryBindCodexInput(context, out executable, out guard)) return false;
             AutomationElement root = GetRoot();
             if (root == null)
                 return false;
@@ -633,10 +630,11 @@ namespace Cxt1024Bridge
                 }
                 if (latest == null)
                 {
+                    if (Pro22Input.Attached) return ForkFromResponseMenu(root, guard);
                     Logger.Warn("ChatGPT current task cannot be forked because no completed response fork button is visible.");
                     return false;
                 }
-                bool invoked = Invoke(latest);
+                bool invoked = guard() && Invoke(latest);
                 if (invoked)
                     Logger.Info("ChatGPT current task forked from the latest completed response.");
                 return invoked;
@@ -645,6 +643,95 @@ namespace Cxt1024Bridge
             {
                 Logger.Error("Unable to fork the current ChatGPT task", ex);
                 return false;
+            }
+        }
+
+        internal static bool IsResponseMenuButton(string name, string className)
+        {
+            return NameEquals(name, "更多操作", "更多動作", "More actions") &&
+                !string.IsNullOrEmpty(className) && className.Contains("--actions-opacity");
+        }
+
+        internal static bool IsBranchMenuItem(string name)
+        {
+            return NameEquals(name, "在新聊天中创建分支", "在新聊天中建立分支", "Branch in new chat", "Branch in a new chat");
+        }
+
+        private static AutomationElement LatestResponseMenu(AutomationElement root)
+        {
+            // Identify a response toolbar in the main thread, never a project or task menu.
+            var groups = root.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group));
+            AutomationElement thread = null;
+            foreach (AutomationElement group in groups)
+            {
+                if (SafeOffscreen(group) || !HasCssClassToken(SafeClassName(group), "thread-scroll-container")) continue;
+                if (thread != null) return null;
+                thread = group;
+            }
+            if (thread == null) return null;
+            var buttons = thread.FindAll(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty, true)));
+            for (int i = buttons.Count - 1; i >= 0; --i)
+            {
+                var button = buttons[i];
+                if (!IsResponseMenuButton(SafeName(button), SafeClassName(button))) continue;
+                return SafeEnabled(button) && !SafeOffscreen(button) ? button : null;
+            }
+            return null;
+        }
+
+        private static AutomationElement FindBranchMenuItem(AutomationElement root)
+        {
+            var items = root.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem));
+            AutomationElement match = null;
+            foreach (AutomationElement item in items)
+            {
+                if (!IsBranchMenuItem(SafeName(item)) || SafeOffscreen(item) || !SafeEnabled(item) || !SupportsInvoke(item)) continue;
+                if (match != null) return null;
+                match = item;
+            }
+            return match;
+        }
+
+        private static bool ForkFromResponseMenu(AutomationElement root, Func<bool> guard)
+        {
+            AutomationElement button = LatestResponseMenu(root);
+            object pattern;
+            if (button == null || !button.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
+            {
+                Logger.Warn("Codex fork skipped: latest response toolbar not visible or thread ambiguous.");
+                return false;
+            }
+            var toggle = (ExpandCollapsePattern)pattern;
+            if (toggle.Current.ExpandCollapseState != ExpandCollapseState.Collapsed ||
+                FindBranchMenuItem(root) != null || !guard()) return false;
+            toggle.Expand();
+            bool invoked = false;
+            try
+            {
+                int started = Environment.TickCount;
+                do
+                {
+                    Thread.Sleep(35);
+                    if (!guard()) return false;
+                    if (toggle.Current.ExpandCollapseState != ExpandCollapseState.Expanded) continue;
+                    var item = FindBranchMenuItem(root);
+                    if (item == null) continue;
+                    if (toggle.Current.ExpandCollapseState != ExpandCollapseState.Expanded || !guard()) return false;
+                    invoked = Invoke(item);
+                    if (invoked) Logger.Info("Codex branch action dispatched from the latest response menu.");
+                    return invoked;
+                } while (unchecked(Environment.TickCount - started) < 700);
+                Logger.Warn("Codex fork skipped: no unique branch action in response menu.");
+                return false;
+            }
+            finally
+            {
+                if (!invoked && guard() && toggle.Current.ExpandCollapseState == ExpandCollapseState.Expanded)
+                    toggle.Collapse();
             }
         }
 
@@ -1061,17 +1148,30 @@ namespace Cxt1024Bridge
             if (!EnsureExpanded(selector))
                 return false;
             AutomationElement compactSlider = WaitForCompactReasoningSlider(450);
-            if (compactSlider != null)
-                currentRank = ReadCompactReasoningRank(GetRoot(), astra);
-            CloseIntelligenceMenu();
-            if (currentRank < 0)
-                return ModelActionFailed("current model effort is unavailable");
-            int target = adjustment.Target(astra, currentRank);
-            if (target < 0)
-                return ModelActionFailed("current model effort is outside the rotary ladder");
-            bool targetAstra = target >= ReasoningAdjustment.AstraOffset;
-            int targetRank = targetAstra ? target - ReasoningAdjustment.AstraOffset : target;
-            return SetReasoningRankForModel(targetAstra, targetRank);
+            bool targetAstra, applied = false;
+            int targetRank;
+            try
+            {
+                if (compactSlider != null)
+                    currentRank = ReadCompactReasoningRank(GetRoot(), astra);
+                if (currentRank < 0)
+                    return ModelActionFailed("current model effort is unavailable");
+                int target = adjustment.Target(astra, currentRank);
+                if (target < 0)
+                    return ModelActionFailed("current model effort is outside the rotary ladder");
+                targetAstra = target >= ReasoningAdjustment.AstraOffset;
+                targetRank = targetAstra ? target - ReasoningAdjustment.AstraOffset : target;
+                // A second menu open can lose the currently focused slider.
+                if (Pro22Input.Attached && compactSlider != null && targetAstra == astra)
+                {
+                    if (currentRank != targetRank && !SelectCompactReasoningRank(compactSlider, targetRank, astra))
+                        return false;
+                    applied = true;
+                }
+            }
+            finally { CloseIntelligenceMenu(); }
+            return applied ? VerifyModelReasoningSelection(astra, targetRank)
+                           : SetReasoningRankForModel(targetAstra, targetRank);
         }
 
         private bool SetReasoningRankForModel(bool astra, int desiredRank)
@@ -1132,7 +1232,7 @@ namespace Cxt1024Bridge
             }
             bool verified = VerifyAstraReasoningSelection(UltraReasoningRank);
             if (verified)
-                Logger.Info("L1 K1 selected GPT-6 Astra Ultra with full-access handling and ensured Fast speed.");
+                Logger.Info("L1 K1 verified Astra Ultra + Fast.");
             return verified;
         }
 
@@ -1147,7 +1247,7 @@ namespace Cxt1024Bridge
             }
             bool verified = VerifyAstraReasoningSelection(HighReasoningRank);
             if (verified)
-                Logger.Info("L1 K2 selected GPT-6 Astra High reasoning and ensured Standard speed.");
+                Logger.Info("L1 K2 verified Astra High + Standard.");
             return verified;
         }
 
@@ -1222,7 +1322,7 @@ namespace Cxt1024Bridge
                 // when the app has not committed the previous React state.
                 int current = ReadCompactReasoningRank(GetRoot(expectedWindow), astra);
                 if (current < 0)
-                    return ModelActionFailed("six-stop model slider status unavailable");
+                    return ModelActionFailed("model slider status unavailable or incompatible");
                 for (int i = 0; current != desiredRank && i < UltraReasoningRank + 1; i++)
                 {
                     if (!IsReasoningSliderFocused(expectedWindow))
@@ -1337,6 +1437,9 @@ namespace Cxt1024Bridge
             AutomationElement dialog = WaitForUltraFullAccessDialog(1200);
             if (dialog == null)
                 return true;
+
+            if (Pro22Input.Attached)
+                return ModelActionFailed("Ultra permission prompt requires a manual choice on 22E4 Pro");
 
             AutomationElement fullAccess = FindButton(
                 dialog,
@@ -1943,7 +2046,9 @@ namespace Cxt1024Bridge
             if (string.IsNullOrWhiteSpace(name))
                 return false;
             string trimmed = name.Trim();
-            return trimmed.Equals("Enable fast mode", StringComparison.OrdinalIgnoreCase) ||
+            return trimmed.Equals("Fast", StringComparison.OrdinalIgnoreCase) ||
+                   trimmed.Equals("快速", StringComparison.Ordinal) ||
+                   trimmed.Equals("Enable fast mode", StringComparison.OrdinalIgnoreCase) ||
                    trimmed.Equals("Enable standard mode", StringComparison.OrdinalIgnoreCase) ||
                    trimmed.Equals("Fast mode", StringComparison.OrdinalIgnoreCase) ||
                    trimmed.Equals("启用快速模式", StringComparison.Ordinal) ||
@@ -1962,6 +2067,8 @@ namespace Cxt1024Bridge
                 AutomationElement element = elements[i];
                 if (!SafeOffscreen(element) &&
                     IsCompactFastToggleName(SafeName(element)) &&
+                    (!NameEquals(SafeName(element), "Fast", "快速") ||
+                     SafeClassName(element).IndexOf("FastModeToggle-", StringComparison.Ordinal) >= 0) &&
                     SupportsPattern(element, TogglePattern.Pattern))
                     return element;
             }
@@ -2326,7 +2433,11 @@ namespace Cxt1024Bridge
                 if (NameEquals(name, "Select effort", "选择强度", "选择推理强度"))
                     return ResolveReasoningMenuExpanded(name, false, false);
                 if (IsAstraReasoningSelectorName(name) || IsSolReasoningSelectorName(name))
-                    return ResolveReasoningMenuExpanded(name, FindCompactReasoningSlider(GetRoot()) != null, false);
+                {
+                    AutomationElement root = GetRoot();
+                    bool open = FindCompactReasoningSlider(root) != null || FindAstraModelOption(root) != null;
+                    return ResolveReasoningMenuExpanded(name, open, false);
+                }
             }
             object pattern;
             if (element == null || !element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
@@ -2368,7 +2479,8 @@ namespace Cxt1024Bridge
             IntPtr expectedWindow = FindWindow();
             if (expectedWindow == IntPtr.Zero || NativeMethods.GetForegroundWindow() != expectedWindow ||
                 selector == null || SafeOffscreen(selector) || !SafeEnabled(selector) ||
-                !NameEquals(SafeName(selector), "Select effort", "选择强度", "选择推理强度", "Power", "强度"))
+                (!IsReasoningSelectorName(SafeName(selector)) &&
+                 !NameEquals(SafeName(selector), "Select effort", "选择强度", "选择推理强度", "Power", "强度")))
                 return false;
             AutomationElement menuFocus = FindCompactReasoningSlider(GetRoot(expectedWindow)) ??
                 FindModelListToggle(GetRoot(expectedWindow)) ?? FindAstraModelOption(GetRoot(expectedWindow)) ??

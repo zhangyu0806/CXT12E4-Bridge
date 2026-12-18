@@ -93,22 +93,35 @@ namespace Cxt1024Bridge
             catch (Exception ex) { return ex.GetType().Name; }
         }
 
-        internal static int ParseCompactAstraPosition(string text)
-        {
-            if (string.IsNullOrEmpty(text) || text.Length > 160) return -1;
-            Match match = Regex.Match(text, @"^(?:GPT-6 Astra|6 Astra|Astra) [^\r\n]{1,48}?(?:，第\s*([1-6])\s*项，共\s*6\s*项。|,\s*([1-6])\s+of\s+6\.)$", RegexOptions.CultureInvariant);
-            if (!match.Success) return -1;
-            return int.Parse(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value,
-                System.Globalization.CultureInfo.InvariantCulture) - 1;
-        }
+        // Prefer the current Windows menu entries on a family change. Keep an
+        // already selected supported model, including the original GPT-6 menus.
+        private static readonly string[] AstraLabels = {
+            "GPT-6.3 Astra", "6.3 Astra", "GPT-6.2 Astra", "6.2 Astra", "GPT-6 Astra", "6 Astra", "Astra"
+        };
+        private static readonly string[] SolLabels = {
+            "GPT-6.2 Sol", "6.2 Sol", "GPT-6.1 Sol", "6.1 Sol", "GPT-6 Sol", "6 Sol"
+        };
 
-        internal static int ParseCompactSolPosition(string text)
+        internal static int ParseCompactAstraPosition(string text) { return ParseCompactPosition(text, true); }
+        internal static int ParseCompactSolPosition(string text) { return ParseCompactPosition(text, false); }
+
+        private static int ParseCompactPosition(string text, bool astra)
         {
-            if (string.IsNullOrEmpty(text) || text.Length > 160) return -1;
-            Match match = Regex.Match(text, @"^(?:GPT-6 Sol|6 Sol|Sol) [^\r\n]{1,48}?(?:，第\s*([1-6])\s*项，共\s*6\s*项。|,\s*([1-6])\s+of\s+6\.)$", RegexOptions.CultureInvariant);
+            if (string.IsNullOrEmpty(text) || text.Length > 160 || text.IndexOfAny(new[] {'\r','\n'}) >= 0) return -1;
+            Match match = Regex.Match(text, @"^(?<label>.{1,96}?)(?:，第\s*(?<pos>[1-6])\s*项，共\s*(?<total>[67])\s*项。|,\s*(?<pos>[1-6])\s+of\s+(?<total>[67])\.)\z", RegexOptions.CultureInvariant);
             if (!match.Success) return -1;
-            return int.Parse(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value,
-                System.Globalization.CultureInfo.InvariantCulture) - 1;
+            string label = match.Groups["label"].Value;
+            int rank = match.Groups["pos"].Value[0] - '1';
+            foreach (string model in astra ? AstraLabels : SolLabels)
+            {
+                if (!label.StartsWith(model + " ", StringComparison.Ordinal)) continue;
+                // Slot 7 is outside the rotary ladder. Never opt in to Persistent.
+                // Require both the displayed effort and position on the new menu.
+                if (match.Groups["total"].Value == "7")
+                    return model.Contains("6.") && ModelReasoningMatches(label, astra, rank) ? rank : -1;
+                return label.Substring(model.Length).Trim().Length > 0 ? rank : -1;
+            }
+            return -1;
         }
 
         private static int ReadCompactReasoningRank(AutomationElement root, bool astra = true)
@@ -139,6 +152,16 @@ namespace Cxt1024Bridge
             result["windowFound"] = root != null;
             result["modelSelector"] = SafeName(FindReasoningSelector(root));
             result["sidebarToggle"] = SafeName(FindSidebarToggle(root));
+            if (root != null)
+            {
+                result["responseMenu"] = LatestResponseMenu(root) != null;
+                result["branchMenuItem"] = FindBranchMenuItem(root) != null;
+                result["compactSlider"] = FindCompactReasoningSlider(root) != null;
+                result["fastCheckbox"] = FindCompactFastToggle(root) != null;
+                result["astraPosition"] = ReadCompactReasoningRank(root);
+                result["astraOption"] = SafeName(FindAstraModelOption(root));
+                result["solOption"] = SafeName(FindSolModelOption(root));
+            }
             result["ordinaryNewTask"] = FindTopLevelNewTaskButton(root) != null;
             result["quickChat"] = FindButton(root, TemporaryTaskButtonNames) != null;
             result["browserAddress"] = FindBuiltInBrowserUrlInput(root) != null;
@@ -182,31 +205,21 @@ namespace Cxt1024Bridge
             catch { return string.Empty; }
         }
 
-        internal static bool IsAstraModelLabel(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return false;
-            string trimmed = name.Trim();
-            return trimmed.Equals("GPT-6 Astra", StringComparison.OrdinalIgnoreCase) ||
-                   trimmed.Equals("6 Astra", StringComparison.OrdinalIgnoreCase) ||
-                   trimmed.Equals("Astra", StringComparison.OrdinalIgnoreCase);
-        }
+        internal static bool IsAstraModelLabel(string name) { return NameEquals((name ?? "").Trim(), AstraLabels); }
+        internal static bool IsSolModelLabel(string name) { return NameEquals((name ?? "").Trim(), SolLabels); }
+        internal static bool IsAstraReasoningSelectorName(string name) { return IsModelSelectorName(name, AstraLabels); }
+        internal static bool IsSolReasoningSelectorName(string name) { return IsModelSelectorName(name, SolLabels); }
 
-        internal static bool IsAstraReasoningSelectorName(string name)
+        private static bool IsModelSelectorName(string name, string[] models)
         {
-            if (string.IsNullOrWhiteSpace(name) || name.Length > 96 ||
-                name.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 96 || name.IndexOfAny(new[] { '\r', '\n' }) >= 0)
                 return false;
             string trimmed = name.Trim();
-            string[] prefixes = { "GPT-6 Astra ", "6 Astra ", "Astra " };
-            for (int i = 0; i < prefixes.Length; i++)
+            foreach (string model in models)
             {
-                if (trimmed.StartsWith(prefixes[i], StringComparison.OrdinalIgnoreCase))
-                {
-                    string effort = trimmed.Substring(prefixes[i].Length).Trim();
-                    return NameEquals(effort, "Light", "Low", "Medium", "High", "Extra High", "XHigh", "Max", "Maximum", "Ultra",
-                        "轻度", "低", "中", "高", "极高", "最高", "极高 更快消耗使用额度");
-                }
+                if (!trimmed.StartsWith(model + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                return NameEquals(trimmed.Substring(model.Length).Trim(), "Light", "Low", "Medium", "High",
+                    "Extra High", "XHigh", "Max", "Maximum", "Ultra", "轻度", "低", "中", "高", "极高", "最高", "极高 更快消耗使用额度");
             }
             return false;
         }
@@ -346,39 +359,7 @@ namespace Cxt1024Bridge
 
         private static AutomationElement FindAstraModelOption(AutomationElement root)
         {
-            if (root == null)
-                return null;
-            var condition = new OrCondition(
-                new PropertyCondition(AutomationElement.NameProperty, "GPT-6 Astra"),
-                new PropertyCondition(AutomationElement.NameProperty, "6 Astra"),
-                new PropertyCondition(AutomationElement.NameProperty, "Astra"));
-            AutomationElementCollection elements = root.FindAll(TreeScope.Descendants, condition);
-            for (int i = 0; i < elements.Count; i++)
-            {
-                AutomationElement element = elements[i];
-                if (IsAstraModelLabel(SafeName(element)) && !SafeOffscreen(element) && SafeEnabled(element) &&
-                    (element.Current.ControlType == ControlType.MenuItem ||
-                     element.Current.ControlType == ControlType.RadioButton) && SupportsInvoke(element))
-                    return element;
-            }
-            return null;
-        }
-
-        internal static bool IsSolModelLabel(string name)
-        {
-            return NameEquals(name, "GPT-6 Sol", "6 Sol");
-        }
-
-        internal static bool IsSolReasoningSelectorName(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name) || name.Length > 96 || name.IndexOfAny(new[] { '\r', '\n' }) >= 0)
-                return false;
-            string trimmed = name.Trim();
-            string[] prefixes = { "GPT-6 Sol ", "6 Sol " };
-            for (int i = 0; i < prefixes.Length; i++)
-                if (trimmed.StartsWith(prefixes[i], StringComparison.OrdinalIgnoreCase))
-                    return GetReasoningRank(trimmed.Substring(prefixes[i].Length).Trim()) >= 0;
-            return false;
+            return FindListedModel(root, AstraLabels);
         }
 
         private static bool ModelReasoningMatches(string selectorName, bool astra, int rank)
@@ -389,20 +370,26 @@ namespace Cxt1024Bridge
 
         private static AutomationElement FindSolModelOption(AutomationElement root)
         {
+            return FindListedModel(root, SolLabels);
+        }
+
+        private static AutomationElement FindListedModel(AutomationElement root, string[] models)
+        {
             if (root == null) return null;
             var condition = new OrCondition(
-                new PropertyCondition(AutomationElement.NameProperty, "GPT-6 Sol"),
-                new PropertyCondition(AutomationElement.NameProperty, "6 Sol"));
-            AutomationElementCollection elements = root.FindAll(TreeScope.Descendants, condition);
-            for (int i = 0; i < elements.Count; i++)
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem));
+            var options = root.FindAll(TreeScope.Descendants, condition);
+            AutomationElement best = null;
+            int priority = models.Length;
+            foreach (AutomationElement option in options)
             {
-                AutomationElement element = elements[i];
-                if (!SafeOffscreen(element) && SafeEnabled(element) &&
-                    (element.Current.ControlType == ControlType.MenuItem ||
-                     element.Current.ControlType == ControlType.RadioButton) && SupportsInvoke(element))
-                    return element;
+                int index = Array.IndexOf(models, SafeName(option));
+                if (index < 0 || index >= priority || SafeOffscreen(option) || !SafeEnabled(option) || !SupportsInvoke(option)) continue;
+                priority = index;
+                best = option;
             }
-            return null;
+            return best;
         }
     }
 }

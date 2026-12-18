@@ -69,8 +69,7 @@ namespace Cxt1024Bridge
                     {
                         if (Digit[i] > 0) _fire("taskbar", Digit[i]);
                         else if (i == 1 || i == 2) _fire("taskbar", 9 + i);
-                        else if (layer == 1 && (i == 4 || i == 5 || i == 21))
-                            _fire("codex", i == 4 ? 4 : i == 5 ? 11 : 8);
+                        // No action for FN + *, / or 0. Both keys are consumed above.
                     }
                     continue;
                 }
@@ -112,7 +111,10 @@ namespace Cxt1024Bridge
             if (Numeric) { _fire("number", i); return; }
             if (Session[i] != 0)
             {
-                if (i != Fn) _fire("left", Session[i]);
+                if (layer == 1 && i == 6) _fire("codex", 4);
+                else if (layer == 1 && i == 7) _fire("sideChat", 0);
+                else if (layer == 1 && i == 11) _fire("codex", 11);
+                else if (i != Fn) _fire("left", Session[i]);
                 return;
             }
             if (layer != 1) _fire("mapped", Legacy[i]);
@@ -144,6 +146,8 @@ namespace Cxt1024Bridge
                 if (kind == "task") SwitchTask(value);
                 else if (kind == "focus") FocusTask(value);
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));
+                else if (kind == "sideChat")
+                    _chatGpt.OpenSideChat(InputContextGuard(window, generation));
                 else if (kind == "left")
                 {
                     switch (value)

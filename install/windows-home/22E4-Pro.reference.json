@@ -184,7 +184,13 @@
       "Enter"
     ]
   ],
-  "codexShortPress": { "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V" },
+  "codexShortPress": {
+    "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V", "END": "forkThread",
+    "PGD": "openSideChat", "HOM": "https://chatgpt.com/"
+  },
+  "codexShortcuts": {
+    "previousThread": "Ctrl+Alt+[", "nextThread": "Ctrl+Alt+]", "openSideChat": "Ctrl+Alt+S"
+  },
   "codexCompletion": {
     "finishAsyncOnSuccess": true,
     "unread": "green",

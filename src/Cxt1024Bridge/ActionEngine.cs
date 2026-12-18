@@ -326,6 +326,12 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
+                    if (encoder == 2 && Pro22Input.Attached && gesture != EncoderGesture.Press)
+                    {
+                        bool forward = gesture == EncoderGesture.Clockwise;
+                        _chatGpt.StepSidebar(forward, InputContextGuard(expectedForeground, expectedGeneration));
+                        break;
+                    }
                     ChatGptEncoder(encoder, gesture);
                     break;
                 case 2:
@@ -406,7 +412,7 @@ namespace Cxt1024Bridge
             }
             switch (key)
             {
-                case 4: _chatGpt.ForkCurrentTask(); break;
+                case 4: _chatGpt.ForkCurrentTask(contextIsCurrent); break;
                 case 8: _chatGpt.ToggleTemporaryTask(); break;
                 case 9:
                     if (_chatGpt.ToggleSidebar(expectedWindow, contextIsCurrent))

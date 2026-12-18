@@ -22,6 +22,7 @@ namespace Cxt1024Bridge
             CachedSlotChecks();
             MenuExpansionChecks();
             CompactPositionChecks();
+            CurrentWindowsControls();
             SidebarSelectionChecks();
             // Rollout/colour checks live in CodexTaskStateTests so Windows and
             // the portable status suite execute the same regression coverage.
@@ -58,6 +59,37 @@ namespace Cxt1024Bridge
             Check(ChatGptAutomation.ChangeMenuExpansion(true, delegate { return ++reads >= 3; },
                 delegate { requests++; }, delegate(int ms) { }), "expansion also waits for current state");
             Check(requests == 1, "only one expand request");
+        }
+
+        private static void CurrentWindowsControls()
+        {
+            string[] efforts = { "Light", "Medium", "High", "Extra High", "Max", "Ultra" };
+            for (int i = 0; i < efforts.Length; ++i)
+            {
+                string name = "GPT-6.3 Astra " + efforts[i];
+                Check(ChatGptAutomation.ParseCompactAstraPosition(name + "，第 " + (i+1) + " 项，共 7 项。") == i, "seven-position Astra menu " + i);
+                Check(ChatGptAutomation.ParseCompactAstraPosition(name + ", " + (i+1) + " of 7.") == i, "English Astra menu " + i);
+                Check(ChatGptAutomation.AstraReasoningMatches(name, i), "Astra confirmation " + i);
+            }
+            Check(ChatGptAutomation.AstraReasoningMatches("GPT-6.3 Astra  Max", 4), "nonbreaking space in current selector");
+            Check(ChatGptAutomation.IsSolReasoningSelectorName("GPT-6.2 Sol 高") &&
+                ChatGptAutomation.ParseCompactSolPosition("GPT-6.2 Sol 最高，第 5 项，共 6 项。") == 4, "Sol labels");
+            Check(!ChatGptAutomation.IsAstraModelLabel("GPT-6.3 Astra Pro") &&
+                !ChatGptAutomation.IsAstraReasoningSelectorName("GPT-6.3 Astra Pro High") &&
+                !ChatGptAutomation.IsAstraReasoningSelectorName("GPT-6.3 Astra Persistent"), "reject other presets");
+            Check(ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Persistent, 7 of 7.") < 0 &&
+                ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra High, 5 of 7.") < 0 &&
+                ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Max, 5 of 8.") < 0, "reject incompatible positions");
+            Check(ChatGptAutomation.IsCompactFastToggleName("快速") &&
+                !ChatGptAutomation.IsCompactFastToggleName("Persistent"), "only fast checkbox");
+            Check(ChatGptAutomation.SidebarStepKey(false) == Vk.OemOpenBrackets &&
+                ChatGptAutomation.SidebarStepKey(true) == Vk.OemCloseBrackets, "Windows K2 sidebar directions");
+            Check(ChatGptAutomation.IsResponseMenuButton("更多操作","x [@container_style(--actions-opacity:0)]") &&
+                !ChatGptAutomation.IsResponseMenuButton("更多操作","sidebar-item") &&
+                !ChatGptAutomation.IsResponseMenuButton("反馈","--actions-opacity"), "response actions only");
+            Check(ChatGptAutomation.IsBranchMenuItem("在新聊天中创建分支") &&
+                !ChatGptAutomation.IsBranchMenuItem("新聊天") && !ChatGptAutomation.IsBranchMenuItem("钩子统计信息"), "only the branch command");
+            Console.WriteLine("PASS: Windows Codex 26.1212 selectors, K1/K2, branch menu and seven-position effort control.");
         }
 
         private static void CompactPositionChecks()

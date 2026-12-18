@@ -7,6 +7,39 @@ namespace Cxt1024Bridge
 {
     internal sealed partial class ChatGptAutomation
     {
+        // Codex 26.1212 exposes the primary thread control as ExpandCollapse.
+        // Let the app resolve its own sidebar order and active item.
+        internal static int SidebarStepKey(bool forward)
+        {
+            return forward ? Vk.OemCloseBrackets : Vk.OemOpenBrackets;
+        }
+
+        internal bool StepSidebar(bool forward, Func<bool> context)
+        {
+            Interlocked.Increment(ref _workspaceRequest);
+            bool sent = SendCodexAltShortcut(SidebarStepKey(forward), context, forward ? "nextThread" : "previousThread");
+            if (sent) ClearReasoningSelectionMemory();
+            return sent;
+        }
+
+        internal bool OpenSideChat(Func<bool> context)
+        {
+            return SendCodexAltShortcut(Vk.S, context, "openSideChat");
+        }
+
+        private static bool SendCodexAltShortcut(int key, Func<bool> context, string action)
+        {
+            string executable;
+            Func<bool> guard;
+            bool sent = TryBindCodexInput(context, out executable, out guard) &&
+                InputSender.WaitForKeyRelease(Vk.RightControl, 200) &&
+                InputSender.WaitForKeyRelease(Vk.Shift, 0) &&
+                DispatchWindowShortcut(guard, delegate { InputSender.Chord(key, Vk.LeftControl, Vk.LeftAlt); });
+            if (sent) Logger.Info("Windows Codex shortcut dispatched: " + action);
+            else Logger.Warn("Windows Codex shortcut cancelled: " + action);
+            return sent;
+        }
+
         private bool DispatchPanelShortcut(bool sidebar, IntPtr expectedWindow, Func<bool> context)
         {
             Interlocked.Increment(ref _workspaceRequest);

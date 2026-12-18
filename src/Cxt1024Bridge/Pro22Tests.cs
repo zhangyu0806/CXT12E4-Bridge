@@ -54,10 +54,24 @@ namespace Cxt1024Bridge
                 expect("taskbar"+(key+9));
                 keys.Update(1<<key,0,1); keys.Cancel(); keys.Update(0,100,0); expect("");
             }
+            foreach (int key in new[] {6,7,11,12,16,17})
+            {
+                keys.Update(1<<key,0,1); keys.Update(0,649,1);
+                expect(key==6 ? "codex4" : key==7 ? "sideChat0" : key==11 ? "codex11" : key==17 ? "" : "left"+Pro22Keys.Session[key]);
+                keys.Update(1<<key,0,2); keys.Update(0,100,2);
+                expect(key==17 ? "" : "left"+Pro22Keys.Session[key]);
+                keys.Update(1<<key,0,1); keys.Cancel(); keys.Update(0,100,2); expect("");
+            }
             foreach (int key in new[]{ 4,5,21,18,10 })
             {
                 keys.Update(fn,10,1); keys.Update(fn | 1<<key,150,1); keys.Update(fn,210,1); keys.Update(0,890,1);
-                expect(key==4 ? "codex4" : key==5 ? "codex11" : key==21 ? "codex8" : key==18 ? "taskbar1" : "taskbar9");
+                expect(key==18 ? "taskbar1" : key==10 ? "taskbar9" : "");
+                if (key == 4 || key == 5 || key == 21)
+                {
+                    keys.Update(fn | 1<<key,10,1); keys.Update(1<<key,205,1); keys.Update(0,885,1); expect("");
+                    keys.Update(1<<key,0,1); keys.Update(0,55,1);
+                    expect(key==4 ? "codex9" : key==5 ? "codex10" : "codex12");
+                }
             }
             keys.Update(1<<18,0,1); keys.Cancel(); keys.Update(0,800,2); expect("");
             keys.Update(1<<18,0,2); keys.Update(0,100,2); expect("mapped9");
@@ -71,6 +85,11 @@ namespace Cxt1024Bridge
                 expect("number"+key);
             }
             keys.Update(fn,0,5); keys.Update(0,651,5); expect("tmux8");
+            foreach (int key in new[] {6,7,11})
+            {
+                keys.Update(1<<key,0,1); keys.Update(0,80,1); expect("number"+key);
+                keys.Update(1<<key,0,1); keys.Update(0,650,1); expect("tmux"+Pro22Keys.Session[key]);
+            }
             keys.Update(2,0,3); keys.Update(2 | (1<<8),60,3); keys.Update(0,110,3); expect("number1,number8");
             keys.Update(8,0,2); keys.Update(0,100,2); expect("num0");
             var task = Enumerable.Repeat(AiTaskState.Completed,9).ToArray();
