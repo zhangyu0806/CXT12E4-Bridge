@@ -57,7 +57,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 @media(max-width:900px){.layers{grid-template-columns:repeat(4,1fr)}.preview{grid-template-columns:1fr}.detail{padding:14px}.knobs a{max-width:70px}.knobs a:nth-child(n+3){max-width:120px}.knobs a:last-child{max-width:145px}}
 @media(max-width:640px){main{margin:10px auto 28px;width:96%}.card{padding:12px}.grid2{grid-template-columns:1fr}.board{padding:8px;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}.knobs{display:none}.cap{padding:6px 4px 9px;min-height:66px;border-radius:7px}.cap small{font-size:10px}.cap span{font-size:11px}.cap strong{font-size:13px}.dot{width:8px;height:8px}.head{padding:20px 3px 14px}.head p{font-size:13px}.layers button{padding:7px;font-size:12px}.section-nav.four a{padding:5px 1px;font-size:12px}.layers small{margin-bottom:1px}.preview{gap:12px}.mode{width:100%}.mode button{flex:1}th,td{padding:7px 3px;font-size:12px}.manual-heading .manual-print{display:none}}
 @media print{.manual-selector,.manual-print,.head .pill,footer{display:none}.card,.board,table{break-inside:avoid}.card{margin:6px 0}*{print-color-adjust:exact}main{width:100%;margin:0}.layers button:not([aria-pressed=true]){display:none}.layers{display:block}}
-@media (prefers-reduced-motion:no-preference){.layer-pulse .dot{animation:layer-pulse 1.5s steps(1,end) infinite}@keyframes layer-pulse{0%{background:#ff00d8}14%,100%{background:var(--led)}}}
+@media (prefers-reduced-motion:no-preference){.layer-pulse .dot{animation:layer-pulse 1.5s steps(1,end) infinite}@keyframes layer-pulse{0%,22.6667%{background:var(--pulse)}14.6667%,37.3333%,100%{background:var(--led)}}}
 </style>
 </head>
 <body>
@@ -76,7 +76,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <div class="preview"><div class="board" id="board" aria-label="22 个按键和四个旋钮"></div>
 <aside class="detail" id="detail" aria-live="polite"></aside></div>
 <div class="legend" id="legend"></div>
-<p class="note">灯色为示例，粉色短闪指示当前层。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
+<p class="note">灯色为示例，当前层按专属颜色双闪。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
 </section>
 <div class="grid2">
 <section class="card"><h2>工作模式 · FN 组合</h2>
@@ -94,7 +94,8 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <table><thead><tr><th>位置</th><th>逆时针</th><th>按下</th><th>顺时针</th></tr></thead><tbody id="enc"></tbody></table>
 <p class="note">旋钮按应用自动切层，NUM 不改变旋钮动作。显示默认配置，本机分层设置中的自定义动作优先。</p></section>
 <section class="card"><h2>层号和任务灯</h2>
-<ul><li>启用层号提示后，数字 1–8 中对应当前层的一键约每 1.5 秒短闪粉色，约 0.21 秒后恢复状态色。Codex 闪 1，终端闪 2，通用层闪 8。数字模式同样提示层号。数字 9 只显示任务状态。</li>
+<ul><li>启用层号提示后，对应当前层的数字约每 1.5 秒连闪两下，每次 0.22 秒，间隔 0.12 秒。平时显示原任务颜色。同色时靠亮度变化区分。数字模式同样提示层号。数字 9 只显示任务状态。</li>
+<li>1 紫红 · Codex，2 粉色 · 终端，3 橙色 · Notion，4 紫色 · Obsidian，5 金黄 · Blender，6 冰蓝 · Total Commander，7 绿色 · 通讯，8 冷灰蓝 · 通用。</li>
 <li>Codex 工作模式短按 PRT 发 Ctrl+Alt+C 调用 PixPin。SCR 直接发 Ctrl+V，在当前焦点粘贴，不移动焦点、不自动发送。PixPin 自己在前台时忽略 SCR，避免反复贴图。</li>
 <li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
 <li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。无会话或编号重复时该位置熄灭。如果只有 01–06 在线，ALT 和 FN 要等 07、08 会话启动后才亮。</li>
@@ -118,6 +119,7 @@ const short = ['', 'PixPin 截图','PixPin 贴图','End','向下翻页','Home','
 const nav = ['', 'Ctrl + Alt + C','Ctrl + Alt + V','End','Page Down','Home','Page Up','Alt + Tab','单独短按无动作'];
 const calc = ['', '+','-','=','Tab','(',')','退格','.'];
 const palette = {运行:'#1674ed',完成未读:'#00b65f',已查看或空闲:'#ffffff',等待操作:'#ffb21b',错误:'#ef3838',无任务或会话:'#465568',工作模式:'#ffffff',数字模式:'#b55bff'};
+const layerColors = ['','#C000C8','#FF1464','#FF6000','#8000FF','#FFDC00','#00C8FF','#00FF00','#7088B8'];
 const samples = ['','运行','完成未读','已查看或空闲','无任务或会话','等待操作','已查看或空闲','运行','完成未读','错误'];
 const tmux = ['','已查看或空闲','运行','完成未读','无任务或会话','等待操作','已查看或空闲','已查看或空闲','无任务或会话'];
 const get = id => document.getElementById(id);
@@ -163,6 +165,7 @@ function render(){
     const k=keyInfo(i,layer,numeric),el=get('k'+i);
     el.setAttribute('aria-pressed',i===selected);
     el.innerHTML='<strong>'+caps[i]+led(k.lamp)+'</strong><small>'+(k.badge||'&nbsp;')+'</small><span>'+k.name+'</span>';
+    el.style.setProperty('--pulse',layerColors[layer.n]);
     el.classList.toggle('layer-pulse', caps[i]===String(layer.n));
     el.title=caps[i]+' · '+k.name+' '+k.hold;
     if(i===selected){

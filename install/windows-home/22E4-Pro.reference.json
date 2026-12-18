@@ -90,8 +90,10 @@
       "mode": "static",
       "digits": [1, 2, 3, 4, 5, 6, 7, 8],
       "intervalMs": 1500,
-      "durationMs": 210,
-      "hsv": [219, 255, 255]
+      "durationMs": 220,
+      "gapMs": 120,
+      "flashes": 2,
+      "colors": ["#C000C8", "#FF1464", "#FF6000", "#8000FF", "#FFDC00", "#00C8FF", "#00FF00", "#7088B8"]
     },
     "whiteHSV": [0, 0, 255],
     "numIndicator": { "work": "white", "numeric": "purple" },

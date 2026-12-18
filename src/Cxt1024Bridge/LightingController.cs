@@ -123,6 +123,13 @@ namespace Cxt1024Bridge
             _changed.Set();
         }
 
+        private bool InterruptPulse(int milliseconds)
+        {
+            if (!_changed.WaitOne(milliseconds)) return false;
+            _changed.Set(); // let the worker process the new foreground or status without waiting
+            return true;
+        }
+
         private void WorkerLoop()
         {
             HidDeviceInfo cachedDevice = null;
@@ -178,7 +185,7 @@ namespace Cxt1024Bridge
                         pro.Update(device, cycleStarted,
                             device.Is22Config
                                 ? ProLighting.Colors22(taskStates, taskPresent, terminalStates, terminalPresent, _numeric)
-                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle, layer);
+                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle, layer, InterruptPulse);
                         cachedDevice = device;
                         lastSuccess = 0;
                         continue;

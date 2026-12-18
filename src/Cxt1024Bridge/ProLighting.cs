@@ -197,7 +197,7 @@ namespace Cxt1024Bridge
                 throw new IOException("22E4 temporary effect was not confirmed.");
         }
 
-        internal bool Pulse22(int layer, byte[] colors, Action dwell)
+        internal bool Pulse22(int layer, byte[] colors, Func<int, bool> interrupted)
         {
             if (!_is22 || layer < 0 || layer > 7 || colors == null || colors.Length != 66 || !Selected())
                 return false;
@@ -209,21 +209,32 @@ namespace Cxt1024Bridge
             if (active == PulseEffect) SelectTemporaryEffect(BaseEffect); // recover after an interrupted pulse
             else if (active != BaseEffect) return false;
 
-            int key = Array.IndexOf(Pro22Keys.Digit, layer == 0 ? 8 : layer);
+            LayerDefinition definition = BridgeDefinitions.GetLayer(layer);
+            int key = Array.IndexOf(Pro22Keys.Digit, definition.IndicatorKey);
             int pos = ColorOffset + 3 * Led22(key);
             byte[] target = (byte[])normal.Clone();
             PulseName.CopyTo(target, 0);
-            target[pos] = 219; target[pos + 1] = target[pos + 2] = 255;
+            BridgeDefinitions.RgbToQmkHsv(definition.Red, definition.Green, definition.Blue,
+                out target[pos], out target[pos + 1]);
+            target[pos + 2] = Math.Max(definition.Red, Math.Max(definition.Green, definition.Blue));
+            // L7 green may coincide with unread green. Keep the hue, pulse the value.
+            if (target[pos] == normal[pos] && target[pos + 1] == normal[pos + 1] &&
+                target[pos + 2] == normal[pos + 2]) target[pos + 2] = 112;
             if (!target.Take(89).SequenceEqual(pulse.Take(89))) WriteSlot(PulseSlot, target);
-            try
+            // Match the original layer indicator's 0..220 and 340..560 ms windows.
+            for (int flash = 0; flash < 2; flash++)
             {
-                SelectTemporaryEffect(PulseEffect);
-                dwell();
-            }
-            finally
-            {
-                try { SelectTemporaryEffect(BaseEffect); }
-                catch (IOException) { SelectTemporaryEffect(BaseEffect); }
+                if (flash > 0 && interrupted(120)) break;
+                try
+                {
+                    SelectTemporaryEffect(PulseEffect);
+                    if (interrupted(220)) break;
+                }
+                finally
+                {
+                    try { SelectTemporaryEffect(BaseEffect); }
+                    catch (IOException) { SelectTemporaryEffect(BaseEffect); }
+                }
             }
             return true;
         }
@@ -250,7 +261,7 @@ namespace Cxt1024Bridge
             return remaining > 0 && remaining < 500 ? (int)remaining : 500;
         }
 
-        internal void Update(HidDeviceInfo device, long now, byte[] colors, bool idle, int layer)
+        internal void Update(HidDeviceInfo device, long now, byte[] colors, bool idle, int layer, Func<int, bool> interrupted)
         {
             _model = device.Is22Config ? "22E4 Pro" : "12E4 Pro";
             int requested = device.Is22Config && Pro22Input.Attached && !idle ? layer : -1;
@@ -310,11 +321,12 @@ namespace Cxt1024Bridge
                     try
                     {
                         // Only the lighting worker waits. No HID or timer work on the input path.
-                        if (protocol.Pulse22(layer, colors, delegate { System.Threading.Thread.Sleep(210); }))
+                        if (protocol.Pulse22(layer, colors, interrupted))
                         {
                             _pulseFailures = 0;
                             if (_reportedLayer != layer)
-                                Logger.Info("22E4 Pro layer pulse verified: L" + (layer == 0 ? 8 : layer));
+                                Logger.Info("22E4 Pro layer pulse verified: L" + BridgeDefinitions.GetLayer(layer).Number +
+                                    " " + BridgeDefinitions.GetLayer(layer).HexColor);
                             _reportedLayer = layer;
                         }
                         else

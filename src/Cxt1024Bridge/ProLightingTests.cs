@@ -168,48 +168,63 @@ namespace Cxt1024Bridge
             Check(largeAdapter.Sync(frame, false, false, out changed) && changed && large.Writes == 4, "22E4 verified transfer");
             Check(large.Slot[88] == 255 && frame.SequenceEqual(large.Slot.Skip(17).Take(66)), "all LEDs, preserve brightness");
             Check(largeAdapter.Sync(frame, false, false, out changed) && !changed && large.Writes == 4, "no repeated save");
-            Check(!adapter.Pulse22(1,frame,delegate {}) && d.Switches == 0, "no effect command on 12E4");
-            Check(!largeAdapter.Pulse22(1,frame,delegate {}) && large.PulseWrites == 0, "no opt-in, no pulse");
+            Check(!adapter.Pulse22(1,frame,delegate { return false; }) && d.Switches == 0, "no effect command on 12E4");
+            Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }) && large.PulseWrites == 0, "no opt-in, no pulse");
             byte[] original = (byte[])large.Slot.Clone();
             large.Pulse = (byte[])original.Clone();
-            Check(!largeAdapter.Pulse22(1,frame,delegate {}) && large.PulseWrites == 0, "unrelated slot untouched");
+            Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }) && large.PulseWrites == 0, "unrelated slot untouched");
             Encoding.ASCII.GetBytes("CXT 22E4 Pulse".PadRight(16,'\0')).CopyTo(large.Pulse,0);
             int[] indices = {6,17,16,15,12,11,10,7}; // L8 then L1..L7
+            byte[][] palette = {
+                new byte[] {156,100,184}, new byte[] {211,255,200}, new byte[] {241,235,255},
+                new byte[] {16,255,255}, new byte[] {191,255,255}, new byte[] {37,255,255},
+                new byte[] {137,255,255}, new byte[] {85,255,255}
+            };
             for (int layer = 0; layer < 8; ++layer)
             {
                 byte[] expected = (byte[])frame.Clone();
                 int pos = 3*indices[layer];
-                expected[pos] = 219; expected[pos+1] = expected[pos+2] = 255;
+                palette[layer].CopyTo(expected,pos);
                 int count = 0, before = large.PulseWrites;
                 for (int n = 0; n < 5; ++n)
                 {
-                    Check(largeAdapter.Pulse22(layer,frame,delegate {
-                        Check(large.Active == 57 && expected.SequenceEqual(large.Pulse.Skip(17).Take(66)),
+                    Check(largeAdapter.Pulse22(layer,frame,delegate(int ms) {
+                        if (ms == 120) { Check(large.Active == 58, "normal between flashes"); return false; }
+                        Check(ms == 220 && large.Active == 57 && expected.SequenceEqual(large.Pulse.Skip(17).Take(66)),
                             "only the matching number pulses, including L8 and NUM purple");
                         count++;
+                        return false;
                     }) && large.Active == 58 && original.SequenceEqual(large.Slot), "return to unchanged base");
                 }
-                Check(count == 5 && large.PulseWrites == before + 4 && large.Writes == 4, "no re-save per blink");
+                Check(count == 10 && large.PulseWrites == before + 4 && large.Writes == 4, "no re-save per blink");
             }
-            Check(large.Switches == 80, "two volatile selections per flash");
+            Check(large.Switches == 160, "two flashes per cycle without a save");
+            Check(largeAdapter.Pulse22(7,frame,delegate { return true; }) &&
+                large.Switches == 162 && large.Active == 58, "cancel second flash on a layer or status change");
+            var green = (byte[])frame.Clone();
+            new byte[] {85,255,255}.CopyTo(green,21);
+            Check(largeAdapter.Sync(green,false,false,out changed) && changed &&
+                largeAdapter.Pulse22(7,green,delegate { return false; }) && large.Pulse[17+23] == 112 &&
+                large.Slot[17+23] == 255, "green L7 over unread green still pulses");
+            Check(largeAdapter.Sync(frame,false,false,out changed), "restore test frame");
             large.Active = 57;
-            Check(largeAdapter.Pulse22(7,frame,delegate {}) && large.Active == 58, "recover stale active mode");
+            Check(largeAdapter.Pulse22(7,frame,delegate { return false; }) && large.Active == 58, "recover stale active mode");
             large.RejectPulse = true;
             bool recovered = false;
-            try { largeAdapter.Pulse22(7,frame,delegate {}); }
+            try { largeAdapter.Pulse22(7,frame,delegate { return false; }); }
             catch (IOException) { recovered = large.Active == 58; }
             Check(recovered, "restore even after a lost activation acknowledgement");
             large.RejectPulse = false;
             large.Active = 9;
-            Check(!largeAdapter.Pulse22(1,frame,delegate {}) && large.Active == 9, "do not interrupt another effect");
+            Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }) && large.Active == 9, "do not interrupt another effect");
             large.Active = 58;
             large.Bound = false;
-            Check(!largeAdapter.Pulse22(1,frame,delegate {}), "global binding must match");
+            Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }), "global binding must match");
             large.Bound = true;
             large.WrongFirmware = true;
-            Check(!largeAdapter.Pulse22(1,frame,delegate {}), "stock v2.0.3 only");
+            Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }), "stock v2.0.3 only");
             Console.WriteLine("PASS: 12E4 and 22E4 Pro lighting, both banks, readback and write guards.");
-            Console.WriteLine("PASS: 22E4 layer pulse, 40 cycles, active mode recovery and preset isolation.");
+            Console.WriteLine("PASS: 22E4 original eight colors, 40 double pulses, active mode recovery and preset isolation.");
         }
     }
 }
