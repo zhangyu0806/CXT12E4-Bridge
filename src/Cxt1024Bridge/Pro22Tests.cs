@@ -67,8 +67,9 @@ namespace Cxt1024Bridge
             Check(work.Length == 66 && Enumerable.Range(1,22).Select(ProLighting.Led22).Distinct().Count()==22, "LED coverage");
             Check(new[] {17,16,15,12,11,10,7,6,5}.All(i => work[i*3]==85), "digit lights");
             Check(new[] {4,3,9,8,14,13,19,18}.All(i => work[i*3]==170), "session lights");
-            Check(num[6]==200 && num[8]==255 && work[8]==0 &&
-                Enumerable.Range(0,66).All(i => i/3==2 || num[i]==work[i]), "NUM isolates only one LED");
+            Check(num[6]==200 && num[7]==255 && num[8]==255 &&
+                work[6]==0 && work[7]==0 && work[8]==255 &&
+                Enumerable.Range(0,66).All(i => i/3==2 || num[i]==work[i]), "NUM white at rest, purple in numeric mode, all other LEDs unchanged");
             Check(work[60+2]==100 && work[63+2]==100, "bottom row");
             try
             {

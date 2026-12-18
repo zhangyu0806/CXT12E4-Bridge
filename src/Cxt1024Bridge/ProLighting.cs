@@ -56,7 +56,8 @@ namespace Cxt1024Bridge
                 int pos = 3 * Led22(key);
                 if (key == Pro22Keys.Num)
                 {
-                    if (numeric) { colors[pos] = 200; colors[pos+1] = 255; colors[pos+2] = 255; }
+                    if (numeric) { colors[pos] = 200; colors[pos+1] = 255; }
+                    colors[pos+2] = 255; // White in work mode, purple in numeric mode.
                     continue;
                 }
                 int session = key <= 21 ? Pro22Keys.Session[key] : 0;

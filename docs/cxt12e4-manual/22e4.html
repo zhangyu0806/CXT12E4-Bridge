@@ -68,7 +68,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <div class="manual-choice-row"><span class="manual-choice-label">内容</span><div class="section-nav four"><a id="legacy" href="index.html?device=keyboard">12E4</a><a href="22e4.html" aria-current="true">22E4 Pro</a><a id="xbox" href="index.html?device=xbox">手柄</a><a href="shortcuts.html">快捷键</a></div></div>
 </nav>
 </header>
-<div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看 tmux，数字 1–9 看 Codex。按 NUM 切换数字输入，空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
+<div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看 tmux，数字 1–9 看 Codex。NUM 白灯为工作模式，紫灯为数字模式。空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
 <nav class="layers" id="layers" aria-label="应用层"></nav>
 <section class="card">
 <div class="titleline"><h2 id="layerTitle">L1 · Codex</h2><div class="mode" aria-label="模式预览"><button id="work">工作模式</button><button id="num">NUM 数字模式</button></div></div>
@@ -94,15 +94,15 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <p class="note">旋钮按应用自动切层，NUM 不改变旋钮动作。显示默认配置，本机分层设置中的自定义动作优先。</p></section>
 <section class="card"><h2>什么时候绿灯会变白</h2>
 <ul><li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
-<li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。没有会话或编号重复时该位置熄灭。</li>
+<li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。无会话或编号重复时该位置熄灭。如果只有 01–06 在线，ALT 和 FN 要等 07、08 会话启动后才亮。</li>
 <li>完成未读亮绿，通过对应键成功打开后转白。等待回答保持黄色，数字输入不确认已读。未完成、切换失败或新一轮任务不会被提前标成已读。</li>
-<li>＊、／、0、回车为较暗的定位白灯。NUM 只在数字模式亮紫。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
+<li>＊、／、0、回车为较暗的定位白灯。NUM 在工作模式亮白灯，数字模式亮紫灯。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
 <details class="card"><summary>安装、亮度与排查</summary>
 <ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
 <li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
 <li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
 <li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
-<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18">22E4 Pro 专用发布页</a></footer>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.1">22E4 Pro 专用发布页</a></footer>
 </main>
 <script>
 'use strict';
@@ -113,7 +113,7 @@ const legacy = [0,0,0,0,4,8,0,0,1,2,3,0,0,5,6,7,0,0,9,10,11,12,0];
 const short = ['', 'PixPin 截图','PixPin 贴图','End','向下翻页','Home','向上翻页','上个窗口','组合键'];
 const nav = ['', 'Ctrl + Alt + C','Ctrl + Alt + V','End','Page Down','Home','Page Up','Alt + Tab','单独短按无动作'];
 const calc = ['', '+','-','=','Tab','(',')','退格','.'];
-const palette = {运行:'#1674ed',完成未读:'#00b65f',已查看或空闲:'#ffffff',等待操作:'#ffb21b',错误:'#ef3838',无任务或会话:'#465568',数字模式:'#b55bff'};
+const palette = {运行:'#1674ed',完成未读:'#00b65f',已查看或空闲:'#ffffff',等待操作:'#ffb21b',错误:'#ef3838',无任务或会话:'#465568',工作模式:'#ffffff',数字模式:'#b55bff'};
 const samples = ['','运行','完成未读','已查看或空闲','无任务或会话','等待操作','已查看或空闲','运行','完成未读','错误'];
 const tmux = ['','已查看或空闲','运行','完成未读','无任务或会话','等待操作','已查看或空闲','已查看或空闲','无任务或会话'];
 const get = id => document.getElementById(id);
@@ -124,7 +124,7 @@ function keyInfo(i,profile,num) {
   const s=left[i],d=Number(caps[i]),l=profile.n, t='长按 650 毫秒切入并确认 tmux 0'+s;
   let name, info, hold='', chord='', lamp='定位白灯', badge='';
   if(i===22) return {name:'回车',info:'右下角空白键固定发送 Enter，八层及数字模式相同。',lamp,badge:'硬件直出',hold,chord};
-  if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'熄灭',badge:'模式切换',hold,chord};
+  if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'工作模式',badge:'模式切换',hold,chord};
   if(s) {
     name=num?calc[s]:short[s];info=num?(s===4?'Tab 跳到下一格':s===7?'删除前一个字符':'输入 '+calc[s]):nav[s];
     hold=t;lamp=tmux[s];badge='tmux 0'+s;
@@ -144,7 +144,7 @@ function keyInfo(i,profile,num) {
   }
   return {name,info,hold,chord,lamp,badge};
 }
-function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(palette[state]||(state==='熄灭'?'#465568':'#c7d3e0'))+'"></i>';}
+function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(palette[state]||'#c7d3e0')+'"></i>';}
 function render(){
   get('layerTitle').textContent='L'+layer.n+' · '+layer.name;
   get('dialLayer').textContent=get('layerTitle').textContent;
