@@ -114,12 +114,15 @@ namespace Cxt1024Bridge
         {
             if (_store.LoadError.Length != 0) throw new IOException(_store.LoadError);
             var result = new List<CodexQuestionRow>();
-            var threads = _threads(); int[] keys = Pro22Input.Attached ? new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 } : new[] { 1, 2, 3, 5, 6, 7 };
+            var threads = _threads();
+            bool pro22 = Pro22Input.Attached;
+            int[] keys = pro22 ? new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 } : new[] { 1, 2, 3, 5, 6, 7 };
             for (int i = 0; i < Math.Min(threads.Count, keys.Length); i++)
             {
                 var thread = threads[i];
                 if (thread == null || string.IsNullOrEmpty(thread.Id)) continue;
-                var state = CodexRolloutState.ReadFile(ChatGptThreadCatalog.NormalizeFileSystemPath(thread.RolloutPath), _store.ForThread(thread.Id), true);
+                var state = CodexRolloutState.ReadFile(ChatGptThreadCatalog.NormalizeFileSystemPath(thread.RolloutPath), _store.ForThread(thread.Id),
+                    includeQuestions: true, finishAsyncOnSuccess: pro22);
                 foreach (var question in state.Questions)
                     result.Add(new CodexQuestionRow { ThreadId = thread.Id, TaskTitle = string.IsNullOrEmpty(thread.Title) ? "未命名任务" : thread.Title, Key = keys[i], Question = question });
             }

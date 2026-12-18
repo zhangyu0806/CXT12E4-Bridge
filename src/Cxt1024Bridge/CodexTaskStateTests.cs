@@ -129,6 +129,7 @@ namespace Cxt1024Bridge
             CompletionRevisionChecks();
             RolloutOffsetChecks();
             AsyncQuestionChecks();
+            Pro22CompletionChecks();
             EndedTurnWaitingChecks();
             Console.WriteLine("Codex task state tests: " + _checks + " passed.");
         }
@@ -239,6 +240,62 @@ namespace Cxt1024Bridge
 
         private static string UserReply(string call, int index, string role, string turn)
         { return Json(new { type = "response_item", payload = new { type = "message", role = role, content = ReplyContent(call, index), turn_id = turn } }) + "\n"; }
+
+        private static void Pro22CompletionChecks()
+        {
+            string file = Path.GetTempFileName();
+            bool attached = Pro22Input.Attached;
+            try
+            {
+                var thread = new ChatGptThreadSlot { Id = Guid.NewGuid().ToString(), RolloutPath = file };
+                var rows = new CodexQuestionService(new CodexQuestionIgnoreStore(file + ".unused"), () => new[] { thread });
+                var latch = new ChatGptCompletionLatch();
+                Func<ChatGptTaskStatusSlot> read = () => ChatGptTaskStatusReader.ReadSlots(new[] { thread })[0];
+                string turn = ",\"turn_id\":\"current\"";
+                string live = Event("task_started",turn) +
+                    AsyncRequest("ask",2,"functions.request_user_input_async","function_call") +
+                    AsyncOutput("ask",new { accepted = true }) + UserReply("ask",0,"user","current");
+                string final = Response("\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\"");
+                string end = Event("task_complete",turn);
+                Pro22Input.Attached = true;
+                File.WriteAllText(file,live + final + Event("task_complete",",\"turn_id\":\"older\""));
+                Check(read().State == AiTaskState.WaitingForInput && rows.Read().Count == 1,
+                    "22E4 still waits before a matching terminal event");
+                ChatGptTaskStatusSlot opened;
+                Check(ChatGptTaskStatusReader.OpenWithSnapshot(thread,delegate { return true; },out opened)
+                    && !latch.Acknowledge(opened), "22E4 yellow tap does not acknowledge a future completion");
+                File.AppendAllText(file,end);
+                var complete = read();
+                Check(complete.State == AiTaskState.Completed && complete.CompletionRevision.Length != 0 &&
+                    rows.Read().Count == 0, "22E4 completed turn retires stale async prompts and stays unread");
+                Check(!ChatGptTaskStatusReader.OpenWithSnapshot(thread,delegate { return false; },out opened)
+                    && !latch.Acknowledge(opened) && Displayed(latch,read()) == AiTaskState.Completed,
+                    "22E4 failed dispatch does not clear green");
+                Check(ChatGptTaskStatusReader.OpenWithSnapshot(thread,delegate { return true; },out opened)
+                    && latch.Acknowledge(opened) && Displayed(latch,read()) == AiTaskState.Idle,
+                    "22E4 green tap turns white");
+                File.AppendAllText(file,UserReply("ask",1,"user","current"));
+                Check(Displayed(latch,read()) == AiTaskState.Idle, "22E4 late reply cannot relight viewed completion");
+                File.AppendAllText(file,Event("task_started",",\"turn_id\":\"new\"") +
+                    Event("task_complete",",\"turn_id\":\"new\""));
+                Check(Displayed(latch,read()) == AiTaskState.Completed, "22E4 next completion turns green again");
+                File.WriteAllText(file,live + Event("task_complete",turn + ",\"error\":\"failed\""));
+                Check(read().State == AiTaskState.Error, "22E4 failed turn remains red");
+                File.WriteAllText(file,live + Event("turn_aborted",turn + ",\"reason\":\"interrupted\""));
+                Check(read().State == AiTaskState.Idle, "22E4 stopped turn stays white");
+                File.WriteAllText(file,live + Response("\"type\":\"function_call\",\"call_id\":\"sync\",\"name\":\"request_user_input\"") + end);
+                Check(read().State == AiTaskState.WaitingForInput, "22E4 sync input is not an optional async card");
+                File.WriteAllText(file,live + final + end);
+                Pro22Input.Attached = false;
+                Check(read().State == AiTaskState.WaitingForInput && rows.Read().Count == 1,
+                    "12E4 and 12E4 Pro preserve their existing pending question policy");
+            }
+            finally
+            {
+                Pro22Input.Attached = attached;
+                File.Delete(file);
+            }
+        }
 
         private static void AsyncQuestionChecks()
         {

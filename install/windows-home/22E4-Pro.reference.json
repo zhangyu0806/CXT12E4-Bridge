@@ -185,5 +185,10 @@
     ]
   ],
   "codexShortPress": { "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V" },
+  "codexCompletion": {
+    "finishAsyncOnSuccess": true,
+    "unread": "green",
+    "viewed": "white"
+  },
   "holdMs": 650
 }

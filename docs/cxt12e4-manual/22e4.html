@@ -99,7 +99,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <li>Codex 工作模式短按 PRT 发 Ctrl+Alt+C 调用 PixPin。SCR 直接发 Ctrl+V，在当前焦点粘贴，不移动焦点、不自动发送。PixPin 自己在前台时忽略 SCR，避免反复贴图。</li>
 <li>Codex 按稳定任务槽显示。L1 点按数字打开任务，350 毫秒内双击聚焦。工作模式任意层长按数字 650 毫秒可直接切回并聚焦。</li>
 <li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。无会话或编号重复时该位置熄灭。如果只有 01–06 在线，ALT 和 FN 要等 07、08 会话启动后才亮。</li>
-<li>完成未读亮绿，通过对应键成功打开后转白。等待回答保持黄色，数字输入不确认已读。未完成、切换失败或新一轮任务不会被提前标成已读。</li>
+<li>Codex 运行中等待回答亮黄。本轮明确成功结束后，即使还有未回复的异步提问卡，完成未读也会亮绿。按对应任务键成功打开后转白。提前点按、切换失败和数字输入都不确认已读。层号双闪后看底色。</li>
 <li>＊、／、0、回车和空闲状态灯使用相同的白光亮度。NUM 工作时同亮，数字模式亮紫灯。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
 <details class="card"><summary>安装、亮度与排查</summary>
 <ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
@@ -107,7 +107,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
 <li>可选层号提示只用于 22E4 Pro。备份后，选用空闲的 6 号自定义静态灯效，命名为 <code>CXT 22E4 Pulse</code>，使用非零亮度，保留 7 号为全局灯效。不要覆盖已有方案。未配置时只显示状态。取消提示时先关闭 Bridge，再改掉 6 号的名称。</li>
 <li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
-<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.3">22E4 Pro 专用发布页</a></footer>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.4">22E4 Pro 专用发布页</a></footer>
 </main>
 <script>
 'use strict';

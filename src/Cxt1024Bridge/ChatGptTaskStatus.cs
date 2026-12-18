@@ -42,12 +42,13 @@ namespace Cxt1024Bridge
         internal static List<ChatGptTaskStatusSlot> ReadSlots(IList<ChatGptThreadSlot> threads)
         {
             var result = new List<ChatGptTaskStatusSlot>();
+            bool finishAsyncOnSuccess = Pro22Input.Attached;
             for (int i = 0; i < threads.Count; i++)
             {
                 string evidence;
                 string completionRevision;
                 CodexRolloutState parsed = CodexRolloutState.ReadFile(ChatGptThreadCatalog.NormalizeFileSystemPath(threads[i].RolloutPath),
-                    CodexQuestionIgnoreStore.Default.ForThread(threads[i].Id));
+                    CodexQuestionIgnoreStore.Default.ForThread(threads[i].Id), finishAsyncOnSuccess: finishAsyncOnSuccess);
                 AiTaskState state = parsed.State;
                 evidence = parsed.Evidence; completionRevision = parsed.CompletionRevision;
                 result.Add(new ChatGptTaskStatusSlot
@@ -74,7 +75,8 @@ namespace Cxt1024Bridge
         internal static AiTaskState ReadRolloutState(
             string rolloutPath, out string evidence, out string completionRevision)
         {
-            CodexRolloutState result = CodexRolloutState.ReadFile(ChatGptThreadCatalog.NormalizeFileSystemPath(rolloutPath));
+            CodexRolloutState result = CodexRolloutState.ReadFile(ChatGptThreadCatalog.NormalizeFileSystemPath(rolloutPath),
+                finishAsyncOnSuccess: Pro22Input.Attached);
             evidence = result.Evidence;
             completionRevision = result.CompletionRevision;
             return result.State;

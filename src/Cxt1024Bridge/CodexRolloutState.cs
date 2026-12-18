@@ -22,13 +22,14 @@ namespace Cxt1024Bridge
             internal long Offset;
         }
 
-        internal static CodexRolloutState ReadFile(string path, ISet<string> ignoredQuestions = null, bool includeQuestions = false)
+        internal static CodexRolloutState ReadFile(string path, ISet<string> ignoredQuestions = null,
+            bool includeQuestions = false, bool finishAsyncOnSuccess = false)
         {
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 return new CodexRolloutState { Evidence = "no-rollout" };
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete))
-                return Read(stream, path, WindowsBootTime(), ignoredQuestions, includeQuestions);
+                return Read(stream, path, WindowsBootTime(), ignoredQuestions, includeQuestions, finishAsyncOnSuccess);
         }
 
         internal static CodexRolloutState ReadText(string text)
@@ -54,7 +55,8 @@ namespace Cxt1024Bridge
             catch (ArgumentOutOfRangeException) { return null; }
         }
 
-        private static CodexRolloutState Read(Stream stream, string path, DateTimeOffset? bootTime, ISet<string> ignoredQuestions, bool includeQuestions)
+        private static CodexRolloutState Read(Stream stream, string path, DateTimeOffset? bootTime, ISet<string> ignoredQuestions, bool includeQuestions,
+            bool finishAsyncOnSuccess = false)
         {
             var records = new List<Record>();
             var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 128 };
@@ -121,7 +123,13 @@ namespace Cxt1024Bridge
                             pending.Clear();
                             asyncPending.Clear();
                         }
-                        else complete = true;
+                        else
+                        {
+                            complete = true;
+                            // The 22E4 Pro only waits for async cards while the turn is live.
+                            // An accepted card or a final message alone is not a terminal event.
+                            if (finishAsyncOnSuccess) asyncPending.Clear();
+                        }
                     }
                     else if (kind == "turn_aborted")
                     {
@@ -185,9 +193,6 @@ namespace Cxt1024Bridge
                     result.CompletionRevision = completedTurn.Length == 0
                         ? path + ":" + record.Offset.ToString(CultureInfo.InvariantCulture)
                         : path + ":turn:" + completedTurn;
-                    // A successful turn can end while its async question still
-                    // awaits the user. Keep question identities until answered,
-                    // explicitly rejected, interrupted, or superseded by a new turn.
                 }
             }
             bool successfulCompletion = result.State == AiTaskState.Completed;

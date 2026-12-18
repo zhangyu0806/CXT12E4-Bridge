@@ -63,6 +63,8 @@ for (const [l,[work,num]] of keys.entries()){
 }
 const reference=JSON.parse(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.reference.json'),'utf8'));
 assert.deepEqual(reference.codexShortPress,{PRT:'Ctrl+Alt+C', SCR:'Ctrl+V'});
+assert.deepEqual(reference.codexCompletion,{finishAsyncOnSuccess:true, unread:'green', viewed:'white'});
+assert(page.includes('未回复的异步提问卡') && page.includes('完成未读也会亮绿') && page.includes('成功打开后转白'));
 const pulse=reference.lighting.layerPulse;
 assert.equal(pulse.slot,6);
 assert.equal(pulse.intervalMs,1500);
