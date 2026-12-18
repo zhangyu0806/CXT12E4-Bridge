@@ -80,6 +80,16 @@ namespace Cxt1024Bridge
             Check(ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Persistent, 7 of 7.") < 0 &&
                 ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra High, 5 of 7.") < 0 &&
                 ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Max, 5 of 8.") < 0, "reject incompatible positions");
+            // Captured in the Windows 26.1212 menu. The closed button
+            // says 高 while the slider announces 深度 for the very same stop.
+            Check(ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra 深度，第 3 项，共 7 项。") == 2 &&
+                ChatGptAutomation.AstraReasoningMatches("GPT-6.3 Astra   高", 2), "localized Astra High");
+            Check(ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Deep, 3 of 7.") == 2 &&
+                ChatGptAutomation.ParseCompactSolPosition("GPT-6.2 Sol 深度，第 3 项，共 7 项。") == 2, "description versus selector label");
+            Check(ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra Persistent, 6 of 7.") < 0 &&
+                ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra 深度，第 7 项，共 7 项。") < 0 &&
+                ChatGptAutomation.ParseCompactAstraPosition("GPT-6.3 Astra    , 3 of 7.") < 0 &&
+                ChatGptAutomation.ParseCompactAstraPosition("GPT-6.2 Sol 深度，第 3 项，共 7 项。") < 0, "reject invalid description, model or position");
             Check(ChatGptAutomation.IsCompactFastToggleName("快速") &&
                 !ChatGptAutomation.IsCompactFastToggleName("Persistent"), "only fast checkbox");
             Check(ChatGptAutomation.SidebarStepKey(false) == Vk.OemOpenBrackets &&

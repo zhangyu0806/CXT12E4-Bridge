@@ -8,9 +8,9 @@ Application-aware keyboard and controller bridges for Windows and macOS, with a 
 
 ## Windows · 22E4 Pro
 
-[独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.5)
+[独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.6)
 
-USB 22E4 Pro 原厂 v2.0.3 支持 9 个 Codex 任务与 8 个 tmux 会话。Codex 确认本轮完成后，未答的异步提问卡不再占用黄灯。完成未读亮绿，按任务键成功打开后转白。Codex 层 PRT 调用 PixPin 截图，SCR 直接粘贴。END 分叉，PGD 打开侧边聊天，HOM 在右侧分栏打开 ChatGPT。K1、K2 支持新版模型菜单，K2 旋转使用 Windows Codex 的侧栏导航快捷键。可选的 6 号灯效让当前层对应的数字键按原八层配色双闪。所有白灯亮度一致。NUM 工作模式亮白，数字模式亮紫，切换时保留状态灯，右下角在八层固定为 Enter。使用 22E4 Pro 专用入口核对机型和已配置的键位，原有 12E4 和 12E4 Pro 继续使用各自的配置。
+USB 22E4 Pro 原厂 v2.0.3 支持 9 个 Codex 任务与 8 个 tmux 会话。Codex 确认本轮完成后，未答的异步提问卡不再占用黄灯。完成未读亮绿，按任务键成功打开后转白。Codex 层 PRT 调用 PixPin 截图，SCR 直接粘贴。END 分叉，PGD 打开侧边聊天，HOM 在右侧分栏打开 ChatGPT，PGU 返回主聊天。K1、K2 支持新版模型菜单，K2 旋转使用 Windows Codex 的侧栏导航快捷键。可选的 6 号灯效让当前层对应的数字键按原八层配色双闪。所有白灯亮度一致。NUM 工作模式亮白，数字模式亮紫，切换时保留状态灯，右下角在八层固定为 Enter。使用 22E4 Pro 专用入口核对机型和已配置的键位，原有 12E4 和 12E4 Pro 继续使用各自的配置。
 
 ## 项目包含什么
 

@@ -27,14 +27,24 @@ namespace Cxt1024Bridge
             return SendCodexAltShortcut(Vk.S, context, "openSideChat");
         }
 
-        private static bool SendCodexAltShortcut(int key, Func<bool> context, string action)
+        internal bool FocusMainChat(Func<bool> context)
+        {
+            return SendCodexAltShortcut(Vk.L, context, "focusMainChat", false);
+        }
+
+        private static bool SendCodexAltShortcut(int key, Func<bool> context, string action, bool control = true)
         {
             string executable;
             Func<bool> guard;
             bool sent = TryBindCodexInput(context, out executable, out guard) &&
                 InputSender.WaitForKeyRelease(Vk.RightControl, 200) &&
                 InputSender.WaitForKeyRelease(Vk.Shift, 0) &&
-                DispatchWindowShortcut(guard, delegate { InputSender.Chord(key, Vk.LeftControl, Vk.LeftAlt); });
+                (control || InputSender.WaitForKeyRelease(Vk.Control, 0)) &&
+                DispatchWindowShortcut(guard, delegate
+                {
+                    if (control) InputSender.Chord(key, Vk.LeftControl, Vk.LeftAlt);
+                    else InputSender.Chord(key, Vk.LeftAlt);
+                });
             if (sent) Logger.Info("Windows Codex shortcut dispatched: " + action);
             else Logger.Warn("Windows Codex shortcut cancelled: " + action);
             return sent;

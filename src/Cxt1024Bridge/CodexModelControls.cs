@@ -115,11 +115,19 @@ namespace Cxt1024Bridge
             foreach (string model in astra ? AstraLabels : SolLabels)
             {
                 if (!label.StartsWith(model + " ", StringComparison.Ordinal)) continue;
-                // Slot 7 is outside the rotary ladder. Never opt in to Persistent.
-                // Require both the displayed effort and position on the new menu.
-                if (match.Groups["total"].Value == "7")
-                    return model.Contains("6.") && ModelReasoningMatches(label, astra, rank) ? rank : -1;
-                return label.Substring(model.Length).Trim().Length > 0 ? rank : -1;
+                string effort = label.Substring(model.Length).Trim();
+                if (effort.Length == 0) return -1;
+                if (match.Groups["total"].Value == "6") return rank;
+                // The accessible slider uses localized descriptions (e.g. 深度)
+                // instead of the closed button's label (高). Read the position
+                // only on the supported seven-stop menu. Never enter Persistent.
+                if (!model.Contains("6.")) return -1;
+                if (IsModelSelectorName(label, astra ? AstraLabels : SolLabels))
+                    return GetReasoningRank(label) == rank ? rank : -1;
+                // Descriptive names can differ across locales. For unrecognized
+                // descriptions the position is authoritative, as on six-stop menus.
+                if (NameEquals(effort, "Persistent", "持久", "持續")) return -1;
+                return Regex.IsMatch(effort, @"^[\p{L}][\p{L}\p{M} -]{0,31}\z") ? rank : -1;
             }
             return -1;
         }

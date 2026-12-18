@@ -114,6 +114,7 @@ namespace Cxt1024Bridge
                 if (layer == 1 && i == 6) _fire("codex", 4);
                 else if (layer == 1 && i == 7) _fire("sideChat", 0);
                 else if (layer == 1 && i == 11) _fire("codex", 11);
+                else if (layer == 1 && i == 12) _fire("mainChat", 0);
                 else if (i != Fn) _fire("left", Session[i]);
                 return;
             }
@@ -148,6 +149,8 @@ namespace Cxt1024Bridge
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));
                 else if (kind == "sideChat")
                     _chatGpt.OpenSideChat(InputContextGuard(window, generation));
+                else if (kind == "mainChat")
+                    _chatGpt.FocusMainChat(InputContextGuard(window, generation));
                 else if (kind == "left")
                 {
                     switch (value)
