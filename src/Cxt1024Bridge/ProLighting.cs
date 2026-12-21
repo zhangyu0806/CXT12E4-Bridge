@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -277,9 +276,7 @@ namespace Cxt1024Bridge
             if (now < _nextAttempt || (!syncDue && !pulseDue)) return;
 
             _nextAttempt = now + 5000; // also back off on a timeout or rejected write
-            Process[] hubs = Process.GetProcessesByName("CXT Hub");
-            foreach (var hub in hubs) hub.Dispose();
-            if (hubs.Length > 0)
+            if (Pro22Hub.Running())
             {
                 Report("paused while CXT Hub is running");
                 _confirmed = _lastAttempt = null;

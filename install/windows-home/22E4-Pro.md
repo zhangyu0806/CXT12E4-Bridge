@@ -21,6 +21,22 @@
 5. 解压 Windows 专用 ZIP，在包根目录打开 PowerShell。先运行 `.\Install-22E4-Pro.ps1 -CheckOnly`。通过后执行 `.\Install-22E4-Pro.ps1`。若从仓库检出，入口为 `.\install\windows-home\Install-22E4-Pro.ps1`。使用 Windows 的 .NET Framework 4 编译器本地构建。自动启动和可选的 WSL 状态上报见 [Windows 安装说明](README.md)。已安装旧版时沿用原安装目录，防止出现两份启动项。
 6. 启动后 NUM 亮白灯。按 NUM，确认变为紫灯。依次按 1、PRT、2、SCR、3、FN、0，应该输入 `1+2-3.0`。再次按 NUM 返回工作模式，白灯恢复。Bridge 重启或拔插后默认回到工作模式。
 
+## 断电重连
+
+若 Windows 能看到 22E4 Pro，但断电后 NUM 和数字键都无反应，先确认本机已安装原厂 CXT Hub。手动恢复时，等 Hub 显示 22E4 Pro 后选择「退出程序」，避免最小化到托盘导致灯光暂停。
+
+**自动恢复默认关闭**。本机已验证 CXT Hub 1.0.3，安装位置为 %LOCALAPPDATA%\Programs\CXT Hub。要允许 Bridge 临时启动这份 Hub，请在已解压的专用包目录运行以下命令。源代码版在 install\windows-home 目录执行。
+
+```powershell
+.\Install-22E4-Pro.ps1 -EnableHubRecovery
+```
+
+这个选项单独使用。它只把 Hub 主程序和 app.asar 的 SHA-256 校验值保存在当前用户的 %LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-auto-hub.txt 中，不安装程序、不改开机启动项、不写键盘。下次连接生效。删除此文件可关闭自动恢复。Hub 升级后，确认新版本可信再重新运行命令。
+
+- 仅在唯一的 22E4 Pro 固件 v2.0.3 连续两次拒绝同一能力查询（FF 25）时尝试。普通连接、其他机型、固件或键位不符不会触发。
+- Bridge 使用原厂 Hub 的后台启动模式，每次连接只尝试一次。恢复读取并核验键位后，Bridge 会结束自己启动且仍在后台的 Hub，随后恢复按键和状态灯。请等待 NUM 亮白后按一次，紫灯表示数字模式。重连默认回到工作模式。
+- 最多等待约 3 分钟。请勿在恢复时同时打开 Hub 改键。若已自行打开 Hub 或接管其窗口，请用完后手动退出，Bridge 不会关闭它。读取仍失败时可查看 %LOCALAPPDATA%\Cxt1024Bridge\bridge.log，再检查线缆、Hub 版本及键位配置。
+
 ## 键帽与动作
 
 | 左侧会话列 | 左侧会话列 | 数字列 | 数字列 | 数字列 |

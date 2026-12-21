@@ -5,6 +5,13 @@
   "pid": "22E4",
   "firmware": "2.0.3",
   "protocol": 3,
+  "hubRecovery": {
+    "default": false,
+    "enableSwitch": "-EnableHubRecovery",
+    "localPreferenceFile": "22e4-pro-auto-hub.txt",
+    "consecutiveRefusals": 2,
+    "timeoutSeconds": 180
+  },
   "layer": 0,
   "buttons": [
     [

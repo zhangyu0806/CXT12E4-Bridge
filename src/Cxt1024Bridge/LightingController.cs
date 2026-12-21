@@ -182,10 +182,26 @@ namespace Cxt1024Bridge
                         // Avoid persisting an empty startup frame while the first WSL poll is in flight.
                         // A missing WSL installation must not block Codex indefinitely.
                         if (!sampled && cycleStarted < 6000) continue;
-                        pro.Update(device, cycleStarted,
-                            device.Is22Config
-                                ? ProLighting.Colors22(taskStates, taskPresent, terminalStates, terminalPresent, _numeric)
-                                : ProLighting.Colors(taskStates, taskPresent, terminalStates, terminalPresent), idle, layer, InterruptPulse);
+                        if (device.Is22Config)
+                        {
+                            lock (Pro22Layout.DeviceGate)
+                            {
+                                if (!Pro22Input.Attached)
+                                {
+                                    // The button worker owns initialization. Discard cached
+                                    // paths, failed pulse counters and stale LED readbacks.
+                                    cachedDevice = null;
+                                    pro = new ProLightingWorker();
+                                    retryAfter = cycleStarted + 1500;
+                                    continue;
+                                }
+                                pro.Update(device, cycleStarted, ProLighting.Colors22(taskStates, taskPresent,
+                                    terminalStates, terminalPresent, _numeric), idle, layer, InterruptPulse);
+                            }
+                        }
+                        else
+                            pro.Update(device, cycleStarted, ProLighting.Colors(taskStates, taskPresent,
+                                terminalStates, terminalPresent), idle, layer, InterruptPulse);
                         cachedDevice = device;
                         lastSuccess = 0;
                         continue;

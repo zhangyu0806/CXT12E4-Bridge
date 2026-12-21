@@ -37,29 +37,45 @@ namespace Cxt1024Bridge
 
         private void Run()
         {
-            while (!_quit.WaitOne(0))
+            var clock = Stopwatch.StartNew();
+            using (var recovery = new Pro22Recovery(Pro22Hub.Start, true))
             {
-                try
+                do
                 {
-                    var devices = HidEnumerator.Enumerate();
-                    var input = devices.SingleOrDefault(d => d.Is22Input);
-                    if (input != null && devices.Count(d => d.Is22Config) == 1 &&
-                        Pro22Layout.IsReady(devices.Single(d => d.Is22Config), false))
-                        Listen(input);
-                }
-                catch (Exception ex)
-                {
-                    if (!_quit.WaitOne(0)) Logger.Warn("22E4 Pro disconnected or unavailable: " + ex.Message);
-                }
-                finally
-                {
-                    if (Attached)
+                    string path = null;
+                    try
                     {
-                        Attached = false;
-                        _lighting.SetNumeric(false);
+                        var devices = HidEnumerator.Enumerate();
+                        var input = devices.SingleOrDefault(d => d.Is22Input);
+                        var config = devices.SingleOrDefault(d => d.Is22Config);
+                        var state = Pro22Status.Incompatible;
+                        if (input != null && config != null)
+                        {
+                            path = config.Path;
+                            lock (Pro22Layout.DeviceGate)
+                            {
+                                if (_quit.WaitOne(0)) return;
+                                state = Pro22Layout.Probe(config, false);
+                            }
+                        }
+                        if (_quit.WaitOne(0)) return;
+                        recovery.Observe(path, state, clock.ElapsedMilliseconds);
+                        if (state == Pro22Status.Ready) Listen(input);
                     }
-                }
-                if (_quit.WaitOne(3000)) return;
+                    catch (Exception ex)
+                    {
+                        recovery.Observe(path, Pro22Status.Transient, clock.ElapsedMilliseconds);
+                        if (!_quit.WaitOne(0)) Logger.Warn("22E4 Pro disconnected or unavailable: " + ex.Message);
+                    }
+                    finally
+                    {
+                        if (Attached)
+                        {
+                            Attached = false;
+                            _lighting.SetNumeric(false);
+                        }
+                    }
+                } while (!_quit.WaitOne(3000));
             }
         }
 

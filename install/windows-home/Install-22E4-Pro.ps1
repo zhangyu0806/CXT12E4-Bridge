@@ -1,10 +1,32 @@
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
+    [switch]$EnableHubRecovery,
     [switch]$InstallWslIntegrations,
     [string]$InstallDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
+# This explicit preference-only mode does not install or restart anything.
+if ($EnableHubRecovery) {
+    if ($CheckOnly -or $InstallWslIntegrations -or $InstallDirectory) {
+        throw 'Use -EnableHubRecovery alone.'
+    }
+    $hub = Join-Path $env:LOCALAPPDATA 'Programs\CXT Hub'
+    $exe = Join-Path $hub 'CXT Hub.exe'
+    $app = Join-Path $hub 'resources\app.asar'
+    $version = (Get-Item -LiteralPath $exe).VersionInfo
+    if ($version.ProductName -ne 'CXT Hub' -or $version.CompanyName -ne 'CXT') {
+        throw 'Expected the installed CXT Hub for this Windows user.'
+    }
+    $hashes = @((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash,
+                (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash)
+    $folder = Join-Path $env:LOCALAPPDATA 'Cxt1024Bridge'
+    [void][IO.Directory]::CreateDirectory($folder)
+    $preference = Join-Path $folder '22e4-pro-auto-hub.txt'
+    [IO.File]::WriteAllLines($preference, [string[]]$hashes, [Text.Encoding]::ASCII)
+    Write-Output "Enabled 22E4 Pro recovery for the installed CXT Hub $($version.ProductVersion)."
+    return
+}
 function Assert-Single22E4Pro {
     $devices = @(Get-PnpDevice -PresentOnly | Where-Object {
         $_.InstanceId -match '^USB\\VID_5754&PID_(12E4|22E4|C401)\\'

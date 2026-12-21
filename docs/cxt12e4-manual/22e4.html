@@ -108,8 +108,9 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
 <li>专用静态灯效位于 7 号槽，名称为 <code>CXT 22E4 Bridge</code>。使用全局灯效，关闭分层覆盖。亮度可调整，本套配置为 100%（255/255）。用完后退出 CXT Hub，以恢复 Bridge 状态更新。</li>
 <li>可选层号提示只用于 22E4 Pro。备份后，选用空闲的 6 号自定义静态灯效，命名为 <code>CXT 22E4 Pulse</code>，使用非零亮度，保留 7 号为全局灯效。不要覆盖已有方案。未配置时只显示状态。取消提示时先关闭 Bridge，再改掉 6 号的名称。</li>
+<li><strong>断电重连</strong>　若 NUM 和数字键同时失效，可在专用包目录单独运行 <code style="overflow-wrap:anywhere">.\Install-22E4-Pro.ps1 -EnableHubRecovery</code> 启用自动恢复。默认关闭。设备连续两次拒绝读取时，Bridge 会临时启动已核对的本机 CXT Hub，每次连接一次，最多约 3 分钟。恢复键位读取后只结束由 Bridge 启动且仍在后台的 Hub。已有 Hub 请自行退出。等 NUM 亮白，再按一次进入紫色数字模式。Hub 更新后需重新启用。删除 <code style="overflow-wrap:anywhere">%LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-auto-hub.txt</code> 可关闭。</li>
 <li>Bridge 运行在 Windows 本机，支持 22E4 Pro 的 9 个 Codex 任务和 8 个 tmux 会话。旧版 12E4 的灯效和键位配置独立。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。</li></ol></details>
-<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.18.8">22E4 Pro 专用发布页</a></footer>
+<footer>Windows · 22E4 Pro　/　<a href="index.html?device=keyboard">12E4 手册</a>　/　<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.21.1">22E4 Pro 专用发布页</a></footer>
 </main>
 <script>
 'use strict';

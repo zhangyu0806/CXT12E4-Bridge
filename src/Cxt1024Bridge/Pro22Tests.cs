@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace Cxt1024Bridge
@@ -10,8 +11,125 @@ namespace Cxt1024Bridge
         {
             if (!ok) throw new InvalidOperationException("22E4 Pro: " + message);
         }
+
+        private sealed class FakeHub : IPro22Hub
+        {
+            internal bool Background = true;
+            internal int Disposals, Stops;
+            public bool StillBackground() { return Background; }
+            public void Dispose() { Disposals++; if (Background) Stops++; }
+        }
+
+        private static void Reconnect()
+        {
+            var fw = new byte[32];
+            fw[0] = 0x16; fw[1] = 3; fw[2] = 2; fw[4] = 3; fw[18] = 8;
+            Check(Pro22Layout.Supported(fw), "stock 22E4 firmware");
+            fw[2] = 3;
+            Check(!Pro22Layout.Supported(fw), "reject 12E4 Pro firmware");
+            fw[2] = 2; fw[4] = 4;
+            Check(!Pro22Layout.Supported(fw), "reject unknown firmware");
+            var caps = new byte[32];
+            caps[0] = 0xFF; caps[1] = 0x25;
+            var refused = Pro22Layout.Capabilities(caps);
+            Check(refused == Pro22Status.HubRequired, "cold FF 25 response");
+            caps[1] = 0x26;
+            Check(Pro22Layout.Capabilities(caps) == Pro22Status.Incompatible, "unrelated refusal");
+            caps[1] = 0x25; caps[2] = 3;
+            Check(Pro22Layout.Capabilities(caps) == Pro22Status.Incompatible, "malformed refusal");
+            caps[0] = 0x1F; caps[3] = 8; caps[10] = 12;
+            Check(Pro22Layout.Capabilities(caps) == Pro22Status.Incompatible, "wrong key count");
+            caps[10] = 22;
+            Check(Pro22Layout.Capabilities(caps) == Pro22Status.Ready, "normal capabilities");
+
+            var hubs = new List<FakeHub>();
+            using (var recovery = new Pro22Recovery(delegate
+            {
+                var hub = new FakeHub();
+                hubs.Add(hub);
+                return hub;
+            }))
+            {
+                recovery.Observe("A", Pro22Status.Ready, 0);
+                recovery.Observe("A", refused, 1);
+                recovery.Observe("A", Pro22Status.Transient, 2);
+                recovery.Observe("A", refused, 3);
+                recovery.Observe("B", refused, 4);
+                Check(hubs.Count == 0, "require consecutive refusals on the same connection");
+                recovery.Observe("B", refused, 5);
+                recovery.Observe("B", refused, 6);
+                Check(hubs.Count == 1 && hubs[0].Disposals == 0, "one background Hub");
+                recovery.Observe("B", Pro22Status.Ready, 7);
+                Check(hubs[0].Stops == 1, "release before listening");
+                recovery.Observe("B", refused, 8);
+                recovery.Observe("B", refused, 9);
+                recovery.Observe(null, Pro22Status.Transient, 10);
+                Check(hubs[1].Stops == 1, "release on unplug");
+                recovery.Observe("B", refused, 11);
+                recovery.Observe("B", refused, 12);
+                hubs[2].Background = false;
+                recovery.Observe("B", refused, 13);
+                recovery.Observe("B", refused, 14);
+                Check(hubs.Count == 3 && hubs[2].Disposals == 1 && hubs[2].Stops == 0, "leave user Hub running");
+                recovery.Observe("C", refused, 15);
+                recovery.Observe("C", refused, 16);
+            }
+            Check(hubs.Count == 4 && hubs[3].Stops == 1 && hubs.All(h => h.Disposals == 1), "shutdown releases once");
+
+            var timed = new FakeHub();
+            int launches = 0;
+            using (var recovery = new Pro22Recovery(delegate { launches++; return timed; }))
+            {
+                recovery.Observe("A", refused, 0);
+                recovery.Observe("A", refused, 1);
+                recovery.Observe("A", refused, Pro22Recovery.TimeoutMs);
+                Check(timed.Stops == 0, "allow slow startup");
+                for (int i = 1; i <= 3; i++) recovery.Observe("A", refused, Pro22Recovery.TimeoutMs + i);
+                Check(launches == 1 && timed.Stops == 1, "timeout without relaunch loop");
+            }
+            int checks = 0;
+            using (var recovery = new Pro22Recovery(delegate { checks++; return null; }))
+            {
+                for (int i = 0; i < 6; i++) recovery.Observe("A", refused, i);
+                Check(checks == 1, "existing or unapproved Hub is not retried");
+            }
+            CheckHubPins();
+            Console.WriteLine("PASS: 22E4 Pro reconnect, cold responses, Hub ownership, timeout and pins (simulated).");
+        }
+
+        private static void CheckHubPins()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "cxt22-" + Guid.NewGuid().ToString("N"));
+            string preference = Path.Combine(dir, Pro22Hub.Preference);
+            string exe = Path.Combine(dir, "binary"), app = Path.Combine(dir, "resources");
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(exe, "fake");
+                File.WriteAllText(app, "assets");
+                Check(!Pro22Hub.Approved(preference, exe, app), "no automatic launch by default");
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    File.WriteAllLines(preference, new[] { exe, app }.Select(path =>
+                        BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant()));
+                Check(Pro22Hub.Approved(preference, exe, app), "both pinned files match");
+                File.AppendAllText(exe, "!");
+                Check(!Pro22Hub.Approved(preference, exe, app), "changed executable");
+                File.WriteAllText(exe, "fake");
+                File.AppendAllText(app, "!");
+                Check(!Pro22Hub.Approved(preference, exe, app), "changed resources");
+            }
+            finally
+            {
+                File.Delete(preference);
+                File.Delete(exe);
+                File.Delete(app);
+                Directory.Delete(dir);
+            }
+        }
+
         internal static void Run()
         {
+            Reconnect();
             var events = new List<string>();
             var keys = new Pro22Keys((name, slot) => events.Add(name + slot));
             Action<string> expect = delegate(string what)

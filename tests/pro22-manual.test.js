@@ -88,6 +88,14 @@ for (const value of [reference.codexK1Ultra.localPreferenceFile,reference.codexK
   assert(page.includes(value));
   assert(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.md'),'utf8').includes(value));
 }
+const recovery=reference.hubRecovery;
+assert.equal(recovery.default,false);
+assert.equal(recovery.consecutiveRefusals,2);
+assert.equal(recovery.timeoutSeconds,180);
+for(const value of [recovery.enableSwitch,recovery.localPreferenceFile]){
+  assert(page.includes(value));
+  assert(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.md'),'utf8').includes(value));
+}
 const pulse=reference.lighting.layerPulse;
 assert.equal(pulse.slot,6);
 assert.equal(pulse.intervalMs,1500);
