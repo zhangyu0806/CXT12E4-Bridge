@@ -217,27 +217,27 @@ namespace Cxt1024Bridge
 
         private void ExecuteAcceleratedScroll(int layer, int delta, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
         {
-            // Encoder triggers are encoded as RightCtrl+F13..F24. The private
-            // F-key is suppressed, but Windows still sees the marker modifier.
-            // Sending a wheel event before its key-up turns browser scrolling
-            // into Ctrl+wheel zoom. Wait for the marker to leave the global key
-            // state and fail closed instead of emitting a modified wheel event.
             if (!PrepareDesktopShortcut(layer, expectedForeground, expectedGeneration, deadline))
                 return;
-            if (layer == 1 && _chatGpt.ScrollConversation(delta))
-                return;
-            if (layer == 2)
+            Func<bool> current = delegate
             {
-                // Full-screen terminal TUIs can collapse a large wheel delta
-                // into one mouse-report event. Repeat standard notches so the
-                // acceleration remains observable in OpenCode/Claude/Grok.
-                int unit = delta < 0 ? -120 : 120;
-                int steps = StandardWheelEventCount(delta);
-                for (int i = 0; i < steps; i++)
-                    InputSender.VerticalWheel(unit);
+                return NativeMethods.GetForegroundWindow() == expectedForeground &&
+                    _layers.ContextGeneration == expectedGeneration && WindowsControllerClock.Now <= deadline;
+            };
+            if (!current()) return;
+            if (layer == 1 && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
                 return;
+            if (layer == 0 && Pro22Input.Attached && K4Scroll.TryBrowser(delta, current))
+                return;
+            // Terminal TUIs need individual notches. Check every notch as the
+            // next encoder marker can arrive even within a single burst.
+            int count = layer == 2 ? StandardWheelEventCount(delta) : 1;
+            int amount = layer == 2 ? Math.Sign(delta) * 120 : delta;
+            for (int i = 0; i < count; i++)
+            {
+                if (!current() || K4Scroll.ControlDown()) return;
+                InputSender.VerticalWheel(amount);
             }
-            InputSender.VerticalWheel(delta);
         }
 
         internal void LaunchTaskbarSlot(int slot, IntPtr expectedForeground, long expectedGeneration)

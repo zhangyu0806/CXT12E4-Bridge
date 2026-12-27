@@ -21,6 +21,12 @@
 5. 解压 Windows 专用 ZIP，在包根目录打开 PowerShell。先运行 `.\Install-22E4-Pro.ps1 -CheckOnly`。通过后执行 `.\Install-22E4-Pro.ps1`。若从仓库检出，入口为 `.\install\windows-home\Install-22E4-Pro.ps1`。使用 Windows 的 .NET Framework 4 编译器本地构建。自动启动和可选的 WSL 状态上报见 [Windows 安装说明](README.md)。已安装旧版时沿用原安装目录，防止出现两份启动项。
 6. 启动后 NUM 亮白灯。按 NUM，确认变为紫灯。依次按 1、PRT、2、SCR、3、FN、0，应该输入 `1+2-3.0`。再次按 NUM 返回工作模式，白灯恢复。Bridge 重启或拔插后默认回到工作模式。
 
+## K4 浏览器滚动
+
+22E4 Pro 在 L8 通过最下方的 K4 滚动网页。请将鼠标停在网页内容区。顺时针向下，逆时针向上，连转加速，按下刷新。K3 可以缩放网页，按下 K3 可恢复 100%。
+
+在 Dia、Chrome、Edge、Vivaldi、Brave、Ego、Opera 和 Arc 中，Bridge 等待 Ctrl 松开，向鼠标下的网页窗口直接发送不带修饰键的滚动消息。多屏使用物理屏幕坐标。窗口切换、Ctrl 持续按住或找不到网页区域时，Bridge 会跳过该次滚动，以免误触缩放。保留键盘原有的右 Ctrl 和 F 键组合。
+
 ## 断电重连
 
 若 Windows 能看到 22E4 Pro，但断电后 NUM 和数字键都无反应，先确认本机已安装原厂 CXT Hub。手动恢复时，等 Hub 显示 22E4 Pro 后选择「退出程序」，避免最小化到托盘导致灯光暂停。

@@ -8,7 +8,9 @@ Application-aware keyboard and controller bridges for Windows and macOS, with a 
 
 ## Windows · 22E4 Pro
 
-[独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.21.1)
+[独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.27.1)
+
+22E4 Pro 在 L8 使用 K4 滚动 Dia 网页时，请把鼠标停在网页内容上。顺时针向下，逆时针向上，连转加速，按下刷新。Bridge 等待 Ctrl 松开，再直接向网页发送不带修饰键的滚动消息。K3 仍控制缩放。
 
 22E4 Pro 断电后若 NUM 与数字键一起失效，可以单独运行 `Install-22E4-Pro.ps1 -EnableHubRecovery`，允许 Bridge 在设备连续拒绝读取时临时启动本机 CXT Hub。默认关闭，正常连接不启动，已有 Hub 由用户管理。详见[断电重连说明](install/windows-home/22E4-Pro.md#断电重连)。
 

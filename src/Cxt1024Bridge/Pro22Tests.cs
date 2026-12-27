@@ -127,9 +127,50 @@ namespace Cxt1024Bridge
             }
         }
 
+        private static void CheckK4()
+        {
+            Check(K4Scroll.Browser("Dia") && K4Scroll.Browser("msedge") &&
+                !K4Scroll.Browser("WindowsTerminal") && !K4Scroll.Browser("DiaHelper"), "K4 browser routing");
+            int now = 0;
+            Func<bool> current = () => true;
+            Func<int> clock = () => now;
+            Action tick = () => now++;
+            Check(K4Scroll.Ready(current, () => now >= 4 && now <= 12, clock, tick) &&
+                now >= 18 && now < 60, "next detent restarts the Ctrl quiet interval");
+            now = 0;
+            Check(!K4Scroll.Ready(current, () => true, clock, tick) && now == 60, "held Ctrl expires");
+            now = 0;
+            Check(!K4Scroll.Ready(() => now < 4, () => false, clock, tick), "discard when changing foreground");
+
+            int sends = 0;
+            var target = new IntPtr(9);
+            foreach (int notch in new[] { 1, 2, 4, 7, 10 })
+            foreach (int sign in new[] { -1, 1 })
+            {
+                int delta = sign * 120 * notch;
+                Func<IntPtr, uint, IntPtr, IntPtr, bool> send = delegate(IntPtr page, uint message, IntPtr wp, IntPtr lp)
+                {
+                    sends++;
+                    Check(page == target && message == 0x020A, "direct browser wheel");
+                    Check((wp.ToInt32() & 0xFFFF) == 0 && (wp.ToInt32() >> 16) == delta,
+                        "unmodified wheel direction and acceleration");
+                    Check(unchecked((short)lp.ToInt32()) == -500 && (lp.ToInt32() >> 16) == -1050,
+                        "negative screen coordinates");
+                    return true;
+                };
+                Check(K4Scroll.Post(target, delta, -500, -1050, current, () => false, send), "K4 sent");
+                Check(!K4Scroll.Post(target, delta, 0, 0, current, () => true, send), "late Ctrl rejected");
+                Check(!K4Scroll.Post(target, delta, 0, 0, () => false, () => false, send), "late focus switch");
+                Check(!K4Scroll.Post(IntPtr.Zero, delta, 0, 0, current, () => false, send), "missing page");
+            }
+            Check(sends == 10, "one message for each valid turn");
+            Console.WriteLine("PASS: 22E4 K4 direct browser scroll, Ctrl races, direction, acceleration and signed coordinates.");
+        }
+
         internal static void Run()
         {
             Reconnect();
+            CheckK4();
             var events = new List<string>();
             var keys = new Pro22Keys((name, slot) => events.Add(name + slot));
             Action<string> expect = delegate(string what)

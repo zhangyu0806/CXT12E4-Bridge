@@ -57,6 +57,15 @@
     6,
     7
   ],
+  "browserScroll": {
+    "layer": 8,
+    "encoder": 4,
+    "target": "pageUnderPointer",
+    "modifiers": [],
+    "clockwise": "down",
+    "counterclockwise": "up",
+    "press": "refresh"
+  },
   "encoderOrder": [
     "counterclockwise",
     "clockwise",
