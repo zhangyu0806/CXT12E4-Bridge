@@ -127,6 +127,52 @@ namespace Cxt1024Bridge
             }
         }
 
+        private static void CheckK4Joystick()
+        {
+            byte[] matrix = new byte[800];
+            Action<int, int> set = (index, code) =>
+            {
+                matrix[2 * index] = (byte)(code >> 8);
+                matrix[2 * index + 1] = (byte)(code & 255);
+            };
+            foreach (var key in Pro22Layout.Bindings()) set(key.Key, key.Value);
+            bool js;
+            Check(matrix[72] == 0x74 && matrix[73] == 22 && matrix[74] == 0x74 && matrix[75] == 21 &&
+                matrix[84] == 0x11 && matrix[85] == 0x72, "K4 clockwise, counterclockwise and unchanged press");
+            Check(Pro22Layout.Matches(matrix, out js) && js &&
+                Pro22Layout.Matches(matrix.Take(100).ToArray(), out js) && js, "full and reconnect layouts");
+            set(36, 0x116A);
+            Check(!Pro22Layout.Matches(matrix, out js), "reject mixed K4 directions");
+            set(37, 0x1168);
+            Check(Pro22Layout.Matches(matrix, out js) && !js, "accept complete legacy mapping");
+            set(42, 0);
+            Check(!Pro22Layout.Matches(matrix, out js), "still validate K4 press");
+
+            int prior = 0;
+            EncoderGesture? turn;
+            for (int i = 0; i < 100; i++)
+            {
+                ushort button = (ushort)(i < 50 ? 22 : 23);
+                int mask = Pro22Input.Decode(new ushort[] { 3, 17, 21, button, 32 }, 5, true, ref prior, out turn);
+                Check(mask == ((1 << 3) | (1 << 17) | (1 << 21)) &&
+                    turn == (i < 50 ? EncoderGesture.CounterClockwise : EncoderGesture.Clockwise),
+                    "K4 direction and independent NUM, FN and zero");
+                Check(Pro22Input.Decode(new ushort[] { button }, 1, true, ref prior, out turn) == 0 &&
+                    !turn.HasValue, "holding a direction does not repeat");
+                Check(Pro22Input.Decode(new ushort[] { button }, 0, true, ref prior, out turn) == 0 &&
+                    !turn.HasValue, "release ignores stale report buffer");
+            }
+            Pro22Input.Decode(new ushort[] { 22, 23 }, 2, true, ref prior, out turn);
+            Check(!turn.HasValue, "conflicting detents");
+            Pro22Input.Decode(new ushort[] { 22 }, 1, true, ref prior, out turn);
+            Check(!turn.HasValue, "no phantom turn on partial release");
+            Pro22Input.Decode(new ushort[] { 23 }, 1, true, ref prior, out turn);
+            Check(turn == EncoderGesture.Clockwise, "immediate reversal");
+            Pro22Input.Decode(new ushort[] { 22 }, 1, false, ref prior, out turn);
+            Check(!turn.HasValue, "legacy devices ignore extra joystick buttons");
+            Console.WriteLine("PASS: 22E4 K4 joystick pair, 100 detents, reversals, releases, NUM and legacy mapping.");
+        }
+
         private static void CheckK4()
         {
             Check(K4Scroll.Browser("Dia") && K4Scroll.Browser("msedge") &&
@@ -191,6 +237,7 @@ namespace Cxt1024Bridge
         internal static void Run()
         {
             Reconnect();
+            CheckK4Joystick();
             CheckK4();
             var events = new List<string>();
             var keys = new Pro22Keys((name, slot) => events.Add(name + slot));

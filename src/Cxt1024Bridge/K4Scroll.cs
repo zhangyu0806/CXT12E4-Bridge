@@ -5,8 +5,8 @@ using System.Threading;
 
 namespace Cxt1024Bridge
 {
-    // The keyboard releases RightCtrl after each detent, but the next detent
-    // may already be down by the time the dispatcher finishes checking focus.
+    // JS_21/JS_22 detents do not generate Ctrl. Still guard against the user's
+    // real modifiers, other encoders and pre-upgrade RightCtrl layouts.
     internal static class K4Scroll
     {
         [StructLayout(LayoutKind.Sequential)]

@@ -11,6 +11,11 @@ namespace Cxt1024Bridge
         // Serialize whole configuration sessions with the lighting worker.
         internal static readonly object DeviceGate = new object();
 
+        // K4 turns use two spare joystick buttons. Keep the original
+        // RightCtrl+F13/F15 pair readable for machines upgrading the Bridge.
+        internal const int K4CwIndex = 36, K4CcwIndex = 37;
+        internal const int K4CcwUsage = 22, K4CwUsage = 23;
+
         // VIA 5 x 10 x 8. Do not replace vendor encoder markers in column 5.
         internal static Dictionary<int, int> Bindings()
         {
@@ -26,6 +31,8 @@ namespace Cxt1024Bridge
                 keys[i * 10 + 7] = 0x1168 + ccw[i] - 13;
                 keys[push[i]] = 0x1168 + press[i] - 13;
             }
+            keys[K4CwIndex] = 0x7400 + K4CwUsage - 1;
+            keys[K4CcwIndex] = 0x7400 + K4CcwUsage - 1;
             return keys;
         }
 
@@ -44,8 +51,25 @@ namespace Cxt1024Bridge
                 ? Pro22Status.Ready : Pro22Status.Incompatible;
         }
 
-        internal static Pro22Status Probe(HidDeviceInfo device, bool full)
+        internal static bool Matches(byte[] matrix, out bool joystickK4)
         {
+            joystickK4 = false;
+            if (matrix == null || (matrix.Length != 100 && matrix.Length != 800)) return false;
+            Func<int, int> code = i => matrix[2 * i] * 256 + matrix[2 * i + 1];
+            bool legacy = code(K4CwIndex) == 0x116A && code(K4CcwIndex) == 0x1168;
+            foreach (var key in Bindings())
+            {
+                if (key.Key * 2 >= matrix.Length) continue;
+                if (legacy && (key.Key == K4CwIndex || key.Key == K4CcwIndex)) continue;
+                if (code(key.Key) != key.Value) return false;
+            }
+            joystickK4 = !legacy;
+            return true;
+        }
+
+        internal static Pro22Status Probe(HidDeviceInfo device, bool full, out bool joystickK4)
+        {
+            joystickK4 = false;
             if (!device.Is22Config) return Pro22Status.Incompatible;
             using (var session = new HidSession(device))
             {
@@ -63,11 +87,7 @@ namespace Cxt1024Bridge
                     var part = session.Exchange(18, new byte[] { (byte)(offset >> 8), (byte)offset, n }, 600);
                     Buffer.BlockCopy(part, 4, matrix, offset, n);
                 }
-                foreach (var key in Bindings())
-                {
-                    if (key.Key * 2 >= length) continue;
-                    if ((matrix[key.Key * 2] * 256 + matrix[key.Key * 2 + 1]) != key.Value) return Pro22Status.Incompatible;
-                }
+                if (!Matches(matrix, out joystickK4)) return Pro22Status.Incompatible;
                 if (!full) return Pro22Status.Ready;
                 // A layer-specific request is not a global selection. Read FF explicitly.
                 var query = new byte[32];
@@ -83,11 +103,14 @@ namespace Cxt1024Bridge
 
         internal static int Check()
         {
+            bool joystickK4;
             var devices = HidEnumerator.Enumerate();
             if (devices.Count(d => d.Is22Input) == 1 && devices.Count(d => d.Is22Config) == 1 &&
-                Probe(devices.Single(d => d.Is22Config), true) == Pro22Status.Ready)
+                Probe(devices.Single(d => d.Is22Config), true, out joystickK4) == Pro22Status.Ready)
             {
                 Console.WriteLine("PASS: 22E4 Pro USB v2.0.3, 21 buttons, 12 encoder actions, hardware Enter on 8 layers and global preset 7.");
+                Console.WriteLine(joystickK4 ? "K4: joystick JS_21/JS_22, no Ctrl marker." :
+                    "K4: legacy RightCtrl+F13/F15. For zoom-free scrolling set CCW to JS_21 and CW to JS_22.");
                 return 0;
             }
             Console.Error.WriteLine("22E4 Pro device, layout or lighting profile mismatch. No changes made.");

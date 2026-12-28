@@ -91,6 +91,11 @@ for (const value of [reference.codexK1Ultra.localPreferenceFile,reference.codexK
 assert.deepEqual(reference.browserScroll, {layer:8,encoder:4,target:'pageUnderPointer',dia:'nativeWheelOverSameWindow',
   modifiers:[],clockwise:'down',counterclockwise:'up',press:'refresh'});
 assert(page.includes('Windows 原生滚轮') && page.includes('Dia') && page.includes('旋转 K4 滚动') && page.includes('按下 K3 恢复 100%'));
+assert.deepEqual(reference.encoders[3], ['JS_21','JS_22','RightCtrl+F23']);
+for(const value of ['JS_21','JS_22','右 Ctrl + F23']){
+  assert(page.includes(value));
+  assert(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.md'),'utf8').includes(value));
+}
 const recovery=reference.hubRecovery;
 assert.equal(recovery.default,false);
 assert.equal(recovery.consecutiveRefusals,2);

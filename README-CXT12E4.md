@@ -8,7 +8,7 @@
 
 [八层交互手册](https://cxt12e4.11166666.xyz/22e4.html) · [安装与键帽对照](install/windows-home/22E4-Pro.md)
 
-22E4 Pro 在 L8 使用 K4 滚动 Dia 网页时，请把鼠标停在网页内容上。顺时针向下，逆时针向上，连转加速，按下刷新。Bridge 等待 Ctrl 松开，确认鼠标仍在同一 Dia 窗口后发送 Windows 原生滚轮事件。K3 仍控制缩放。
+22E4 Pro 在 L8 使用 K4 滚动 Dia 网页时，请把鼠标停在网页内容上。顺时针向下，逆时针向上，连转加速，按下刷新。22E4 Pro 新配置用手柄按钮 22、23（JS_21、JS_22）表示逆时针和顺时针，旋转不再发右 Ctrl。旧配置用户需要在 CXT Hub 改这两个方向，按下保持右 Ctrl + F23。Bridge 核对 Ctrl 和鼠标位置后发送 Windows 原生滚轮事件。K3 仍控制缩放。
 
 22E4 Pro 断电后若 NUM 与数字键一起失效，可以单独运行 `Install-22E4-Pro.ps1 -EnableHubRecovery`，允许 Bridge 在设备连续拒绝读取时临时启动本机 CXT Hub。默认关闭，正常连接不启动，已有 Hub 由用户管理。详见[断电重连说明](install/windows-home/22E4-Pro.md#断电重连)。
 

@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Cxt1024Bridge
 {
-    // Stock 22E4 Pro reports JS_0..20 on its own HID joystick collection.
+    // Stock 22E4 Pro reports JS_0..22 on its own HID joystick collection.
     // No main-keyboard modifiers, global hook shortcuts or matrix polling for these keys.
     internal sealed class Pro22Input : IDisposable
     {
@@ -49,18 +49,19 @@ namespace Cxt1024Bridge
                         var input = devices.SingleOrDefault(d => d.Is22Input);
                         var config = devices.SingleOrDefault(d => d.Is22Config);
                         var state = Pro22Status.Incompatible;
+                        bool joystickK4 = false;
                         if (input != null && config != null)
                         {
                             path = config.Path;
                             lock (Pro22Layout.DeviceGate)
                             {
                                 if (_quit.WaitOne(0)) return;
-                                state = Pro22Layout.Probe(config, false);
+                                state = Pro22Layout.Probe(config, false, out joystickK4);
                             }
                         }
                         if (_quit.WaitOne(0)) return;
                         recovery.Observe(path, state, clock.ElapsedMilliseconds);
-                        if (state == Pro22Status.Ready) Listen(input);
+                        if (state == Pro22Status.Ready) Listen(input, joystickK4);
                     }
                     catch (Exception ex)
                     {
@@ -89,7 +90,27 @@ namespace Cxt1024Bridge
             else _actions.Pro22Action(kind, value, _layer, _window, _generation);
         }
 
-        private void Accept(Pro22Keys keys, int mask, long now)
+        // Keep the encoder outside the NUM/FN and long-press state machine.
+        // A button can appear in several reports while another key is held.
+        internal static int Decode(ushort[] usages, uint count, bool joystickK4,
+            ref int previousTurn, out EncoderGesture? turn)
+        {
+            int mask = 0;
+            for (int i = 0; i < count; i++)
+                if (usages[i] >= 1 && usages[i] <= 23) mask |= 1 << usages[i];
+            const int ccw = 1 << Pro22Layout.K4CcwUsage, cw = 1 << Pro22Layout.K4CwUsage;
+            int held = mask & (ccw | cw);
+            turn = null;
+            if (joystickK4 && (held & ~previousTurn) != 0)
+            {
+                if (held == ccw) turn = EncoderGesture.CounterClockwise;
+                if (held == cw) turn = EncoderGesture.Clockwise;
+            }
+            previousTurn = held;
+            return mask & ~(ccw | cw);
+        }
+
+        private void Accept(Pro22Keys keys, int mask, long now, EncoderGesture? turn = null)
         {
             IntPtr window = NativeMethods.GetForegroundWindow();
             long generation = _layers.ContextGeneration;
@@ -99,11 +120,16 @@ namespace Cxt1024Bridge
             _generation = generation;
             _window = window;
             _layer = layer;
-            try { keys.Update(mask, now, layer); }
+            try
+            {
+                keys.Update(mask, now, layer);
+                if (turn.HasValue)
+                    _actions.Encoder(layer, 4, turn.Value, window, generation);
+            }
             catch (Exception ex) { keys.Cancel(); Logger.Error("22E4 Pro input failed", ex); }
         }
 
-        private void Listen(HidDeviceInfo device)
+        private void Listen(HidDeviceInfo device, bool joystickK4)
         {
             using (SafeFileHandle handle = NativeMethods.CreateFile(device.Path, NativeMethods.GenericRead,
                 NativeMethods.FileShareRead | NativeMethods.FileShareWrite, IntPtr.Zero,
@@ -120,8 +146,10 @@ namespace Cxt1024Bridge
                         var report = new byte[12];
                         var usages = new ushort[32];
                         var clock = Stopwatch.StartNew();
-                        int mask = 0;
+                        int mask = 0, previousTurn = 0;
                         Attached = true;
+                        Logger.Info(joystickK4 ? "22E4 Pro K4 input: JS_21/JS_22 (no Ctrl marker)." :
+                            "22E4 Pro K4 input: legacy RightCtrl+F13/F15.");
                         Logger.Info("22E4 Pro USB input active. Nine Codex tasks, eight tmux sessions. Mode: work.");
                         while (!_quit.WaitOne(0))
                         {
@@ -147,10 +175,9 @@ namespace Cxt1024Bridge
                             uint count = 32;
                             if (HidP_GetUsages(0, 9, 0, usages, ref count, data, report, 12) != 0x110000)
                                 throw new IOException("Unable to decode 22E4 Pro buttons.");
-                            mask = 0;
-                            for (int i = 0; i < count; i++)
-                                if (usages[i] >= 1 && usages[i] <= 21) mask |= 1 << usages[i];
-                            Accept(keys, mask, clock.ElapsedMilliseconds);
+                            EncoderGesture? turn;
+                            mask = Decode(usages, count, joystickK4, ref previousTurn, out turn);
+                            Accept(keys, mask, clock.ElapsedMilliseconds, turn);
                         }
                     }
                 }
