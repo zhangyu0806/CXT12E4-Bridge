@@ -164,6 +164,27 @@ namespace Cxt1024Bridge
                 Check(!K4Scroll.Post(IntPtr.Zero, delta, 0, 0, current, () => false, send), "missing page");
             }
             Check(sends == 10, "one message for each valid turn");
+
+            var native = new List<int>();
+            foreach (int delta in new[] { 120, -120, 240, -480, 840, -1200 })
+            {
+                now = 0;
+                Check(K4Scroll.NativeTurn(delta, current, () => now >= 3 && now <= 10, clock, tick,
+                    native.Add) && now >= 16, "Dia waits for next detent Ctrl to clear");
+            }
+            Check(native.SequenceEqual(new[] { 120, -120, 240, -480, 840, -1200 }),
+                "one native notch burst per Dia gesture with signed acceleration");
+            now = 0;
+            Check(!K4Scroll.NativeTurn(120, current, () => true, clock, tick, native.Add),
+                "Dia skips a held Ctrl");
+            now = 0;
+            Check(!K4Scroll.NativeTurn(-120, () => now < 4, () => false, clock, tick, native.Add),
+                "Dia drops a stale or moved target");
+            now = 0;
+            int samples = 0;
+            Check(!K4Scroll.NativeTurn(120, current, () => ++samples == 8, clock, tick, native.Add)
+                && native.Count == 6, "Dia last-moment Ctrl blocks native input without fallback");
+            Console.WriteLine("PASS: K4 Dia native wheel, late Ctrl, held Ctrl, stale hover and no double delivery.");
             Console.WriteLine("PASS: 22E4 K4 direct browser scroll, Ctrl races, direction, acceleration and signed coordinates.");
         }
 

@@ -61,6 +61,7 @@
     "layer": 8,
     "encoder": 4,
     "target": "pageUnderPointer",
+    "dia": "nativeWheelOverSameWindow",
     "modifiers": [],
     "clockwise": "down",
     "counterclockwise": "up",

@@ -39,8 +39,7 @@ namespace Cxt1024Bridge
                 name.ToString().StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal);
         }
 
-        // Dia uses a WinUI top-level window. WindowFromPhysicalPoint can hit
-        // the XAML overlay even when the pointer is over the embedded web page.
+        // Embedded Chromium views in non-Dia browsers may be child windows.
         internal static IntPtr PageAt(IntPtr root, int x, int y)
         {
             if (ChromiumHost(root)) return root;
@@ -80,6 +79,43 @@ namespace Cxt1024Bridge
             }
         }
 
+        // Dia hosts the page behind a WinUI input surface. Posting a wheel
+        // directly to Chrome_WidgetWin_1 can succeed without scrolling anything.
+        // Use the native mouse path only for an unchanged Dia hover target.
+        internal static IntPtr DiaAtPointer()
+        {
+            Point pt;
+            if (!GetPhysicalCursorPos(out pt)) return IntPtr.Zero;
+            IntPtr root = GetAncestor(WindowFromPhysicalPoint(pt), 2);
+            return root != IntPtr.Zero &&
+                string.Equals(ForegroundResolver.Capture(root).ProcessName, "Dia", StringComparison.OrdinalIgnoreCase)
+                ? root : IntPtr.Zero;
+        }
+
+        internal static bool StillOver(IntPtr window)
+        {
+            Point pt;
+            return window != IntPtr.Zero && GetPhysicalCursorPos(out pt) &&
+                GetAncestor(WindowFromPhysicalPoint(pt), 2) == window;
+        }
+
+        internal static bool ScrollDia(IntPtr window, int delta, Func<bool> fresh)
+        {
+            return NativeTurn(delta, () => fresh() && StillOver(window), ControlDown,
+                MonotonicMilliseconds, () => Thread.Sleep(1), InputSender.VerticalWheel);
+        }
+
+        internal static bool NativeTurn(int delta, Func<bool> current, Func<bool> down,
+            Func<int> clock, Action pause, Action<int> send)
+        {
+            // Wait for a continuous quiet interval, including when the marker
+            // for the next detent arrives during the wait. Do not release Ctrl
+            // on behalf of the main keyboard or send a second fallback event.
+            if (delta == 0 || !Ready(current, down, clock, pause) || !current() || down()) return false;
+            send(delta);
+            return true;
+        }
+
         // A recognized browser never falls through to a global mouse injection,
         // including when its surface disappears or Windows rejects the message.
         internal static bool TryBrowser(int delta, Func<bool> current)
@@ -91,6 +127,11 @@ namespace Cxt1024Bridge
             string name = ForegroundResolver.Capture(root).ProcessName;
             if (string.IsNullOrEmpty(name)) return true;
             if (!Browser(name)) return false;
+            if (string.Equals(name, "Dia", StringComparison.OrdinalIgnoreCase))
+            {
+                ScrollDia(root, delta, current);
+                return true;
+            }
             IntPtr page = PageAt(root, pt.X, pt.Y);
             if (page == IntPtr.Zero || pt.X < short.MinValue || pt.X > short.MaxValue ||
                 pt.Y < short.MinValue || pt.Y > short.MaxValue) return true;

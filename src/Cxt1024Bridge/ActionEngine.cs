@@ -121,6 +121,28 @@ namespace Cxt1024Bridge
                     return;
                 }
             }
+            // Only an unmapped physical turn may follow the pointer independently
+            // of focus. Presses, named actions and all other encoders keep the
+            // existing foreground/context guards.
+            if (encoder == 4 && gesture != EncoderGesture.Press && Pro22Input.Attached)
+            {
+                IntPtr dia = K4Scroll.DiaAtPointer();
+                if (dia != IntPtr.Zero)
+                {
+                    int received = Environment.TickCount;
+                    int multiplier = GetScrollMultiplier(0, 4, gesture, received);
+                    int delta = (gesture == EncoderGesture.CounterClockwise ? 120 : -120) * multiplier;
+                    _dispatcher.EnqueueRotary(delegate
+                    {
+                        bool sent = K4Scroll.ScrollDia(dia, delta, delegate
+                        {
+                            return Pro22Input.Attached && !ActionDispatcher.IsRotaryExpired(received, Environment.TickCount);
+                        });
+                        Logger.Info("K4 Dia native wheel " + (sent ? "sent " : "skipped ") + delta);
+                    });
+                    return;
+                }
+            }
             EncoderDefault(layer, encoder, gesture, expectedForeground, expectedGeneration);
         }
 
