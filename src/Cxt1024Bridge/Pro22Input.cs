@@ -124,7 +124,7 @@ namespace Cxt1024Bridge
             {
                 keys.Update(mask, now, layer);
                 if (turn.HasValue)
-                    _actions.Encoder(layer, 4, turn.Value, window, generation);
+                    _actions.DeviceEncoder("pro22", layer, 4, turn.Value, window, generation);
             }
             catch (Exception ex) { keys.Cancel(); Logger.Error("22E4 Pro input failed", ex); }
         }
@@ -143,6 +143,14 @@ namespace Cxt1024Bridge
                     using (var stream = new FileStream(handle, FileAccess.Read, 12, true))
                     {
                         var keys = new Pro22Keys(Dispatch);
+                        keys.WorkTap = delegate(int key)
+                        {
+                            string control = Pro22Keys.ControlId(key);
+                            if (control == null) return;
+                            var profiles = _actions.Profiles;
+                            string action = profiles == null ? control : profiles.Action("pro22", control, _layer);
+                            _actions.NamedAction(action, _layer, _window, _generation, WindowsControllerClock.Now, "pro22");
+                        };
                         var report = new byte[12];
                         var usages = new ushort[32];
                         var clock = Stopwatch.StartNew();
@@ -150,7 +158,8 @@ namespace Cxt1024Bridge
                         Attached = true;
                         Logger.Info(joystickK4 ? "22E4 Pro K4 input: JS_21/JS_22 (no Ctrl marker)." :
                             "22E4 Pro K4 input: legacy RightCtrl+F13/F15.");
-                        Logger.Info("22E4 Pro USB input active. Nine Codex tasks, eight tmux sessions. Mode: work.");
+                        Logger.Info(SessionSource.Orca ? "22E4 Pro USB input active. Orca digits 1-9,0 = chats 01-10; left = bots 01-08. FN modifier only, FN + / = bot 08. Mode: work." :
+                            "22E4 Pro USB input active. Nine Codex tasks, eight tmux sessions. Mode: work.");
                         while (!_quit.WaitOne(0))
                         {
                             IAsyncResult read = stream.BeginRead(report, 0, 12, null, null);

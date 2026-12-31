@@ -73,6 +73,23 @@ namespace System.Web.Script.Serialization
 '''
 
 
+PROFILE_HOST_STUBS = r'''
+namespace Cxt1024Bridge
+{
+    // The portable export is for the standard profile. Windows --self-test
+    // exercises the optional Orca mode with its real action definitions.
+    internal static class SessionSource { internal static bool Orca { get { return false; } } }
+    internal static class ActionEngine
+    {
+        internal static string[] OrcaButtons { get { throw new System.NotSupportedException(); } }
+        internal static string[] OrcaEncoders { get { throw new System.NotSupportedException(); } }
+        internal static string[] OrcaMainEncoders { get { throw new System.NotSupportedException(); } }
+        internal static bool TryControllerTmuxAction(string id, out int action) { throw new System.NotSupportedException(); }
+    }
+}
+'''
+
+
 STATUS_HOST_STUBS = r'''
 using System;
 using System.Collections.Generic;
@@ -107,7 +124,7 @@ var result = new List<object>();
 foreach (int layer in new[] { 1, 2, 3, 4, 5, 6, 7, 0 })
 {
     var devices = new List<object>();
-    foreach (string device in new[] { "keyboard", "xbox" })
+    foreach (string device in WindowsLayerProfiles.Devices)
     {
         var controls = new List<object>();
         Dictionary<string, string> defaults = WindowsLayerProfiles.Defaults(device, layer);
@@ -165,7 +182,7 @@ def main():
         project += '</ItemGroup></Project>'
         (directory / "Harness.csproj").write_text(project, encoding="utf-8")
         (directory / "NuGet.Config").write_text('<configuration><packageSources><clear /></packageSources></configuration>', encoding="utf-8")
-        (directory / "Adapter.cs").write_text(ADAPTER, encoding="utf-8")
+        (directory / "Adapter.cs").write_text(ADAPTER + PROFILE_HOST_STUBS, encoding="utf-8")
         runner = 'using System; using System.Collections.Generic; using System.IO; using System.Text; namespace Cxt1024Bridge { internal static class PortableRunner { private static int Main(string[] args) { try { ' + " ".join(calls) + (EXPORT if args.export_defaults else "") + ' Console.WriteLine("PORTABLE ONLY: System.Text.Json adapter; no Windows JSON, native UI, input or hardware acceptance."); return 0; } catch (Exception e) { Console.Error.WriteLine(e); return 1; } } } }'
         (directory / "Runner.cs").write_text(runner, encoding="utf-8")
         print("Running unchanged state/profile source with a test-only JSON adapter.", flush=True)

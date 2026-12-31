@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace Cxt1024Bridge
 {
-    // One owner, the USB button worker. A normal attach never starts another app.
+    // One owner per model. A normal attach never starts another app.
     internal sealed class Pro22Recovery : IDisposable
     {
         internal const int TimeoutMs = 180000;
@@ -18,10 +18,14 @@ namespace Cxt1024Bridge
 
         private readonly bool _log;
 
-        internal Pro22Recovery(Func<IPro22Hub> launch, bool log = false)
+        private readonly string _model;
+        internal bool OwnsHub { get { return _owned != null; } }
+
+        internal Pro22Recovery(Func<IPro22Hub> launch, bool log = false, string model = "22E4 Pro")
         {
             _launch = launch;
             _log = log;
+            _model = model;
         }
 
         internal void Observe(string path, Pro22Status result, long now)
@@ -35,12 +39,12 @@ namespace Cxt1024Bridge
             if (_owned != null && (!_owned.StillBackground() || now - _started >= TimeoutMs))
             {
                 if (_log && now - _started >= TimeoutMs)
-                    Logger.Warn("22E4 Pro Hub recovery timed out. No repeat launch until reconnect.");
+                    Logger.Warn(_model + " Hub recovery timed out. No repeat launch until reconnect.");
                 Release();
             }
             if (result == Pro22Status.Ready)
             {
-                if (_log && _attempted) Logger.Info("22E4 Pro configuration readable again. Keymap verified.");
+                if (_log && _attempted) Logger.Info(_model + " configuration readable again.");
                 Reset();
                 return;
             }
@@ -53,7 +57,7 @@ namespace Cxt1024Bridge
             if (_attempted || ++_refusals < 2) return;
             _attempted = true;
             _started = now;
-            if (_log) Logger.Info("22E4 Pro refused capability query twice (FF 25). Checking Hub recovery.");
+            if (_log) Logger.Info(_model + " refused capability query twice (FF 25). Checking Hub recovery.");
             _owned = _launch();
         }
 
@@ -88,7 +92,8 @@ namespace Cxt1024Bridge
         private readonly Process _process;
         private bool _released;
 
-        private Pro22Hub(Process process) { _process = process; }
+        private readonly string _model;
+        private Pro22Hub(Process process, string model) { _process = process; _model = model; }
 
         internal static bool Running()
         {
@@ -115,21 +120,27 @@ namespace Cxt1024Bridge
         }
 
         internal static IPro22Hub Start()
+        { return StartFor("22E4 Pro", Preference); }
+
+        internal static IPro22Hub Start12()
+        { return StartFor("12E4 Pro", Pro12Layout.Preference); }
+
+        private static IPro22Hub StartFor(string model, string preferenceFile)
         {
             try
             {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Programs", "CXT Hub");
                 string exe = Path.Combine(dir, "CXT Hub.exe");
-                string preference = Path.Combine(Path.GetDirectoryName(Logger.LogPath), Preference);
+                string preference = Path.Combine(Path.GetDirectoryName(Logger.LogPath), preferenceFile);
                 if (!Approved(preference, exe, Path.Combine(dir, "resources", "app.asar")))
                 {
-                    Logger.Warn("22E4 Pro automatic Hub recovery disabled, Hub missing or changed. Open CXT Hub once to initialize.");
+                    Logger.Warn(model + " automatic Hub recovery disabled, Hub missing or changed. Open CXT Hub once to initialize.");
                     return null;
                 }
                 if (Running())
                 {
-                    Logger.Info("22E4 Pro found an existing CXT Hub. Leaving it to the user.");
+                    Logger.Info(model + " found an existing CXT Hub. Leaving it to the user.");
                     return null;
                 }
                 var start = new ProcessStartInfo(exe, "--autostart")
@@ -139,12 +150,12 @@ namespace Cxt1024Bridge
                 };
                 var process = Process.Start(start);
                 if (process == null) return null;
-                Logger.Info("22E4 Pro started a background CXT Hub for this connection.");
-                return new Pro22Hub(process);
+                Logger.Info(model + " started a background CXT Hub for this connection.");
+                return new Pro22Hub(process, model);
             }
             catch (Exception ex)
             {
-                Logger.Warn("22E4 Pro Hub startup failed: " + ex.Message);
+                Logger.Warn(model + " Hub startup failed: " + ex.Message);
                 return null;
             }
         }
@@ -156,9 +167,9 @@ namespace Cxt1024Bridge
             {
                 _process.Refresh();
                 if (!_process.HasExited && _process.MainWindowHandle == IntPtr.Zero) return true;
-                if (!_process.HasExited) Logger.Info("22E4 Pro Hub opened by user. Leaving it running.");
+                if (!_process.HasExited) Logger.Info(_model + " Hub opened by user. Leaving it running.");
             }
-            catch (Exception ex) { Logger.Warn("22E4 Pro Hub ownership unavailable: " + ex.Message); }
+            catch (Exception ex) { Logger.Warn(_model + " Hub ownership unavailable: " + ex.Message); }
             _released = true;
             return false;
         }
@@ -172,11 +183,11 @@ namespace Cxt1024Bridge
                 if (StillBackground())
                 {
                     _process.Kill();
-                    Logger.Info("22E4 Pro stopped its own background CXT Hub.");
+                    Logger.Info(_model + " stopped its own background CXT Hub.");
                 }
             }
             catch (InvalidOperationException) { } // Already exited.
-            catch (Exception ex) { Logger.Warn("22E4 Pro background Hub exit failed: " + ex.Message); }
+            catch (Exception ex) { Logger.Warn(_model + " background Hub exit failed: " + ex.Message); }
             finally { _released = true; _process.Dispose(); }
         }
     }

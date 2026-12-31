@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>22E4 Pro · Windows 八层功能手册</title>
-<link rel="stylesheet" href="manual-navigation.css?v=20261022-platform-sections">
+<link rel="stylesheet" href="manual-navigation.css?v=20261231-devices">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#18273d;--muted:#51647c;--line:#d6e0ec;--blue:#005d9c;--paper:#fff}
@@ -15,7 +15,7 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,44px);line-height:1.2;letter-spa
 a{color:var(--blue);text-underline-offset:3px}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid #008be4;outline-offset:3px}
 .brand,.head,.split,.legend,.titleline,.mode,.knobs,.meta{display:flex;align-items:center}
 .brand strong,.brand small{display:block}
-.section-nav.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.section-nav.windows-devices{grid-template-columns:repeat(5,minmax(0,1fr))}
 .head,.titleline,.split{justify-content:space-between;gap:16px;flex-wrap:wrap}
 .head{padding:30px 4px 22px}.head p{color:var(--muted);margin-top:9px}
 .pill,.mode,.badge{font-size:13px;font-weight:650}
@@ -55,7 +55,7 @@ th{color:var(--blue)}tbody tr:last-child>*{border:0}th:first-child{width:20%}
 kbd,code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#edf2f8;padding:1px 5px;border-radius:4px}
 summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);font-size:13px;padding:6px}
 @media(max-width:900px){.layers{grid-template-columns:repeat(4,1fr)}.preview{grid-template-columns:1fr}.detail{padding:14px}.knobs a{max-width:70px}.knobs a:nth-child(n+3){max-width:120px}.knobs a:last-child{max-width:145px}}
-@media(max-width:640px){main{margin:10px auto 28px;width:96%}.card{padding:12px}.grid2{grid-template-columns:1fr}.board{padding:8px;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}.knobs{display:none}.cap{padding:6px 4px 9px;min-height:66px;border-radius:7px}.cap small{font-size:10px}.cap span{font-size:11px}.cap strong{font-size:13px}.dot{width:8px;height:8px}.head{padding:20px 3px 14px}.head p{font-size:13px}.layers button{padding:7px;font-size:12px}.section-nav.four a{padding:5px 1px;font-size:12px}.layers small{margin-bottom:1px}.preview{gap:12px}.mode{width:100%}.mode button{flex:1}th,td{padding:7px 3px;font-size:12px}.manual-heading .manual-print{display:none}}
+@media(max-width:640px){main{margin:10px auto 28px;width:96%}.card{padding:12px}.grid2{grid-template-columns:1fr}.board{padding:8px;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}.knobs{display:none}.cap{padding:6px 4px 9px;min-height:66px;border-radius:7px}.cap small{font-size:10px}.cap span{font-size:11px}.cap strong{font-size:13px}.dot{width:8px;height:8px}.head{padding:20px 3px 14px}.head p{font-size:13px}.layers button{padding:7px;font-size:12px}.section-nav.windows-devices{grid-template-columns:repeat(3,minmax(0,1fr))}.section-nav.windows-devices a{padding:5px 1px;font-size:12px}.layers small{margin-bottom:1px}.preview{gap:12px}.mode{width:100%}.mode button{flex:1}th,td{padding:7px 3px;font-size:12px}.manual-heading .manual-print{display:none}}
 @media print{.manual-selector,.manual-print,.head .pill,footer{display:none}.card,.board,table{break-inside:avoid}.card{margin:6px 0}*{print-color-adjust:exact}main{width:100%;margin:0}.layers button:not([aria-pressed=true]){display:none}.layers{display:block}}
 @media (prefers-reduced-motion:no-preference){.layer-pulse .dot{animation:layer-pulse 1.5s steps(1,end) infinite}@keyframes layer-pulse{0%,22.6667%{background:var(--pulse)}14.6667%,37.3333%,100%{background:var(--led)}}}
 </style>
@@ -66,10 +66,12 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <div class="manual-heading"><div class="brand"><span class="brand-mark">22E4</span><span><strong>CXT 功能手册</strong><small>Windows · 22E4 Pro</small></span></div><button type="button" class="manual-print" onclick="window.print()">打印 / 存 PDF</button></div>
 <nav class="manual-selector" aria-label="手册导航">
 <div class="manual-choice-row"><span class="manual-choice-label">系统</span><div class="platform-nav"><a href="22e4.html" aria-current="true">Windows</a><a href="mac/index.html">Mac</a></div></div>
-<div class="manual-choice-row"><span class="manual-choice-label">内容</span><div class="section-nav four"><a id="legacy" href="index.html?device=keyboard">12E4</a><a href="22e4.html" aria-current="true">22E4 Pro</a><a id="xbox" href="index.html?device=xbox">手柄</a><a href="shortcuts.html">快捷键</a></div></div>
+<div class="manual-choice-row"><span class="manual-choice-label">内容</span><div class="section-nav windows-devices"><a href="22e4.html" aria-current="true">22E4 Pro</a><a id="pro12" href="index.html?device=pro12">12E4 Pro</a><a id="legacy" href="index.html?device=keyboard">12E4</a><a id="xbox" href="index.html?device=xbox">Xbox</a><a href="shortcuts.html">快捷键</a></div></div>
+<div class="manual-choice-row"><span class="manual-choice-label">配置</span><div class="platform-nav"><a id="orcaLink" href="?source=orca&amp;layer=1">Orca</a><a id="legacyLink" href="?source=tmux&amp;layer=1">Codex / tmux</a></div></div>
 </nav>
 </header>
-<div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看 tmux，数字 1–9 看 Codex。NUM 白灯为工作模式，紫灯为数字模式。空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
+<div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看会话，数字 1–9 看 Codex。NUM 白灯为工作模式，紫灯为数字模式。空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
+<p class="mapping-note" id="orcaNote" hidden>Orca 自动进入 L1，按 HOM 查看对话编号。空位亮白灯，连续 40 分钟无键鼠输入时全部熄灯，再次操作即恢复。切换网页预览不会改变本机设置。<br>在 22E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，为左侧八个位置选择 Bot，再点「保存并生效」。前六位与 12E4 Pro 共用。</p>
 <nav class="layers" id="layers" aria-label="应用层"></nav>
 <section class="card">
 <div class="titleline"><h2 id="layerTitle">L1 · Codex</h2><div class="mode" aria-label="模式预览"><button id="work">工作模式</button><button id="num">NUM 数字模式</button></div></div>
@@ -103,7 +105,18 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <li>tmux 按会话名的两位前缀 01–08 横排。两种模式都能长按左侧灯位 650 毫秒切换，需要已连接的 tmux 客户端。无会话或编号重复时该位置熄灭。如果只有 01–06 在线，ALT 和 FN 要等 07、08 会话启动后才亮。</li>
 <li>Codex 运行中等待回答亮黄。本轮明确成功结束后，即使还有未回复的异步提问卡，完成未读也会亮绿。按对应任务键成功打开后转白。提前点按、切换失败和数字输入都不确认已读。层号双闪后看底色。</li>
 <li>＊、／、0、回车和空闲状态灯使用相同的白光亮度。NUM 工作时同亮，数字模式亮紫灯。系统 Num Lock 不受影响，输入使用普通字符。</li></ul></section>
+<section class="card" id="windows-settings"><h2>Windows Bridge · 分层按键设置</h2>
+<p>右键托盘图标 → <strong>分层按键设置</strong> → 选择设备和 L1–L8。四套映射可离线编辑，点「保存并关闭」后生效。「本层恢复默认」只重置当前设备当前层的按键。导入和导出包含全部设备。</p>
+<ul>
+<li><strong>22E4 Pro</strong>　按键帽名称改 19 个短按键和 4 个旋钮。NUM、FN 组合、长按和硬件回车固定。适配原厂 v2.0.3，7 号静态灯效名为 <code>CXT 22E4 Bridge</code>。</li>
+<li><strong>12E4 Pro</strong>　12 键、4 旋钮，项目适配 USB 原厂 v3.0.3。在 CXT Hub 第 0 层设置 F13–F24 和右 Ctrl 旋钮组合，7 号全局静态灯效名为 <code>CXT Bridge</code>。不要刷普通版固件。</li>
+<li><strong>12E4</strong>　普通版同样有 12 键、4 旋钮。逐键状态灯依赖项目 QMK 固件。两款 12E4 的短按和旋钮分别保存，长按与 K12 任务栏组合固定。</li>
+<li><strong>Xbox</strong>　两个摇杆、12 个基础按键和 12 个 RT 组合。摇杆参数和暂停应用只在 Xbox 页显示。</li>
+</ul>
+<p class="note">4K 主屏按至少两倍显示。两款 12E4 按键及部分旋钮发送相同报码，多键盘同接时可在「分层按键设置」里指定按键优先级。两台 Pro 同接时灯光保护会暂停写入。配置硬件时只接目标设备。</p>
+</section>
 <details class="card"><summary>安装、亮度与排查</summary>
+<p id="orcaSetup" hidden>使用支持 Orca 的 Windows Bridge 版本。将 <code style="overflow-wrap:anywhere">%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt</code> 的内容设为 <code>orca</code> 并重启 Bridge。要恢复 Codex 和 tmux，改为 <code>tmux</code> 并重启。此页面仅展示键位。</p>
 <p><strong>K1 的 Ultra 完整访问确认</strong>　将 <code>%LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-k1-ultra.txt</code> 保存为 UTF-8 文本，内容为 <code>use-full-access</code>。启用后按下 K1 时，Bridge 只在原前台 Codex 窗口新弹出的 Ultra 确认框中选择一次“使用完整访问权限”。其他权限请求仍需本人处理。删除文件后，下次按键恢复手动确认。已授予的权限需在 Codex 中调整。</p>
 <ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
 <li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
@@ -128,10 +141,23 @@ const samples = ['','运行','完成未读','已查看或空闲','无任务或�
 const tmux = ['','已查看或空闲','运行','完成未读','无任务或会话','等待操作','已查看或空闲','已查看或空闲','无任务或会话'];
 const get = id => document.getElementById(id);
 const param = new URLSearchParams(location.search);
+const orcaMode=param.get('source')!=='tmux', sessionLabel=orcaMode?'Bot':'tmux';
+if(orcaMode){
+  palette['无任务或会话']='#ffffff';
+  const p=profiles.find(p=>p.n===1), nav=profiles.find(p=>p.n===2);
+  p.name='Orca 对话';
+  nav.name='Orca 导航';
+  samples.push('等待操作','运行','已查看或空闲','完成未读','无任务或会话','已查看或空闲','运行','无任务或会话','完成未读');
+  p.keys=nav.keys=[7,8,9,'切换侧边栏',4,5,6,'切换右侧边栏',1,2,3,10].map(x=>
+    typeof x==='number'?['Orca 对话 '+x,'打开编号 '+String(x).padStart(2,'0')+' 的 Orca 聊天。350 毫秒内双击聚焦输入框。']:[x,x]);
+  nav.enc=[['K1 · 左上','上一个对话','对话列表','下一个对话'],['K2 · 右上','返回','搜索工作区','前进'],
+    ['K3 · 中间','光标前移一词','聚焦输入框','光标后移一词'],['K4 · 下方','加速向上滚动','Ctrl+End','加速向下滚动']];
+  p.enc=[['K1 · 左上','降低强度','Astra Ultra + Fast','提高强度'],['K2 · 右上','上一个对话','Astra High + 标准速度','下一个对话'],...nav.enc.slice(2)];
+}
 let layer = profiles.find(p=>p.n===Number(param.get('layer'))) || profiles[0];
 let numeric = param.get('mode')==='num', selected=18;
 function keyInfo(i,profile,num) {
-  const s=left[i],d=Number(caps[i]),l=profile.n, t='长按 650 毫秒切入并确认 tmux 0'+s;
+  const s=left[i],d=Number(caps[i]),l=profile.n;
   let name, info, hold='', chord='', lamp='定位白灯', badge='';
   if(i===22) return {name:'回车',info:'右下角空白键固定发送 Enter，八层及数字模式相同。',lamp,badge:'硬件直出',hold,chord};
   if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'工作模式',badge:'模式切换',hold,chord};
@@ -144,15 +170,32 @@ function keyInfo(i,profile,num) {
     if(!num && l===1 && s===5) {name='右栏 ChatGPT';info='在右侧分栏打开 ChatGPT 网页，左边保留当前任务。';}
     if(!num && l===1 && s===6) {name='右分栏';info='Ctrl + Shift + B · 显示或隐藏右侧分栏，与 ／ 相同。';}
     if(!num && l===1 && s===7) {name='左侧栏';info='Ctrl + Shift + S · 显示或隐藏左侧任务栏，与 ＊ 相同。';}
-    hold=t;lamp=tmux[s];badge='tmux 0'+s;
+    if(orcaMode && !num && l===1 && s>=3 && s<=7) {
+      name=['创建分支','向右拆分','对话列表','右侧栏','左侧栏'][s-3];
+      info=['从当前对话中可见的最后一条回复创建分支。','向右拆分当前标签页。','查看 Orca 对话编号。','切换右侧栏。','切换左侧栏。'][s-3];
+    }
+    badge=sessionLabel+' 0'+s;
+    hold=(orcaMode?'长按 650 毫秒打开 ':'长按 650 毫秒切入并确认 ')+badge;
+    lamp=orcaMode?samples[s+10]:tmux[s];
     if(!num && s<=2) chord='FN + '+caps[i]+' 切到任务栏第 '+(s+9)+' 位';
-    if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
+    if(orcaMode && s===8) {
+      hold='';
+      info=num?'短按输入小数点，长按无动作。':'显示 Bot 08 的状态。单独按 FN 无动作，按住时可随时搭配其他键。';
+      if(!num) chord='FN + ／ 打开 Bot 08';
+    } else if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
   } else {
-    if (d>0) {
-      badge='Codex '+d; lamp=samples[d];
-      if (!num) {hold='长按 650 毫秒打开并聚焦 Codex 任务 '+d; chord='FN + '+d+' 切到任务栏第 '+d+' 位';}
+    if(orcaMode && !num && i===5) chord='FN + ／ 打开 Bot 08';
+    if (d>0 || (orcaMode && d===0)) {
+      const slot=d===0?10:d;
+      badge=orcaMode?'Orca '+String(slot).padStart(2,'0'):'Codex '+d; lamp=samples[slot];
+      if (!num) {
+        hold='长按 650 毫秒打开并聚焦 '+(orcaMode?badge:'Codex 任务 '+d);
+        if(d>0) chord='FN + '+d+' 切到任务栏第 '+d+' 位';
+        else if(l===1 || l===2) chord='FN + 0 新建 Orca 对话';
+      }
     }
     if(num){name='输入 '+caps[i];info='直接输入 '+(i===4?'*':i===5?'/':caps[i])+'，不改变任务已读状态。';}
+    else if(orcaMode && (l===1 || l===2)) [name,info]=profile.keys[legacy[i]-1];
     else if(l===1 && d>0){name='任务 '+d;info='打开 Codex 任务 '+d+'，350 毫秒内双击聚焦。';}
     else if(l===1){
       [name,info]=i===4?['左侧栏','显示或隐藏左侧任务栏']:i===5?['右分栏','显示或隐藏右侧分栏']:['新建聊天','新建独立聊天'];
@@ -166,6 +209,7 @@ function render(){
   get('layerTitle').textContent='L'+layer.n+' · '+layer.name;
   get('dialLayer').textContent=get('layerTitle').textContent;
   get('legacy').href='index.html?device=keyboard&layer='+layer.n;
+  get('pro12').href='index.html?device=pro12&layer='+layer.n;
   get('xbox').href='index.html?device=xbox&layer='+layer.n;
   get('work').setAttribute('aria-pressed',!numeric);
   get('num').setAttribute('aria-pressed',numeric);
@@ -191,6 +235,26 @@ function update(){
   target.searchParams.set('layer',layer.n);
   if(numeric)target.searchParams.set('mode','num');else target.searchParams.delete('mode');
   if(location.protocol!=='file:')history.replaceState(null,'',target.href);
+}
+get(orcaMode?'orcaLink':'legacyLink').setAttribute('aria-current','true');
+if(orcaMode){
+  get('orcaNote').hidden=false;
+  get('orcaSetup').hidden=false;
+  document.querySelector('.head p').textContent='右侧 1–9、0 显示 Orca 对话 01–10，左侧两列按行显示 Bot 01–08。FN 灯显示 Bot 08，按 FN + ／ 打开。NUM 白灯为工作模式，紫灯为数字模式。';
+  document.querySelector('#knobs p:last-child').textContent='Orca L1 支持 GPT-6.3-Astra 和 GPT-6.2-Sol。旋转 K1 最高到 Max，按下选择 Astra Ultra + Fast。K2 旋转切对话，按下选择 Astra High + 标准速度。权限提示需自己确认。';
+  document.querySelector('details.card p:not(#orcaSetup)').hidden=true;
+  for(const item of document.querySelectorAll('li')){
+    if(item.textContent.startsWith('tmux 按会话名')) item.textContent='左侧两列显示 Bot 01–08 的主对话状态。工作和数字模式均可长按 650 毫秒打开 Bot 01–07 的已有主对话。FN 单独长按无动作。';
+    else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。';
+    else if(item.textContent.startsWith('单独长按 FN')) item.textContent='FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话。';
+    else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
+    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 从回复创建分支，PGD 向右拆分，HOM 查看对话列表，PGU 或 ／ 切换右侧栏，ALT 或 ＊ 切换左侧栏。';
+    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='普通对话和 Bot 分开编号。短按 HOM 可查看对话列表。L1 或 L2 短按数字切入。工作模式下任意层长按数字 650 毫秒切回 Orca 并聚焦输入框。';
+    else if(item.textContent.startsWith('Codex 运行')) item.textContent='22 个键默认亮白灯，空位、空闲和已读都为白色。蓝色运行、黄色等待、绿色新完成或未读、红色错误。连续 40 分钟无键鼠输入时自动熄灭全部灯光，再次操作键盘或鼠标后恢复白色背光和当前对话状态。';
+    else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 和 10 个普通对话的状态。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
+    else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端','粉色 · Orca 导航');
+    else if(item.textContent.includes('tmux')||item.textContent.includes('粉色 · 终端')) item.textContent=item.textContent.replaceAll('tmux','Orca').replace('粉色 · 终端','粉色 · Orca');
+  }
 }
 for(const profile of profiles){
   const b=document.createElement('button');b.dataset.layer=profile.n;

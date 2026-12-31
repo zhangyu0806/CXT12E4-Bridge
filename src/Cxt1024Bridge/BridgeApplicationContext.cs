@@ -25,10 +25,14 @@ namespace Cxt1024Bridge
         private readonly ActionEngine _actions;
         private readonly TriggerProcessor _triggers;
         private readonly KeyboardHook _hook;
+        private readonly WindowsInputService _personal;
+        private WindowsInputSettings _inputSettings;
+        private string _layerHint = "", _imeHint = "";
         private readonly Pro22Input _pro22;
         private readonly HookInputPump _inputPump;
         private readonly ChatGptSixSlotStatusMonitor _statusMonitor;
         private readonly TerminalSixSessionStatusMonitor _terminalStatusMonitor;
+        private readonly OrcaSessions _orca;
         private readonly NativeMethods.WinEventProc _foregroundChangedCallback;
         private IntPtr _foregroundEventHook;
         private Icon _dynamicIcon;
@@ -41,15 +45,20 @@ namespace Cxt1024Bridge
             _layers = new LayerManager();
             _lighting = new LightingController();
             _dispatcher = new ActionDispatcher();
-            _threadCatalog = new HybridChatGptThreadCatalog();
-            _taskSlots = new ChatGptTaskSlotRegistry(_threadCatalog.ReadRecent);
-            _chatGpt = new ChatGptAutomation(_taskSlots);
+            if (!SessionSource.Orca)
+            {
+                _threadCatalog = new HybridChatGptThreadCatalog();
+                _taskSlots = new ChatGptTaskSlotRegistry(_threadCatalog.ReadRecent);
+                _chatGpt = new ChatGptAutomation(_taskSlots);
+            }
             _actions = new ActionEngine(_dispatcher, _layers, _chatGpt);
             _triggers = new TriggerProcessor(_layers, _actions);
             _inputPump = new HookInputPump(_triggers, NativeMethods.GetForegroundWindow, () => _layers.ContextGeneration);
-            _hook = new KeyboardHook(_inputPump.Receive);
+            _personal = new WindowsInputService(_invoker, delegate(string label) { _imeHint = label; UpdateTrayText(); });
+            _hook = new KeyboardHook(_inputPump.Receive, _personal);
 
-            _menu = new ContextMenuStrip();
+            _menu = new ContextMenuStrip { Font = BridgeUi.TextFont(15) };
+            KeyboardModels.Refresh();
             _automaticItem = new ToolStripMenuItem("自动切层");
             _automaticItem.Click += delegate { _layers.ReturnToAutomatic(); };
             _menu.Items.Add(_automaticItem);
@@ -111,15 +120,28 @@ namespace Cxt1024Bridge
 
             _foregroundTimer = new System.Windows.Forms.Timer();
             _foregroundTimer.Interval = 220;
-            _foregroundTimer.Tick += delegate { ObserveDeviceForeground(IntPtr.Zero); UpdateControllerStatus(); };
+            _foregroundTimer.Tick += delegate { ObserveDeviceForeground(IntPtr.Zero); UpdateControllerStatus(); KeyboardModels.Refresh(); };
             _foregroundTimer.Start();
 
-            _statusMonitor = new ChatGptSixSlotStatusMonitor(_taskSlots, CacheTaskStates,
-                Path.Combine(Path.GetDirectoryName(Logger.LogPath), "codex-completion-ack.json"));
-            _terminalStatusMonitor = new TerminalSixSessionStatusMonitor(CacheTerminalStates);
-            _actions.TaskSlotOpened += _statusMonitor.AcknowledgeOpenedTask;
-            _actions.TerminalSessionOpened += _terminalStatusMonitor.AcknowledgeSession;
+            if (SessionSource.Orca)
+            {
+                _orca = new OrcaSessions(CacheTerminalStates);
+                _actions.Orca = _orca;
+                _actions.OrcaUnavailable = delegate
+                {
+                    if (!_exiting) ShowBalloon("Orca", "请打开 Orca 并展开对话列表，确认该位置有唯一匹配的聊天。", ToolTipIcon.Info);
+                };
+            }
+            else
+            {
+                _statusMonitor = new ChatGptSixSlotStatusMonitor(_taskSlots, CacheTaskStates,
+                    Path.Combine(Path.GetDirectoryName(Logger.LogPath), "codex-completion-ack.json"));
+                _actions.TaskSlotOpened += _statusMonitor.AcknowledgeOpenedTask;
+                _terminalStatusMonitor = new TerminalSixSessionStatusMonitor(CacheTerminalStates);
+                _actions.TerminalSessionOpened += _terminalStatusMonitor.AcknowledgeSession;
+            }
             InitializeDeviceSettings();
+            _personal.Observe(initial, _ownProcessId);
             _hook.Install();
             _pro22 = new Pro22Input(_layers, _actions, _lighting);
             _controller.Start();
@@ -157,7 +179,8 @@ namespace Cxt1024Bridge
                 definition.Name,
                 manual ? "[手动]" : "[自动]",
                 process);
-            _notifyIcon.Text = text.Length <= 63 ? text : text.Substring(0, 63);
+            _layerHint = text;
+            UpdateTrayText();
 
             Icon next = CreateLayerIcon(definition, definition.Number);
             Icon previous = _dynamicIcon;
@@ -165,6 +188,12 @@ namespace Cxt1024Bridge
             _notifyIcon.Icon = next;
             if (previous != null)
                 previous.Dispose();
+        }
+
+        private void UpdateTrayText()
+        {
+            string text = (_imeHint.Length == 0 ? "" : "[" + _imeHint + "] ") + _layerHint;
+            _notifyIcon.Text = text.Length <= 63 ? text : text.Substring(0, 63);
         }
 
         internal static Icon CreateLayerIcon(LayerDefinition layer, int number)
@@ -324,7 +353,10 @@ namespace Cxt1024Bridge
                 _foregroundEventHook = IntPtr.Zero;
             }
             _foregroundTimer.Stop();
+            if (_inputSettings != null) _inputSettings.Close();
+            _personal.Dispose();
             if (_controller != null) _controller.Dispose();
+            if (_botSettings != null && !_botSettings.IsDisposed) _botSettings.Close();
             if (_profileSettings != null && !_profileSettings.IsDisposed) _profileSettings.Close();
             if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
             if (_questionManager != null && !_questionManager.IsDisposed) _questionManager.Close();
@@ -336,11 +368,13 @@ namespace Cxt1024Bridge
             // monitors and event subscriptions are still alive. No queued tmux
             // switch may run after the monitors or lighting controller are gone.
             _dispatcher.Dispose();
-            _actions.TaskSlotOpened -= _statusMonitor.AcknowledgeOpenedTask;
-            _actions.TerminalSessionOpened -= _terminalStatusMonitor.AcknowledgeSession;
-            _statusMonitor.Dispose();
-            _terminalStatusMonitor.Dispose();
-            _threadCatalog.Dispose();
+            if (_statusMonitor != null) _actions.TaskSlotOpened -= _statusMonitor.AcknowledgeOpenedTask;
+            if (_terminalStatusMonitor != null)
+                _actions.TerminalSessionOpened -= _terminalStatusMonitor.AcknowledgeSession;
+            if (_statusMonitor != null) _statusMonitor.Dispose();
+            if (_terminalStatusMonitor != null) _terminalStatusMonitor.Dispose();
+            if (_orca != null) _orca.Dispose();
+            if (_threadCatalog != null) _threadCatalog.Dispose();
             _lighting.SetLayer(0);
             Thread.Sleep(100);
             _lighting.Dispose();

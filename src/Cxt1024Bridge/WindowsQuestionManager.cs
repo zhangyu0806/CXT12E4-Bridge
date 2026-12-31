@@ -17,14 +17,14 @@ namespace Cxt1024Bridge
         private bool _busy;
         internal WindowsQuestionManager(CodexQuestionService service)
         {
-            _service = service; Text = "Bridge · 忽略此提问"; Size = new Size(850, 600); MinimumSize = new Size(740, 500);
-            StartPosition = FormStartPosition.CenterScreen; Font = new Font("Microsoft YaHei UI", 10); AutoScaleMode = AutoScaleMode.Dpi;
+            _service = service; Text = "Bridge · 忽略此提问";
+            BridgeUi.SizeWindow(this, 940, 660, 760, 500);
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 5 };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 55)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, BridgeUi.Px(76))); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, BridgeUi.Px(62))); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, BridgeUi.Px(48)));
             layout.Controls.Add(new Label { Text = "在 ChatGPT 点过“跳过”后，可在这里忽略对应提问。仅调整本机 Bridge 灯光，不会回答问题或继续任务；可随时恢复。", Dock = DockStyle.Fill }, 0, 0);
             _list.View = View.Details; _list.FullRowSelect = true; _list.MultiSelect = false; _list.HideSelection = false; _list.Dock = DockStyle.Fill;
-            _list.Columns.Add("任务", 245); _list.Columns.Add("具体提问", 400); _list.Columns.Add("提示状态", 100);
+            _list.Columns.Add("任务", BridgeUi.Px(245)); _list.Columns.Add("具体提问", BridgeUi.Px(460)); _list.Columns.Add("提示状态", BridgeUi.Px(145));
             _list.SelectedIndexChanged += delegate { UpdateSelection(); }; layout.Controls.Add(_list, 0, 1);
             _detail.Multiline = true; _detail.ReadOnly = true; _detail.ScrollBars = ScrollBars.Vertical; _detail.Dock = DockStyle.Fill;
             layout.Controls.Add(_detail, 0, 2); _status.Dock = DockStyle.Fill; _status.ForeColor = SystemColors.GrayText; layout.Controls.Add(_status, 0, 3);

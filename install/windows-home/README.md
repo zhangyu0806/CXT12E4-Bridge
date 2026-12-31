@@ -1,6 +1,14 @@
 # Windows 安装 CXT12E4 Bridge
 
+用 Orca 的电脑可在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 并重启 Bridge。L1、L2 和两组状态灯将使用 Orca，无需 WSL。详见 [Orca 映射和验证](../../README-CXT12E4.md#windows-可选的-orca-模式)。未指定时保留 Codex 和 tmux。
+
+启用 Orca 后，右键 Bridge 托盘图标，选「分层按键设置 → [Orca Bot 排序…](../../README-CXT12E4.md#orca-bot-排序)」。按名称为各位置选择 Bot，点「保存并生效」，无需重启。12E4 Pro 使用前六位，22E4 Pro 使用全部八位。顺序只保存在本机，不随设备配置导出。
+
 这个目录是 Windows 的安装入口。键盘固件只负责发送私有触发码；自动切层、快捷键、K4 加速滚动、ChatGPT/tmux 切换和状态灯都需要 Windows Bridge 在本机运行。
+
+## 可选输入法与主键盘
+
+安装器保留已有设备设置。Windows 输入模块初始关闭，可从托盘「输入法与主键盘」打开，载入[推荐预设示例](input.windows.example.json)或导入 KBLAutoSwitch.ini 后保存。启动前请退出独立 KBL 与 HJKL。应用层参数、按键和恢复说明见[使用说明](../../README-CXT12E4.md#Windows-输入法与主键盘)。
 
 ## 准备
 
@@ -13,9 +21,11 @@
 
 [专用操作说明](22E4-Pro.md) · [硬件对照 JSON](22E4-Pro.reference.json) · [交互手册](https://cxt12e4.11166666.xyz/22e4.html)
 
-USB 5754:22E4 使用原厂 v2.0.3。按说明配置后运行 `Install-22E4-Pro.ps1 -CheckOnly`，再使用同一入口安装。键盘基础层采用 21 个手柄按钮、固定 Enter、4 个右 Ctrl 组合旋钮，并使用名为 `CXT 22E4 Bridge` 的 7 号静态灯效。专用入口检查硬件和配置，不改键盘。
+USB 5754:22E4 使用原厂 v2.0.3。按说明配置后运行 `Install-22E4-Pro.ps1 -CheckOnly`，再使用同一入口安装。键盘基础层采用 21 个手柄按钮和固定 Enter。K1–K3 及 K4 按下用右 Ctrl 组合，K4 旋转用 JS_21 / JS_22。7 号静态灯效名为 `CXT 22E4 Bridge`。专用入口检查硬件和配置，不改键盘。
 
 ## 12E4 Pro
+
+Orca 模式下，12E4 Pro 左两列为 Bot 01–06，右两列为普通对话 01–06，两组各自按行编号。默认在 L1、L2 短按打开，任意层单独长按 650 毫秒切回 Orca。12 颗灯空位和空闲均为白色，状态色优先，连续 40 分钟无键鼠输入暂时熄灯。若断电后灯光不能更新，手动打开 CXT Hub 等待识别后退出，或运行本目录 [Enable-12E4-Pro-Recovery.ps1](Enable-12E4-Pro-Recovery.ps1) 单独开启 12E4 Pro 的自动恢复。默认关闭。[详细步骤](../../README-CXT12E4.md#windows-12e4-pro-状态灯)
 
 Windows 支持 USB 有线 12E4 Pro 原厂 v3.0.3（协议 3）。请勿使用普通版 QMK 固件、VIA 备份或刷写命令。Bridge 安装器不会替你改写 Pro 键位或启用灯效。
 
@@ -78,9 +88,9 @@ L1 键 10 短按直接调用触发按键时所在 Codex 窗口的“显示/隐�
 
 tmux 会话仍使用完成确认：新完成亮绿，长按对应灯位切入确认后转白；历史完成不会在重启后重新点绿。没有任务或 session 的灯位熄灭。
 
-## 双设备设置与实机检查
+## 四个设备的设置与实机检查
 
-安装后打开托盘“分层按键设置…”，分别选择键盘 / Xbox 和应用层，修改后点“保存并关闭”。Windows 配置在 `%LOCALAPPDATA%\Cxt1024Bridge\profiles.windows.json`；不要导入 Mac 的配置文件。升级保留已有覆盖，若旧文件已写入旧 A / B / X / Y 映射，请逐个修改并保存；“恢复本层默认”会重置整个当前设备当前层，也会清除该层其他自定义项。
+安装后右键托盘图标 →「分层按键设置」→ 22E4 Pro、12E4 Pro、12E4 或 Xbox。选择应用层，修改后点「保存并关闭」。Windows 配置在 `%LOCALAPPDATA%\Cxt1024Bridge\profiles.windows.json`。导入和导出包含全部设备，仅支持 Windows 格式。「本层恢复默认」会清除当前设备当前层的按键覆盖，其他设备不受影响。4K 主屏默认至少两倍显示。多键盘同接时的相同报码和灯光限制见[四个设备的分层设置](../../README-CXT12E4.md#windows-四个设备的分层设置)。
 
 八层默认统一：X 左键 / 按住拖拽、Y 右键、A 回车确认、B Esc。A 是 Enter，具体效果由前台应用决定，在终端会执行当前输入。原 X 的专用动作移到 RT+L3，L3 单按仍打开本层设置；例如 Codex 聚焦输入框、tmux 缩放 pane、Notion 快速搜索。Codex 层（L1）按下右摇杆 R3 发送 Tab，RT+R3 保留中键；其他层 R3 仍是中键。RT+L3 可先聚焦输入框，Tab 按当前焦点处理。RT+A/B/X/Y 的原有组合保留，终端层 RT+X/Y 仍是 copy-mode 和暂存 / 恢复输入。
 

@@ -29,12 +29,16 @@ namespace Cxt1024Bridge
             var colors = new byte[36];
             for (int key = 1; key <= 12; key++)
             {
-                int slot = ActionEngine.TaskSlotForKey(key) - 1;
-                bool task = slot >= 0;
-                if (!task) slot = ActionEngine.TerminalSessionSlotForKey(key) - 1;
-                if (!(task ? present[slot] : online[slot])) continue;
+                bool task = SessionSource.Orca ? !WindowsLayerProfiles.Pro12IsBot(key) : ActionEngine.TaskSlotForKey(key) > 0;
+                int slot = (SessionSource.Orca ? WindowsLayerProfiles.Pro12Number(key) :
+                    task ? ActionEngine.TaskSlotForKey(key) : ActionEngine.TerminalSessionSlotForKey(key)) - 1;
                 // Each four-key row is wired right to left, including the middle row.
                 int pos = 3 * ((key - 1) ^ 3);
+                if (!(task ? present[slot] : online[slot]))
+                {
+                    if (SessionSource.Orca) SetColor(colors, pos, AiTaskState.Idle);
+                    continue;
+                }
                 AiTaskState state = task ? tasks[slot] : terminals[slot];
                 SetColor(colors, pos, state);
             }
@@ -60,16 +64,11 @@ namespace Cxt1024Bridge
                     continue;
                 }
                 int session = key <= 21 ? Pro22Keys.Session[key] : 0;
-                int digit = key <= 21 ? Pro22Keys.Digit[key] : -1;
-                if (session > 0)
-                {
-                    if (online[session-1]) SetColor(colors, pos, terminals[session-1]);
-                }
-                else if (digit > 0)
-                {
-                    if (present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
-                }
-                else SetColor(colors, pos, AiTaskState.Idle); // *, /, 0 and Enter match the idle keys.
+                int digit = key <= 21 ? Pro22Keys.DigitSlot(key) : -1;
+                if (session > 0 && online[session-1]) SetColor(colors, pos, terminals[session-1]);
+                else if (digit > 0 && present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
+                // White backlight does not make an empty slot actionable.
+                else if (SessionSource.Orca || (session == 0 && digit <= 0)) SetColor(colors, pos, AiTaskState.Idle);
             }
             return colors;
         }
@@ -347,7 +346,8 @@ namespace Cxt1024Bridge
             _preview = idle;
             _nextAttempt = now + 500;
             if (syncDue) _nextCheck = now + 15000;
-            Report(idle ? "idle preview" : "Codex and tmux status lights active");
+            Report(idle ? "idle preview" : !SessionSource.Orca ? "Codex and tmux status lights active" :
+                device.Is22Config ? "Orca status lights active: 8 bots / 10 chats" : "Orca status lights active: 6 bots / 6 chats");
             if (changed) Logger.Info(_model + " LED colors updated and verified.");
         }
 

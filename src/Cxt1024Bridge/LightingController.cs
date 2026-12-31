@@ -24,9 +24,9 @@ namespace Cxt1024Bridge
         private readonly Thread _worker;
         private int _layer;
         private bool _stopping;
-        private readonly AiTaskState[] _taskStates = new AiTaskState[9];
-        private readonly bool[] _taskPresent = new bool[9];
-        private readonly string[] _taskIds = new string[9];
+        private readonly AiTaskState[] _taskStates = new AiTaskState[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
+        private readonly bool[] _taskPresent = new bool[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
+        private readonly string[] _taskIds = new string[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
         private readonly AiTaskState[] _terminalStates = new AiTaskState[8];
         private readonly bool[] _terminalPresent = new bool[8];
         private volatile bool _numeric;
@@ -101,6 +101,17 @@ namespace Cxt1024Bridge
         {
             lock (_gate)
             {
+                if (SessionSource.Orca)
+                {
+                    // A single snapshot drives both banks. Never expose an Orca
+                    // session ID as a Codex thread through the Passport export.
+                    _tasksSampled = true;
+                    Array.Clear(_taskIds, 0, _taskIds.Length);
+                    MapOrca(slots, _taskStates, _taskPresent, _terminalStates, _terminalPresent);
+                    _terminalsSampled = true;
+                    _changed.Set();
+                    return;
+                }
                 _terminalsSampled = true;
                 for (int i = 0; i < _terminalStates.Length; i++)
                 {
@@ -123,6 +134,22 @@ namespace Cxt1024Bridge
             _changed.Set();
         }
 
+        internal static void MapOrca(IList<TerminalSessionStatusSlot> slots,
+            AiTaskState[] tasks, bool[] present, AiTaskState[] left, bool[] online)
+        {
+            Array.Clear(tasks, 0, tasks.Length); Array.Clear(present, 0, present.Length);
+            Array.Clear(left, 0, left.Length); Array.Clear(online, 0, online.Length);
+            if (slots == null) return;
+            foreach (var chat in slots)
+            {
+                int i = chat.Slot - 1;
+                if (!chat.Present || i < 0) continue;
+                if (i < tasks.Length) { tasks[i] = chat.State; present[i] = true; }
+                int j = chat.Slot - OrcaSlots.FirstBot;
+                if (j >= 0 && j < left.Length) { left[j] = chat.State; online[j] = true; }
+            }
+        }
+
         private bool InterruptPulse(int milliseconds)
         {
             if (!_changed.WaitOne(milliseconds)) return false;
@@ -131,6 +158,12 @@ namespace Cxt1024Bridge
         }
 
         private void WorkerLoop()
+        {
+            using (var recovery = new Pro22Recovery(Pro22Hub.Start12, true, "12E4 Pro"))
+                RunLighting(recovery);
+        }
+
+        private void RunLighting(Pro22Recovery recovery)
         {
             HidDeviceInfo cachedDevice = null;
             long lastSuccess = 0;
@@ -145,9 +178,9 @@ namespace Cxt1024Bridge
 
                 int layer;
                 bool sampled;
-                var taskStates = new AiTaskState[9];
-                var taskPresent = new bool[9];
-                var taskIds = new string[9];
+                var taskStates = new AiTaskState[_taskStates.Length];
+                var taskPresent = new bool[_taskPresent.Length];
+                var taskIds = new string[_taskIds.Length];
                 var terminalStates = new AiTaskState[8];
                 var terminalPresent = new bool[8];
                 lock (_gate)
@@ -171,11 +204,21 @@ namespace Cxt1024Bridge
                     bool idle = ShouldSuspendLightingForIdle();
                     Volatile.Write(ref _phaseAt, Environment.TickCount);
                     _phase = cachedDevice == null ? "device-discovery" : "hid-exchange";
-                    HidDeviceInfo device = cachedDevice ?? HidEnumerator.FindLightingDevice();
+                    HidDeviceInfo device;
+                    try { device = cachedDevice ?? HidEnumerator.FindLightingDevice(); }
+                    catch { recovery.Observe(null, Pro22Status.Incompatible, cycleStarted); throw; }
+                    if (device == null || !device.IsCxt12E4Pro)
+                        recovery.Observe(null, Pro22Status.Incompatible, cycleStarted);
                     if (device == null)
                     {
                         retryAfter = cycleStarted + 3000;
                         continue;
+                    }
+                    if (SessionSource.Orca && device.IsCxt1024Raw)
+                    {
+                        // Only the original QMK 12E4 keeps the two mirrored banks.
+                        terminalStates = taskStates;
+                        terminalPresent = taskPresent;
                     }
                     if (device.IsCxt12E4Pro || device.Is22Config)
                     {
@@ -200,8 +243,15 @@ namespace Cxt1024Bridge
                             }
                         }
                         else
+                        {
+                            if (cachedDevice == null && !Pro12Layout.Initialize(device, recovery, cycleStarted))
+                            {
+                                retryAfter = cycleStarted + 3000;
+                                continue;
+                            }
                             pro.Update(device, cycleStarted, ProLighting.Colors(taskStates, taskPresent,
                                 terminalStates, terminalPresent), idle, layer, InterruptPulse);
+                        }
                         cachedDevice = device;
                         lastSuccess = 0;
                         continue;
@@ -218,7 +268,7 @@ namespace Cxt1024Bridge
                     }
                     if (_idleLightsOff)
                     {
-                        Logger.Info("Windows input resumed; restoring live CXT 12E4 task and tmux lighting.");
+                        Logger.Info("Windows input resumed; restoring live CXT 12E4 task and " + SessionSource.Name + " lighting.");
                         _idleLightsOff = false;
                     }
 

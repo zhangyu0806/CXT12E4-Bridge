@@ -35,7 +35,7 @@ namespace Cxt1024Bridge
                     foreach (int layer in new[] { 1, 2, 3, 4, 5, 6, 7, 0 })
                     {
                         var devices = new List<object>();
-                        foreach (string device in new[] { "keyboard", "xbox" })
+                        foreach (string device in WindowsLayerProfiles.Devices)
                         {
                             var controls = new List<object>();
                             Dictionary<string, string> defaults = WindowsLayerProfiles.Defaults(device, layer);
@@ -54,7 +54,20 @@ namespace Cxt1024Bridge
                     return 0;
                 }
                 if (command == "--run")
+                {
+                    BridgeUi.Initialize();
+                    SessionSource.Load();
                     return RunBridge();
+                }
+                if (command == "--orca-probe")
+                    return OrcaDesktop.Probe();
+                if (command == "--orca-chooser")
+                {
+                    EventWaitHandle show;
+                    if (!EventWaitHandle.TryOpenExisting(OrcaChooserEvent, out show)) return 3;
+                    using (show) show.Set();
+                    return 0;
+                }
                 if (command == "--exit")
                     return ExitRunningBridge();
                 if (command == "--watchdog")
@@ -144,6 +157,8 @@ namespace Cxt1024Bridge
             }
         }
 
+        private const string OrcaChooserEvent = @"Local\Cxt1024Bridge-OrcaChooser";
+
         private static int RunBridge()
         {
             // Keep the PE console subsystem (accepted by Smart App Control), then detach
@@ -161,8 +176,11 @@ namespace Cxt1024Bridge
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                using (var show = SessionSource.Orca ? new EventWaitHandle(false, EventResetMode.AutoReset, OrcaChooserEvent) : null)
                 using (var context = new BridgeApplicationContext())
                 {
+                    var showWait = show == null ? null : ThreadPool.RegisterWaitForSingleObject(
+                        show, delegate { context.RequestOrcaChooser(); }, null, Timeout.Infinite, false);
                     RegisteredWaitHandle exitWait = ThreadPool.RegisterWaitForSingleObject(
                         exitEvent,
                         delegate { context.RequestExit(); },
@@ -176,6 +194,7 @@ namespace Cxt1024Bridge
                     finally
                     {
                         exitWait.Unregister(null);
+                        if (showWait != null) showWait.Unregister(null);
                     }
                 }
             }
@@ -548,6 +567,8 @@ namespace Cxt1024Bridge
             ProLightingTests.Run();
             Pro22Tests.Run();
             WindowsProfileTests.Run();
+            WindowsInputTests.Run();
+            OrcaTests.Run();
             WindowsControllerTests.Run();
             WindowsDeviceIntegrationTests.Run();
             InputResilienceTests.Run();
@@ -2579,6 +2600,8 @@ namespace Cxt1024Bridge
             Console.WriteLine("  --chatgpt-probe [--out PATH]  inspect task slots without invoking the UI");
             Console.WriteLine("  --codex-model-controls [inspect|controls|models|k1|k2|up|down]  scoped inspection or explicit live encoder action");
             Console.WriteLine("  --chatgpt-status-probe        read task states without UI/HID writes");
+            Console.WriteLine("  --orca-probe                  check local chat status and sidebar matching without activating a chat");
+            Console.WriteLine("  --orca-chooser                show the resident Orca chat list");
             Console.WriteLine("  --tmux-session-probe          read live tmux slots without switching a client");
             Console.WriteLine("  --codex-app-server-probe      compare official thread/list with local task catalog");
             Console.WriteLine("  --dry-run [--out PATH]         export the complete plan; sends no input/write");

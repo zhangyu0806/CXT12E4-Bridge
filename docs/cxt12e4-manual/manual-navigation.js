@@ -14,7 +14,8 @@
   function destination(targetPlatform, section, state) {
     const directory = targetPlatform === 'mac' ? 'mac/' : '';
     const url = new URL(directory + (section === 'shortcuts' ? 'shortcuts.html' : 'index.html'), root);
-    url.searchParams.set('device', section === 'shortcuts' ? state.device : section);
+    const device = section === 'shortcuts' ? state.device : section;
+    url.searchParams.set('device', targetPlatform === 'mac' && device === 'pro12' ? 'keyboard' : device);
     url.searchParams.set('layer', state.layer);
     return url;
   }
@@ -40,16 +41,21 @@
     return fallback;
   }
 
+  function deviceName(value) {
+    if (platform === 'windows' && value === 'pro12') return value;
+    return value === 'xbox' ? 'xbox' : 'keyboard';
+  }
+
   function read(search, fallbackLayer = 8) {
     const parameters = new URLSearchParams(search);
     return {
-      device: parameters.get('device') === 'xbox' ? 'xbox' : 'keyboard',
+      device: deviceName(parameters.get('device')),
       layer: validLayer(parameters.get('layer'), validLayer(fallbackLayer, 8))
     };
   }
 
   function normalized(device, layer) {
-    return { device: device === 'xbox' ? 'xbox' : 'keyboard', layer: validLayer(layer, 8) };
+    return { device: deviceName(device), layer: validLayer(layer, 8) };
   }
 
   function theme(hex) {

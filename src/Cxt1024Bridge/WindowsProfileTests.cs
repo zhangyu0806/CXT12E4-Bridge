@@ -12,10 +12,11 @@ namespace Cxt1024Bridge
         internal static int Run()
         {
             _checks = 0;
-            foreach (string device in new[] { "keyboard", "xbox" })
+            Check(string.Join(",", WindowsLayerProfiles.Devices) == "pro22,pro12,keyboard,xbox", "four distinct devices in menu order");
+            foreach (string device in WindowsLayerProfiles.Devices)
             {
                 List<ProfileControl> controls = WindowsLayerProfiles.Controls(device);
-                Check(controls.Count == (device == "keyboard" ? 24 : 26), device + " control inventory");
+                Check(controls.Count == (device == "pro22" ? 31 : device == "xbox" ? 26 : 24), device + " control inventory");
                 var unique = new HashSet<string>(); foreach (ProfileControl control in controls) Check(unique.Add(control.Id), "unique physical control");
                 for (int layer = 0; layer < 8; layer++)
                 {
@@ -119,6 +120,27 @@ namespace Cxt1024Bridge
             damaged.Set("xbox", "a", 1, "none");
             Check(File.ReadAllText(Path.Combine(directory, "profiles.windows.previous.json")) == "broken json", "explicit recovery retains corrupt bytes as backup");
             Check(damaged.LoadError == null && !damaged.Document.XboxEnabled, "recovery does not silently reenable controller");
+            var legacy = new WindowsProfileDocument();
+            Map(legacy, "keyboard", "1", "button.1", "key.tab");
+            var migrated = WindowsProfileStore.Parse(WindowsProfileStore.Serialize(legacy));
+            migrated.Bindings["keyboard"]["1"]["button.1"] = "none";
+            Check(migrated.Bindings["pro12"]["1"]["button.1"] == "key.tab" && migrated.Bindings["pro22"]["1"]["button.1"] == "key.tab", "independent copies of older mappings");
+            string mixed = Path.Combine(directory, "mixed", "profiles.windows.json");
+            var four = new WindowsProfileStore(mixed);
+            four.Set("keyboard", "button.1", 1, "key.tab");
+            four = new WindowsProfileStore(mixed);
+            Check(four.Action("pro12", "button.1", 1) == "button.1" && four.Action("pro22", "button.1", 1) == "button.1", "new keyboard changes never migrate");
+            four.Set("pro12", "button.1", 1, "edit.copy");
+            four.Set("pro22", "button.1", 1, "key.end");
+            four.Set("pro22", "left.1", 1, "key.home");
+            four.Set("xbox", "a", 1, "key.escape");
+            four = new WindowsProfileStore(mixed);
+            Check(four.Action("pro22", "button.1", 1) == "key.end" && four.Action("pro22", "left.1", 1) == "key.home", "both sides on 22E4 roundtrip");
+            four.Reset("pro22", 1);
+            four = new WindowsProfileStore(mixed);
+            Check(four.Action("pro22","button.1",1) == "button.1" && four.Action("pro22","left.1",1) == "left.1" &&
+                four.Action("pro12","button.1",1) == "edit.copy" && four.Action("keyboard","button.1",1) == "key.tab" &&
+                four.Action("xbox","a",1) == "key.escape", "reset affects only selected model and layer");
             string occupied = Path.Combine(directory, "occupied"); Directory.CreateDirectory(occupied);
             var failing = new WindowsProfileStore(occupied); bool notified = false; failing.Changed += delegate { notified = true; };
             Reject(delegate { failing.Set("xbox", "a", 1, "none"); }, "failed atomic write reported");

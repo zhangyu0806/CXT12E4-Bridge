@@ -11,6 +11,7 @@ namespace Cxt1024Bridge
         private WindowsProfileStore _profiles;
         private WindowsControllerRuntime _controller;
         private WindowsProfileSettings _profileSettings;
+        private WindowsBotSettings _botSettings;
         private IntPtr _settingsReturnWindow;
         private WindowsControllerChooser _chooser;
         private WindowsQuestionManager _questionManager;
@@ -49,20 +50,61 @@ namespace Cxt1024Bridge
             _controllerStatus = new ToolStripMenuItem("Xbox：未连接") { Enabled = false };
             _menu.Items.Insert(0, _controllerStatus);
             _menu.Items.Insert(1, new ToolStripSeparator());
-            var settings = new ToolStripMenuItem("分层按键设置…");
-            settings.Click += delegate { ShowProfileSettings("xbox"); };
-            var chooser = new ToolStripMenuItem("任务 / 会话选择…");
-            chooser.Click += delegate { ShowControllerChooser(); };
+            var settings = new ToolStripMenuItem("分层按键设置");
+            settings.DropDown.Font = _menu.Font;
+            for (int index = 0; index < WindowsLayerProfiles.Devices.Length; index++)
+            {
+                string id = WindowsLayerProfiles.Devices[index];
+                settings.DropDownItems.Add(WindowsLayerProfiles.DeviceNames[index] + "…", null, delegate { ShowProfileSettings(id); });
+            }
+            var priority = new ToolStripMenuItem("多键盘同接时的按键优先级");
+            priority.DropDown.Font = _menu.Font;
+            foreach (string id in new[] { "", "pro22", "pro12", "keyboard" })
+            {
+                string selected = id;
+                var entry = new ToolStripMenuItem(id == "" ? "自动" : WindowsLayerProfiles.DeviceNames[Array.IndexOf(WindowsLayerProfiles.Devices, id)]);
+                entry.Tag = id;
+                entry.Click += delegate { KeyboardModels.Preferred = selected; };
+                priority.DropDownItems.Add(entry);
+            }
+            priority.DropDownOpening += delegate {
+                foreach (ToolStripMenuItem entry in priority.DropDownItems) entry.Checked = (string)entry.Tag == KeyboardModels.Preferred;
+            };
+            settings.DropDownItems.Add(priority);
+            if (_orca != null)
+                settings.DropDownItems.Add("Orca Bot 排序…", null, delegate { ShowBotSettings(); });
+            var input = new ToolStripMenuItem("输入法与主键盘…");
+            input.Click += delegate { ShowInputSettings(); };
+            var pauseInput = new ToolStripMenuItem("暂停输入法与主键盘");
+            pauseInput.Click += delegate { _personal.Pause(!_personal.Paused); };
+            _menu.Opening += delegate {
+                priority.Visible = KeyboardModels.Multiple;
+                pauseInput.Enabled = _personal.Options.Active;
+                pauseInput.Text = _personal.Paused ? "恢复输入法与主键盘" : "暂停输入法与主键盘";
+            };
+            var chooser = new ToolStripMenuItem(SessionSource.Orca ? "Orca 对话列表…" : "任务 / 会话选择…");
+            chooser.Click += delegate { ShowControllerChooser(SessionSource.Orca); };
             var questions = new ToolStripMenuItem("忽略此提问…");
             questions.Click += delegate { ShowQuestionManager(); };
+            questions.Visible = !SessionSource.Orca;
             var pause = new ToolStripMenuItem("暂停 / 恢复 Xbox"); pause.Click += delegate { _controller.Toggle(); };
             var appPause = new ToolStripMenuItem("在当前应用暂停 / 恢复 Xbox"); appPause.Click += delegate { ToggleProcessPause(); };
             var guide = new ToolStripMenuItem("使用说明（Windows / Mac）");
-            guide.Click += delegate { Process.Start(new ProcessStartInfo(Pro22Input.Attached ? "https://cxt12e4.11166666.xyz/22e4.html" : "https://cxt12e4.11166666.xyz/index.html?device=xbox") { UseShellExecute = true }); };
+            guide.Click += delegate
+            {
+                string device = KeyboardModels.GuideDevice(_controller.Connected);
+                string page = device == "pro22" ? "22e4.html" : "index.html";
+                string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, page);
+                string url = File.Exists(local) ? new Uri(local).AbsoluteUri : "https://cxt12e4.11166666.xyz/" + page;
+                url += (device == "pro22" ? "?source=" + (SessionSource.Orca ? "orca" : "tmux") : "?device=" + device)
+                    + "&layer=" + BridgeDefinitions.GetLayer(_layers.CurrentLayer).Number;
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            };
             var shortcuts = new ToolStripMenuItem("快捷键总表");
             shortcuts.Click += delegate { Process.Start(new ProcessStartInfo("https://cxt12e4.11166666.xyz/shortcuts.html") { UseShellExecute = true }); };
             int position = _menu.Items.Count - 2;
-            foreach (ToolStripItem item in new ToolStripItem[] { settings, chooser, questions, pause, appPause, guide, shortcuts }) _menu.Items.Insert(position++, item);
+            foreach (ToolStripItem item in new ToolStripItem[] { settings, input, pauseInput, chooser, questions, pause, appPause, guide, shortcuts }) _menu.Items.Insert(position++, item);
+            if (_personal.LoadError != null) ShowBalloon("输入设置未加载", _personal.LoadError, ToolTipIcon.Warning);
             if (!string.IsNullOrEmpty(_profiles.LoadError)) ShowBalloon("配置未加载", _profiles.LoadError, ToolTipIcon.Warning);
             RefreshControllerContext();
         }
@@ -78,6 +120,7 @@ namespace Cxt1024Bridge
         {
             if (_exiting) return;
             ForegroundInfo f = window == IntPtr.Zero ? ForegroundResolver.Capture() : ForegroundResolver.Capture(window);
+            _personal.Observe(f, _ownProcessId);
             // Editing settings/using the chooser must retain the originating
             // app's layer. Actual shortcut delivery still verifies native HWND.
             if (f.ProcessId == _ownProcessId) return;
@@ -124,9 +167,30 @@ namespace Cxt1024Bridge
             try { _profiles.Replace(next); }
             catch (Exception ex) { ShowBalloon("未保存暂停设置", ex.Message, ToolTipIcon.Error); }
         }
+        private void ShowInputSettings()
+        {
+            if (_exiting) return;
+            if (_botSettings != null) { _botSettings.Activate(); return; }
+            if (_inputSettings != null) { _inputSettings.Activate(); return; }
+            if (_profileSettings != null) { _profileSettings.Activate(); return; }
+            if (_questionManager != null) { _questionManager.Activate(); return; }
+            if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
+            WindowsControllerContext context = CaptureControllerContext();
+            _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.CancelAll();
+            _inputSettings = new WindowsInputSettings(_personal.Options, context.ProcessName, _personal.Save);
+            _controller.SetPanelVisible(true);
+            _inputSettings.FormClosed += delegate {
+                _inputSettings = null;
+                if (!_exiting) {
+                    _layers.InvalidateInputContext(); _controller.SetPanelVisible(false); RestoreDeviceWindow(context.Window);
+                }
+            };
+            _inputSettings.Show();
+        }
         private void ShowQuestionManager()
         {
             if (_exiting) return;
+            if (_inputSettings != null) { _inputSettings.Activate(); return; }
             if (_questionManager != null && !_questionManager.IsDisposed) { _questionManager.Activate(); return; }
             if (_profileSettings != null && !_profileSettings.IsDisposed) { _profileSettings.Activate(); return; }
             if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
@@ -141,16 +205,40 @@ namespace Cxt1024Bridge
             };
             _questionManager.Show();
         }
+        private void ShowBotSettings()
+        {
+            if (_exiting || _orca == null) return;
+            if (_botSettings != null) { _botSettings.Activate(); return; }
+            if (_inputSettings != null) { _inputSettings.Activate(); return; }
+            if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
+            IntPtr origin = CaptureControllerContext().Window;
+            _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.CancelAll();
+            _botSettings = new WindowsBotSettings(_orca.BotOrder, _orca.SaveBotOrder);
+            _controller.SetPanelVisible(true);
+            _botSettings.FormClosed += delegate {
+                _botSettings = null;
+                if (!_exiting)
+                {
+                    _layers.InvalidateInputContext(); _controller.SetPanelVisible(false);
+                    if (_profileSettings == null) RestoreDeviceWindow(origin);
+                    else _profileSettings.Enabled = true;
+                }
+            };
+            if (_profileSettings == null) _botSettings.Show();
+            else { _profileSettings.Enabled = false; _botSettings.Show(_profileSettings); }
+        }
         private void ShowProfileSettings(string device)
         {
             if (_exiting) return;
+            if (_botSettings != null) { _botSettings.Activate(); return; }
+            if (_inputSettings != null) { _inputSettings.Activate(); return; }
             if (_questionManager != null && !_questionManager.IsDisposed) { _questionManager.Activate(); return; }
             if (_chooser != null && !_chooser.IsDisposed) _chooser.Close();
-            if (_profileSettings != null && !_profileSettings.IsDisposed) { _settingsReturnWindow = CaptureControllerContext().Window; _profileSettings.Activate(); return; }
+            if (_profileSettings != null && !_profileSettings.IsDisposed) { _profileSettings.SelectDevice(device); _profileSettings.Activate(); return; }
             IntPtr returnWindow = CaptureControllerContext().Window;
             _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.CancelAll();
             _settingsReturnWindow = returnWindow;
-            _profileSettings = new WindowsProfileSettings(_profiles, device, _layers.CurrentLayer);
+            _profileSettings = new WindowsProfileSettings(_profiles, device, _layers.CurrentLayer, ShowBotSettings);
             _profileSettings.FormClosed += delegate { _profileSettings = null; if (!_exiting) { _layers.InvalidateInputContext(); RestoreDeviceWindow(_settingsReturnWindow); } };
             _profileSettings.Show();
         }
@@ -165,9 +253,21 @@ namespace Cxt1024Bridge
             ObserveDeviceForeground(window);
             return NativeMethods.GetForegroundWindow() == window;
         }
+        internal void RequestOrcaChooser()
+        {
+            if (_exiting || _invoker.IsDisposed) return;
+            try { _invoker.BeginInvoke((Action)delegate { if (_chooser == null) ShowControllerChooser(true); }); }
+            catch (InvalidOperationException) { }
+        }
         private void ShowControllerChooser()
         {
+            ShowControllerChooser(false);
+        }
+        private void ShowControllerChooser(bool showOrca)
+        {
             if (_exiting) return;
+            if (_botSettings != null) { _botSettings.Activate(); return; }
+            if (_inputSettings != null) { _inputSettings.Activate(); return; }
             if (_questionManager != null && !_questionManager.IsDisposed) { _questionManager.Activate(); return; }
             if (_chooser != null && !_chooser.IsDisposed) { _chooser.Close(); return; }
             if (_profileSettings != null && !_profileSettings.IsDisposed) { _settingsReturnWindow = CaptureControllerContext().Window; _profileSettings.Activate(); return; }
@@ -175,7 +275,7 @@ namespace Cxt1024Bridge
             List<WindowsChooserRecord> tasks, sessions;
             lock (_chooserCacheGate) { tasks = new List<WindowsChooserRecord>(_chooserTasks); sessions = new List<WindowsChooserRecord>(_chooserSessions); }
             _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.SetPanelVisible(true);
-            var panel = new WindowsControllerChooser(tasks, sessions, _layers.CurrentLayer); _chooser = panel;
+            var panel = new WindowsControllerChooser(tasks, sessions, showOrca ? 2 : _layers.CurrentLayer); _chooser = panel;
             panel.FormClosed += delegate
             {
                 _chooser = null;
@@ -194,7 +294,11 @@ namespace Cxt1024Bridge
                         _layers.ContextGeneration != generation) return;
                     try
                     {
-                        if (record.Kind == "task")
+                        if (_orca != null)
+                        {
+                            if (!_orca.Open(record.Id, returnWindow)) _actions.OrcaUnavailable();
+                        }
+                        else if (record.Kind == "task")
                         {
                             if (_chatGpt.OpenThreadDeepLink(new ChatGptThreadSlot { Id = record.Id, Title = record.Title }, true))
                                 _statusMonitor.AcknowledgeOpenedTask(new ChatGptTaskStatusSlot

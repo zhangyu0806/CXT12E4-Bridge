@@ -19,6 +19,24 @@ namespace Cxt1024Bridge
             if (age < 0 || age > 0.5 || !InputContextGuard(window, generation)()) return;
             string[] parts = id.Split('.');
             int number, gesture;
+            if (device == "pro22" && parts.Length == 2 && int.TryParse(parts[1], out number) &&
+                ((parts[0] == "left" && number >= 1 && number <= 7) ||
+                 (parts[0] == "button" && layer == 1 && !SessionSource.Orca && number >= 1 && number <= 12)))
+            {
+                int key = Array.IndexOf(parts[0] == "left" ? Pro22Keys.Session : Pro22Keys.Legacy, number);
+                Pro22Keys.DefaultTap(key, layer, (kind, value) => Pro22Action(kind, value, layer, window, generation));
+                return;
+            }
+            if (SessionSource.Orca && (layer == 1 || layer == 2) && parts.Length == 2 &&
+                parts[0] == "button" && int.TryParse(parts[1], out number))
+            {
+                int slot = OrcaKeySlot(device, number, false);
+                if (slot > 0)
+                {
+                    QueueOrcaTap(slot, window, generation, received);
+                    return;
+                }
+            }
             if (parts.Length == 3 && parts[0] == "encoder" &&
                 int.TryParse(parts[1], out number) && number >= 1 && number <= 4 &&
                 int.TryParse(parts[2], out gesture) && gesture >= 0 && gesture <= 2)
@@ -57,13 +75,13 @@ namespace Cxt1024Bridge
                     key = id == "edit.copy" ? Vk.C : Vk.V;
                     // Ctrl+C interrupts a terminal job; use Windows Terminal's
                     // explicit clipboard shortcuts instead.
-                    if (layer == 2) InputSender.Chord(key, Vk.LeftControl, Vk.LeftShift);
+                    if (layer == 2 && !SessionSource.Orca) InputSender.Chord(key, Vk.LeftControl, Vk.LeftShift);
                     else InputSender.Chord(key, Vk.LeftControl);
                     return;
                 }
                 if (id == "edit.undo" || id == "edit.redo")
                 {
-                    if (layer == 2) { Logger.Warn("Terminal undo/redo is application-specific; no Ctrl+Z was sent."); return; }
+                    if (layer == 2 && !SessionSource.Orca) { Logger.Warn("Terminal undo/redo is application-specific; no Ctrl+Z was sent."); return; }
                     if (id == "edit.undo") InputSender.Chord(Vk.Z, Vk.LeftControl);
                     else if (layer == 5) InputSender.Chord(Vk.Z, Vk.LeftControl, Vk.LeftShift);
                     else InputSender.Chord(Vk.Y, Vk.LeftControl);
@@ -71,13 +89,23 @@ namespace Cxt1024Bridge
                 }
                 if (id == "navigation.previous" || id == "navigation.next")
                 {
+                    if ((layer == 1 || layer == 2) && SessionSource.Orca)
+                    {
+                        if (Orca != null && window == OrcaDesktop.Window() && !Orca.Step(id == "navigation.next", window)) OrcaUnavailable();
+                        return;
+                    }
                     NavigateProfile(layer, id == "navigation.next"); return;
                 }
-                if (id == "codex.composer" && layer == 1) { _chatGpt.FocusComposer(); return; }
+                if (id == "codex.composer" && layer == 1)
+                {
+                    if (SessionSource.Orca) OrcaDesktop.FocusEditor(window);
+                    else _chatGpt.FocusComposer();
+                    return;
+                }
                 if (id == "files.open" && layer == 6) { InputSender.Tap(Vk.Enter); return; }
                 if (layer == 2 && TryControllerTmuxAction(id, out key))
                 {
-                    if (ForegroundResolver.Capture().AutomaticLayer != 2) return;
+                    if (SessionSource.Orca || ForegroundResolver.Capture().AutomaticLayer != 2) return;
                     TmuxSessionClient.ExecuteActiveAction((TerminalTmuxAction)key);
                     return;
                 }

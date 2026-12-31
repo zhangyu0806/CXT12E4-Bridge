@@ -76,9 +76,9 @@ namespace Cxt1024Bridge
         {
             string process = (processName ?? string.Empty).Trim().ToLowerInvariant();
             string windowTitle = (title ?? string.Empty).Trim().ToLowerInvariant();
-            if (Matches(process, "chatgpt", "openai.codex"))
+            if (SessionSource.Orca ? process == "orca" : Matches(process, "chatgpt", "openai.codex"))
                 return 1;
-            if (Matches(process, "windowsterminal", "wt"))
+            if (!SessionSource.Orca && Matches(process, "windowsterminal", "wt"))
                 return 2;
             if (Matches(process, "notion"))
                 return 3;

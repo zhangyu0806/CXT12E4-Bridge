@@ -21,13 +21,58 @@ const js=page.match(/<script>([\s\S]+?)<\/script>/)[1];
 new vm.Script(js);
 const {profiles,keys,legacy} = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +
   'JSON.stringify({profiles,keys:profiles.map(p=>[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,p,num)))),legacy})',
-  {URLSearchParams,location:{search:''}}));
+  {URLSearchParams,location:{search:'?source=tmux'}}));
 assert.deepEqual(profiles,expected);
 assert.deepEqual(legacy.filter(Boolean),[4,8,1,2,3,5,6,7,9,10,11,12]);
 const target=process.argv[2];
 assert(target && !target.startsWith('-'),'Supply the fresh Windows --dump-default-profiles export as first argument.');
 const exported=JSON.parse(fs.readFileSync(target,'utf8').replace(/^\ufeff/,''));
+assert.match(page, /id="windows-settings"[\s\S]+?分层按键设置[\s\S]+?<strong>22E4 Pro<\/strong>[\s\S]+?<strong>12E4 Pro<\/strong>[\s\S]+?<strong>12E4<\/strong>[\s\S]+?<strong>Xbox<\/strong>/);
+assert(page.includes('19 个短按键和 4 个旋钮') && page.includes('4K 主屏') && page.includes('本层恢复默认'));
+assert.equal(exported.length,8);
+for (const {devices} of exported) {
+  assert.deepEqual(devices.map(d=>[d.device,d.controls.length]),[['pro22',31],['pro12',24],['keyboard',24],['xbox',26]]);
+  const map=devices[0].controls;
+  assert.deepEqual(map.filter(c=>c.control.startsWith('left.')).map(c=>c.control),['left.1','left.2','left.3','left.4','left.5','left.6','left.7']);
+  assert.deepEqual(map.filter(c=>c.control.startsWith('button.')).map(c=>c.label.split(' ')[0]),[...'789＊456／1230']);
+  assert(map.every(c=>c.control===c.action));
+}
 const sessions=[0,1,5,6,10,11,15,16],digits=[17,18,19,12,13,14,7,8,9];
+assert.equal(vm.runInNewContext(js.split('function led(')[0]+'layer.name',
+  {URLSearchParams,location:{search:''}}),'Orca 对话');
+assert(page.includes('?source=tmux&amp;layer=1') && page.includes('连续 40 分钟无键鼠输入时全部熄灯'));
+const orcaPalette=vm.runInNewContext(js.split('function led(')[0]+'palette',
+  {URLSearchParams,location:{search:'?source=orca'}});
+assert.equal(orcaPalette['无任务或会话'],'#ffffff');
+assert.equal(orcaPalette['已查看或空闲'],orcaPalette['无任务或会话']);
+for (const layer of [1,2,3,4,5,6,7,8]) {
+  const [orcaKeys,orcaNum] = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +
+    'JSON.stringify([false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num))))',
+    {URLSearchParams,location:{search:'?source=orca&layer='+layer}}));
+  assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
+  sessions.forEach((ix,q)=>{
+    if(q===7) assert.equal(orcaKeys[ix].hold,'');
+    else assert(orcaKeys[ix].hold.endsWith('Bot 0'+(q+1)));
+    assert.equal(orcaNum[ix].hold,orcaKeys[ix].hold);
+    assert.equal(orcaKeys[ix].badge,'Bot 0'+(q+1));
+    assert(orcaKeys[ix].lamp);
+  });
+  [...digits,20].forEach((ix,q)=>{
+    if(layer<=2) assert.equal(orcaKeys[ix].name,'Orca 对话 '+(q+1));
+    else assert.equal(orcaKeys[ix].name,keys[layer-1][0][ix].name);
+    assert(orcaKeys[ix].hold.endsWith('Orca '+String(q+1).padStart(2,'0')));
+    assert.equal(orcaNum[ix].hold,'');
+    assert.equal(orcaNum[ix].name,'输入 '+((q+1)%10));
+    assert.equal(orcaNum[ix].lamp,orcaKeys[ix].lamp);
+  });
+  if(layer===1) assert.equal(orcaKeys[10].name,'对话列表');
+  assert.equal(new Set([...sessions,...digits,20].map(i=>orcaKeys[i].badge)).size,18);
+  assert.equal(orcaKeys[16].chord,'FN + ／ 打开 Bot 08');
+  assert.equal(orcaKeys[4].chord,orcaKeys[16].chord);
+  assert.equal(orcaNum[16].chord,'');
+  assert.equal(orcaKeys[20].badge,'Orca 10');
+  assert.equal(orcaKeys[20].chord,layer<=2?'FN + 0 新建 Orca 对话':'');
+}
 for (const [l,[work,num]] of keys.entries()){
   const layout=exported.find(x=>x.layer===l+1).devices.find(x=>x.device==='keyboard');
   assert.equal(layout.controls.length,24);

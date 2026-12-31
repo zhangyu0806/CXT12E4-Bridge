@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="configuration-revision" content="20261022-windows-shortcuts">
+<meta name="configuration-revision" content="20261231-windows-input">
 <meta name="color-scheme" content="light">
 <title>Windows 快捷键 · CXT12E4 使用手册</title>
 <style>
@@ -15,20 +15,33 @@
 .shortcut-table kbd{white-space:normal;overflow-wrap:anywhere}
 #devices{border:1px solid var(--line);border-radius:16px;margin-top:24px}#devices h2{font-size:20px;margin:0 0 12px}
 @media print{#devices{break-inside:avoid}.legend{display:block}.legend article{margin-bottom:8px}}
-</style><link rel="stylesheet" href="manual-navigation.css?v=20261022-platform-sections">
+</style><link rel="stylesheet" href="manual-navigation.css?v=20261231-devices">
 </head><body data-manual-page="windows-shortcuts" data-manual-root="./"><main class="shell">
 <header class="manual-header">
   <div class="manual-heading"><div class="brand"><span class="brand-mark">12E4</span><span><strong>CXT 功能手册</strong><small>Windows · 快捷键</small></span></div><button type="button" class="manual-print" id="printButton">打印 / 存 PDF</button></div>
   <nav class="manual-selector" aria-label="手册导航">
     <div class="manual-choice-row"><span class="manual-choice-label" id="platformLabel">系统</span><div class="platform-nav" role="group" aria-labelledby="platformLabel"><a data-manual-platform="windows" href="./shortcuts.html" aria-current="true">Windows</a><a id="otherPlatform" data-manual-platform="mac" href="./mac/shortcuts.html">Mac</a></div></div>
-    <div class="manual-choice-row"><span class="manual-choice-label" id="sectionLabel">内容</span><div class="section-nav" style="grid-template-columns:repeat(4,minmax(0,1fr))" role="group" aria-labelledby="sectionLabel"><a data-manual-section="keyboard" href="index.html?device=keyboard">12E4</a><a href="22e4.html">22E4 Pro</a><a data-manual-section="xbox" href="index.html?device=xbox">手柄</a><a data-manual-section="shortcuts" href="shortcuts.html" aria-current="true">快捷键</a></div></div>
+    <div class="manual-choice-row"><span class="manual-choice-label" id="sectionLabel">内容</span><div class="section-nav windows-devices" role="group" aria-labelledby="sectionLabel"><a href="22e4.html">22E4 Pro</a><a data-manual-section="pro12" href="index.html?device=pro12">12E4 Pro</a><a data-manual-section="keyboard" href="index.html?device=keyboard">12E4</a><a data-manual-section="xbox" href="index.html?device=xbox">Xbox</a><a data-manual-section="shortcuts" href="shortcuts.html" aria-current="true">快捷键</a></div></div>
   </nav>
 </header>
 <div class="hero"><div class="eyebrow">WINDOWS · 键盘组合速查</div><h1>Windows 快捷键</h1><p class="lead">集中查看现有 Windows Bridge 与可选 WSL 配置使用的普通键盘组合。按应用和场景查找；12E4、手柄的完整控件图从对应设备页进入。</p></div>
 <div class="legend"><article><h2>先看适用应用</h2><p>Ctrl / Alt / Shift / Win 是 Windows 键盘的修饰键；“+”表示同时按。“/”分隔一组对应操作。同一组合在浏览器、终端和笔记应用中可能不同。</p><p>这里是当前项目的快捷键参考，不是完整私人 AHK 总表，也不会为所有应用新增全局快捷键。应用自身改键和 Bridge 自定义覆盖以本机为准。</p></article><article><h2>tmux 的“前缀 → 键”</h2><p>先按本机 tmux 前缀，松开，再按后面的键。已有配置若使用 <kbd>Ctrl + S</kbd> 前缀，就先按 Ctrl + S；本页不假定新安装已配置该前缀。</p><p>普通键盘绑定与 Bridge 设备动作分别生效。可选 WSL 部分需要已有 tmux 环境和对应绑定。</p></article></div>
 <div class="favorites" aria-label="快捷分类"><a class="favorite" href="#edit"><small>复制 · 标签 · 缩放</small><b>编辑与浏览器</b></a><a class="favorite" href="#apps"><small>Codex · Notion · Obsidian</small><b>应用操作</b></a><a class="favorite" href="#terminal"><small>复制 · 搜索 · 滚动</small><b>Windows Terminal</b></a><a class="favorite" href="#tmux"><small>分屏 · 窗口 · 输入暂存</small><b>可选 tmux 绑定</b></a></div>
-<div class="search-box"><div class="search-line"><input id="searchInput" type="search" aria-label="搜索 Windows 快捷键" placeholder="搜索：复制、Codex、Notion、分屏、暂存……"><button type="button" id="clearButton">清空</button></div><p class="search-meta"><span id="resultCount" aria-live="polite"></span> · Ctrl + K 搜索 · Esc 清空 · 打印包含全部条目</p><div class="categories" aria-label="快捷键分类"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="edit" aria-pressed="false">编辑与浏览器</button><button type="button" data-filter="apps" aria-pressed="false">Codex 与笔记应用</button><button type="button" data-filter="blender" aria-pressed="false">Blender 默认键位</button><button type="button" data-filter="terminal" aria-pressed="false">Windows Terminal</button><button type="button" data-filter="tmux" aria-pressed="false">可选 WSL / tmux 绑定</button></div></div>
-<div id="sections"><section class="section" id="edit"><header class="section-head"><h2>编辑与浏览器</h2><p>前台应用需支持这些组合；同一组合在不同应用中可能有不同作用。</p></header><table class="shortcut-table"><thead><tr><th scope="col">普通键盘按键</th><th scope="col">作用</th><th scope="col">适用范围 / 提醒</th></tr></thead><tbody>
+<div class="search-box"><div class="search-line"><input id="searchInput" type="search" aria-label="搜索 Windows 快捷键" placeholder="搜索：复制、Codex、Notion、分屏、暂存……"><button type="button" id="clearButton">清空</button></div><p class="search-meta"><span id="resultCount" aria-live="polite"></span> · Ctrl + K 搜索 · Esc 清空 · 打印包含全部条目</p><div class="categories" aria-label="快捷键分类"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="personal" aria-pressed="false">输入法与主键盘</button><button type="button" data-filter="edit" aria-pressed="false">编辑与浏览器</button><button type="button" data-filter="apps" aria-pressed="false">Codex 与笔记应用</button><button type="button" data-filter="blender" aria-pressed="false">Blender 默认键位</button><button type="button" data-filter="terminal" aria-pressed="false">Windows Terminal</button><button type="button" data-filter="tmux" aria-pressed="false">可选 WSL / tmux 绑定</button></div></div>
+<div id="sections"><section class="section" id="personal"><header class="section-head"><h2>输入法与主键盘 · HJKL</h2><p>右键 Bridge 托盘图标，打开「输入法与主键盘」里的「主键盘快捷键」，勾选所需功能后点「保存并应用」。这四组快捷键首次安装默认关闭，可单独启用。导入 KBL 输入法规则不会打开它们。使用 Bridge 处理快捷键时，请退出独立的 KBL 和 HJKL 脚本。</p></header>
+<table class="shortcut-table"><thead><tr><th scope="col">按键</th><th scope="col">作用</th><th scope="col">适用范围</th></tr></thead><tbody>
+<tr data-shortcut data-search="KBL IME KBLAutoSwitch"><th scope="row"><kbd>左 Shift / 右 Shift</kbd></th><td>单按选择输入模式</td><td>个人配置示例为左英文、右中文。推荐预设为左中文、右英文。在「输入法」页可分别指定。关闭输入法自带的 Shift 切换可避免重复切换。</td></tr>
+<tr data-shortcut data-search="HJKL AHK AutoHotkey"><th scope="row"><kbd>Alt + H / J / K / L</kbd></th><td>左、下、上、右</td><td>启用「Alt 导航和鼠标」后生效。主键盘快捷键不依赖小键盘的应用层。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>Alt + M / 斜杠</kbd><br><kbd>Alt + 逗号 / 句号</kbd></th><td>上翻 / 下翻，行首 / 行尾</td><td>发送 Page Up、Page Down、Home、End。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>Alt + U / I / P</kbd></th><td>退格、删除、选到行尾</td><td>选到行尾使用 Shift + End。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>Alt + 9 / 0</kbd></th><td>鼠标左键 / 右键</td><td>点击鼠标所在位置。</td></tr>
+<tr data-shortcut data-search="HJKL AHK"><th scope="row"><kbd>CapsLock + 1…0 / - / =</kbd></th><td>F1 至 F12</td><td>启用「CapsLock 功能键」。若系统已互换左 Ctrl 和 CapsLock，用实体左 Ctrl 作为前缀。例如，实体左 Ctrl + 1 对应 F1，实体左 Ctrl + = 对应 F12。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>CapsLock + Esc / PgUp / PgDn</kbd></th><td>反引号、行首、行尾</td><td>单按 CapsLock 不切换大写。使用 Shift + CapsLock 切换大小写。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>sj</kbd> 或 <kbd>err</kbd> 后按空格</th><td>插入时间或 E.R.</td><td>在识别到英文模式时按独立单词展开。Ctrl + Shift + Win + L 也能直接插入时间。</td></tr>
+<tr data-shortcut data-search="WSL Linux"><th scope="row"><kbd>Ctrl + Alt + Shift + L</kbd></th><td>将剪贴板中的 Windows 路径转换为 WSL 路径</td><td>例如 D:\work 转为 /mnt/d/work。</td></tr>
+<tr data-shortcut><th scope="row"><kbd>Ctrl + Alt + Shift + Win + P</kbd></th><td>Notion 定位点击</td><td>仅 Notion 桌面端。在当前位置点击，等待 300 毫秒，再向右 630、向下 410 像素点击。请核对屏幕缩放。</td></tr>
+</tbody></table></section>
+<section class="section" id="edit"><header class="section-head"><h2>编辑与浏览器</h2><p>前台应用需支持这些组合；同一组合在不同应用中可能有不同作用。</p></header><table class="shortcut-table"><thead><tr><th scope="col">普通键盘按键</th><th scope="col">作用</th><th scope="col">适用范围 / 提醒</th></tr></thead><tbody>
 <tr data-shortcut><th scope="row"><kbd>Ctrl + X / Ctrl + C / Ctrl + V</kbd></th><td>剪切 / 复制 / 粘贴</td><td>普通编辑框；在 Windows Terminal 中使用下方的终端组合。</td></tr>
 <tr data-shortcut><th scope="row"><kbd>Ctrl + Z / Ctrl + Y</kbd></th><td>撤销 / 重做</td><td>通用层默认组合；Blender 重做使用 Ctrl + Shift + Z。</td></tr>
 <tr data-shortcut><th scope="row"><kbd>Ctrl + Shift + V</kbd></th><td>纯文本粘贴</td><td>浏览器与支持此组合的应用；终端中通常是普通粘贴。</td></tr>
@@ -91,10 +104,21 @@
 </tbody></table>
 <div class="more"><p><b>前缀按顺序使用：</b>若本机前缀设为 <kbd>Ctrl + S</kbd>，“前缀 → Ctrl + S”就是按一次 Ctrl + S，松开，再按一次 Ctrl + S。本页不更改你的 tmux 前缀。</p><p>WSL 安装器安装 Agent helper 与状态 hooks，<b>不会覆盖整套 tmux 配置或自动启用以上绑定</b>。现成完整配置属于个人环境，不随公开项目提供；请在自己的配置中采用所需绑定。Bridge 的 L2 大部分设备动作直接调用 tmux，不要求先按普通键盘前缀。</p></div>
 </section></div><p id="empty" hidden>没有匹配的快捷键。试试动作名称，或切回“全部”。</p>
-<div class="more" id="devices"><h2>12E4 与手柄的关联入口</h2><p>12E4：长按 1 / 2 / 3 / 5 / 6 / 7 约 650 毫秒切任务；长按 9 / 10 / 11 / 12 / 8 / 4 切 tmux 灯位 1–6；按住 12 再按其他键，松开后启动对应任务栏应用。</p><p>Xbox：Menu 短按打开任务 / 会话面板，长按约 0.85 秒暂停或恢复手柄；L3 单按打开当前层设置。应用暂停名单内请用托盘恢复或离开该应用。</p><p><a href="index.html?device=keyboard&amp;layer=1">12E4 完整按键与旋钮图 →</a>　<a href="index.html?device=xbox&amp;layer=1">手柄完整按键图 →</a></p></div>
+<div class="more" id="devices"><h2>四个设备的设置入口</h2><p>右键托盘图标 → 分层按键设置 → 选择设备 → L1–L8。点「保存并关闭」后应用。主键盘的 HJKL、CapsLock 和输入法设置由「输入法与主键盘」单独管理。</p><p>两款 12E4 都能按住键 12 搭配其他键启动任务栏应用。Orca 模式下，12E4 Pro 左两列为 Bot 01–06，右两列为对话 01–06，每组从上到下逐行编号。默认在 L1、L2 短按打开，任意层长按 650 毫秒直达。普通版 12E4 仍分两组显示对话 01–06。</p><p>22E4 Pro 左两列显示 Bot 01–08，长按前七键打开对应主对话。工作模式下按 FN + ／ 打开 Bot 08。FN 单独长按无动作，右侧 1–9 和 0 对应普通对话 01–10。</p><p>Xbox 的 Menu 短按打开列表，长按约 0.85 秒暂停或恢复。L3 单按打开当前层设置。应用暂停名单内可用托盘恢复或离开该应用。</p><p><a href="22e4.html">22E4 Pro</a>　<a href="index.html?device=pro12&amp;layer=1">12E4 Pro</a>　<a href="index.html?device=keyboard&amp;layer=1">12E4</a>　<a href="index.html?device=xbox&amp;layer=1">Xbox</a></p></div>
 
-<footer><p>依据当前 Windows Bridge 默认动作与仓库中的可选终端绑定整理，更新于 2026-10-22。应用版本、输入焦点及自定义配置会影响实际效果。</p><p>本页不包含未随项目提供的私人 AHK 配置。Mac 专用布局和键位请切换到 Mac 快捷键页。</p></footer>
-</main><script src="manual-navigation.js?v=20261022-platform-sections"></script>
+<div class="more" id="orca-bot-order">
+<h2>Orca Bot 排序</h2>
+<p>两款 Pro 共用一套顺序。12E4 Pro 使用 01–06，22E4 Pro 使用 01–08。右侧普通对话编号和 FN 组合不变。</p>
+<ol>
+<li>在 Orca 模式下，右键 Bridge 托盘图标，选「分层按键设置 → Orca Bot 排序…」。也可在任一 Pro 设备的设置页点「Orca Bot 排序…」。</li>
+<li>打开目标编号的下拉框，选择 Bot 名称。选中已有位置的 Bot 会交换两处。例如在 01 选中原来的 03，原来的 01 就会移到 03。</li>
+<li>点「保存并生效」即可立即切换按键和灯位，无需重启或再保存应用层。Bridge 按 Bot ID 在本机保存顺序，导出设备配置时不包含此项。</li>
+</ol>
+<p>选「自动补位」让 Bridge 分配尚未占位的 Bot，选「留空」保留空位。「全部自动」会将八个位置都改为自动补位，保存后生效。</p>
+<p>手动指定的 Bot 暂时没有可打开的主对话时，原位保留并亮白灯，按键不会打开其他 Bot。</p>
+</div>
+<footer><p>依据 Windows Bridge 默认动作、可选主键盘预设与终端绑定整理，更新于 2026-12-31。应用版本、输入焦点及自定义配置会影响实际效果。</p><p>主键盘预设由 Windows Bridge 直接处理，无需运行 AutoHotkey。Mac 专用布局和键位请切换到 Mac 快捷键页。</p></footer>
+</main><script src="manual-navigation.js?v=20261231-devices"></script>
 <script>
 const input=document.getElementById('searchInput'), sections=[...document.querySelectorAll('.section')], rows=[...document.querySelectorAll('tbody tr[data-shortcut]')], filters=[...document.querySelectorAll('[data-filter]')];
 let category='all';

@@ -27,11 +27,47 @@ namespace Cxt1024Bridge
             Check(Pro22Layout.Supported(fw), "stock 22E4 firmware");
             fw[2] = 3;
             Check(!Pro22Layout.Supported(fw), "reject 12E4 Pro firmware");
+            Check(Pro12Layout.Supported(fw) && Pro12Layout.Preference != Pro22Hub.Preference, "12E4 Pro firmware and separate pin");
+            fw[4] = 4;
+            Check(!Pro12Layout.Supported(fw), "12E4 Pro unknown revision");
+            fw[4] = 3; fw[2] = 2;
+            Check(!Pro12Layout.Supported(fw), "12E4 Pro excludes 22E4");
             fw[2] = 2; fw[4] = 4;
             Check(!Pro22Layout.Supported(fw), "reject unknown firmware");
             var caps = new byte[32];
             caps[0] = 0xFF; caps[1] = 0x25;
             var refused = Pro22Layout.Capabilities(caps);
+            Check(Pro12Layout.Capabilities(caps) == Pro22Status.HubRequired, "12E4 cold FF 25");
+            var layout = new byte[72];
+            byte[] turns = { 0x6E,0x70,0x69, 0x71,0x73,0x6C, 0x6B,0x6D,0x6F, 0x68,0x6A,0x72 };
+            for (int i = 0; i < 12; i++)
+            {
+                layout[i/4*18 + i%4*2 + 1] = (byte)(104+i);
+                int pos = i/3*18 + 8 + i%3*2;
+                layout[pos] = 0x11; layout[pos+1] = turns[i];
+            }
+            Check(Pro12Layout.Matches(layout) && !Pro12Layout.Matches(new byte[71]), "12E4 buttons and encoder sequence");
+            layout[62] = 0;
+            Check(!Pro12Layout.Matches(layout), "12E4 wrong K4 modifier");
+            layout[62] = 0x11; layout[1] = 0;
+            Check(!Pro12Layout.Matches(layout), "12E4 wrong F13");
+            var cap12 = new byte[32];
+            new byte[] { 31,37,3,8,96,16,31,51,8,16,12 }.CopyTo(cap12,0);
+            Check(Pro12Layout.Capabilities(cap12) == Pro22Status.Ready, "12E4 ready");
+            cap12[10] = 22;
+            Check(Pro12Layout.Capabilities(cap12) == Pro22Status.Incompatible, "12E4 excludes 22-key reports");
+            cap12[0] = 255;
+            Check(Pro12Layout.Capabilities(cap12) == Pro22Status.Incompatible, "12E4 rejects malformed refusal");
+            var owned12 = new FakeHub();
+            using (var guard12 = new Pro22Recovery(delegate { return owned12; }, false, "12E4 Pro"))
+            {
+                guard12.Observe("pro12", Pro12Layout.Capabilities(caps), 0);
+                Check(!guard12.OwnsHub, "one cold response does not launch");
+                guard12.Observe("pro12", Pro12Layout.Capabilities(caps), 3000);
+                Check(guard12.OwnsHub, "12E4 Pro cold connection starts Hub once");
+                guard12.Observe("pro12", Pro22Status.Ready, 6000);
+                Check(!guard12.OwnsHub && owned12.Stops == 1, "12E4 Pro initialization releases Hub");
+            }
             Check(refused == Pro22Status.HubRequired, "cold FF 25 response");
             caps[1] = 0x26;
             Check(Pro22Layout.Capabilities(caps) == Pro22Status.Incompatible, "unrelated refusal");

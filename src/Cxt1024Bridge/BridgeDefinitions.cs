@@ -32,8 +32,8 @@ namespace Cxt1024Bridge
         private static readonly LayerDefinition[] Layers =
         {
             Layer(0, "通用 / 浏览器", 0x70, 0x88, 0xB8, 8),
-            Layer(1, "ChatGPT", 0xC0, 0x00, 0xC8, 1),
-            Layer(2, "终端 / tmux", 0xFF, 0x14, 0x64, 2),
+            Layer(1, SessionSource.Orca ? "Orca 对话" : "ChatGPT", 0xC0, 0x00, 0xC8, 1),
+            Layer(2, SessionSource.Orca ? "Orca 导航" : "终端 / tmux", 0xFF, 0x14, 0x64, 2),
             Layer(3, "Notion", 0xFF, 0x60, 0x00, 3),
             Layer(4, "Obsidian", 0x80, 0x00, 0xFF, 4),
             Layer(5, "3D建模 / Blender", 0xFF, 0xDC, 0x00, 5),

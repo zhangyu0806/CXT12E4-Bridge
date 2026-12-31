@@ -12,6 +12,23 @@ namespace Cxt1024Bridge
             if (!success) throw new InvalidOperationException("Pro lighting: " + description);
         }
 
+        internal static void VerifyIdle22(byte[] colors)
+        {
+            var device = new Device { Large = true };
+            Encoding.ASCII.GetBytes("CXT 22E4 Bridge").CopyTo(device.Slot, 0);
+            var lighting = new ProLighting(device.Exchange, true);
+            const uint timeout = 40u * 60u * 1000u;
+            bool changed;
+            Check(lighting.Sync(colors, LightingController.HasReachedIdleLightsOff(timeout - 1, 0), false, out changed) &&
+                changed && device.Previews == 0, "22E4 on before 40 minutes");
+            int writes = device.Writes;
+            Check(lighting.Sync(colors, LightingController.HasReachedIdleLightsOff(timeout, 0), false, out changed) &&
+                !changed && device.Previews == 1 && device.Writes == writes, "22E4 temporary lights-off at 40 minutes");
+            Check(lighting.Sync(colors, LightingController.HasReachedIdleLightsOff(timeout + 1, timeout + 1), true, out changed) &&
+                !changed && device.Clears == 1 && device.Writes == writes &&
+                colors.SequenceEqual(device.Slot.Skip(17).Take(66)), "22E4 input restores white and status lights");
+        }
+
         // Mirrors the Pro's wire format, including the device-generated trailer.
         private sealed class Device
         {

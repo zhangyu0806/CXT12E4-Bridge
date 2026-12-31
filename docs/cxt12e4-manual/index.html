@@ -8,7 +8,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="configuration-revision" content="20261020-codex-tab">
-  <title>12E4、22E4 Pro 与 Xbox · Windows 八层功能手册</title>
+  <title>22E4 Pro、12E4 Pro、12E4 与 Xbox · Windows 八层功能手册</title>
   <style>
     :root {
       --accent: #0078c8;
@@ -242,27 +242,38 @@
     .controller-note { color: var(--muted); font-size: 13px; line-height: 1.65; padding: 0 14px; }
     @media(max-width:700px) { .device-switch span { width:100%; margin:4px 0; } .xbox-table th,.xbox-table td { padding:11px 8px; font-size:12px; } .xbox-table th:first-child { width:25%; } }
   </style>
-<link rel="stylesheet" href="manual-navigation.css?v=20261022-platform-sections">
+<link rel="stylesheet" href="manual-navigation.css?v=20261231-devices">
 </head>
 <body data-manual-page="windows" data-manual-root="./">
   <div class="shell">
     <header class="manual-header">
-  <div class="manual-heading"><div class="brand"><span class="brand-mark">12E4</span><span><strong>CXT 功能手册</strong><small>Windows · 12E4 / 22E4 Pro / 手柄</small></span></div><button type="button" class="manual-print" id="printButton">打印 / 存 PDF</button></div>
+  <div class="manual-heading"><div class="brand"><span class="brand-mark">12E4</span><span><strong>CXT 功能手册</strong><small>Windows · 22E4 Pro / 12E4 Pro / 12E4 / Xbox</small></span></div><button type="button" class="manual-print" id="printButton">打印 / 存 PDF</button></div>
   <nav class="manual-selector" aria-label="手册导航">
     <div class="manual-choice-row"><span class="manual-choice-label" id="platformLabel">系统</span><div class="platform-nav" role="group" aria-labelledby="platformLabel"><a data-manual-platform="windows" href="./index.html" aria-current="true">Windows</a><a id="otherPlatform" data-manual-platform="mac" href="./mac/index.html">Mac</a></div></div>
-    <div class="manual-choice-row"><span class="manual-choice-label" id="sectionLabel">内容</span><div class="section-nav" style="grid-template-columns:repeat(4,minmax(0,1fr))" role="group" aria-labelledby="sectionLabel"><a data-manual-section="keyboard" href="index.html?device=keyboard" aria-current="true">12E4</a><a href="22e4.html">22E4 Pro</a><a data-manual-section="xbox" href="index.html?device=xbox">手柄</a><a data-manual-section="shortcuts" href="shortcuts.html">快捷键</a></div></div>
+    <div class="manual-choice-row"><span class="manual-choice-label" id="sectionLabel">内容</span><div class="section-nav windows-devices" role="group" aria-labelledby="sectionLabel"><a href="22e4.html">22E4 Pro</a><a data-manual-section="pro12" href="index.html?device=pro12">12E4 Pro</a><a data-manual-section="keyboard" href="index.html?device=keyboard" aria-current="true">12E4</a><a data-manual-section="xbox" href="index.html?device=xbox">Xbox</a><a data-manual-section="shortcuts" href="shortcuts.html">快捷键</a></div></div>
   </nav>
 </header>
 
     <header class="hero device-hero">
       <div>
         <div class="eyebrow">Personal Control Surface</div>
-        <h1><span class="keyboard-only">12E4 键盘</span><span class="xbox-only">Xbox 手柄</span><br>Windows 八层功能手册</h1>
-        <p class="lead">键盘与手柄共用 Codex、终端、Notion 等八个应用层，分别保存按键映射。按设备和层查看默认功能；自定义覆盖以本机 Bridge 的“分层按键设置”为准。</p>
+        <h1><span class="regular-only">12E4</span><span class="pro12-only">12E4 Pro</span><span class="xbox-only">Xbox 手柄</span><br>Windows 八层功能手册</h1>
+        <p class="lead">四种设备共用当前应用层，按键设置各自独立。这里展示 Codex / tmux 模式的默认映射。使用 Orca 时，L1 为对话，L2 为导航，实际动作请在「分层按键设置」中查看。</p>
+        <p class="pro12-only"><strong>原厂 USB v3.0.3</strong>　CXT Hub 第 0 层使用 F13–F24，7 号全局静态灯效使用 <code>CXT Bridge</code>。<a href="#pro12-setup">查看四个旋钮的配置</a>。请勿刷普通版固件。</p>
+        <p class="regular-only"><strong>普通版</strong>　逐键灯光使用本项目的 QMK 固件，支持层号双呼吸。按键映射和 12E4 Pro 分别保存。</p>
+        <p class="regular-only"><strong>Orca 模式</strong>　键 1、2、3、5、6、7 和键 9、10、11、12、8、4 分两组显示对话 01–06。每组都可长按 650 毫秒切回对话。L1、L2 默认短按从上到下依次打开 7、8、9、左栏 / 4、5、6、右栏 / 1、2、3、10。</p>
+        <p class="pro12-only"><strong>Orca 模式</strong>　左两列显示 Bot 主对话，右两列显示普通对话。L1、L2 默认短按打开，任意层单独长按 650 毫秒切回 Orca。空位为白灯，按下无动作。</p>
+        <div class="chord pro12-only" id="orca12Layout" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <span><b>Bot 01</b></span><span><b>Bot 02</b></span><span>对话 01</span><span>对话 02</span>
+          <span><b>Bot 03</b></span><span><b>Bot 04</b></span><span>对话 03</span><span>对话 04</span>
+          <span><b>Bot 05</b></span><span><b>Bot 06</b></span><span>对话 05</span><span>对话 06</span>
+        </div>
+        <p class="pro12-only">在 12E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，按名称选择左侧六个位置的 Bot，再点「保存并生效」。这六个位置与 22E4 Pro 共用，右侧对话顺序不变。</p>
+        <p class="xbox-only"><strong>Orca 模式</strong>　短按 Menu 打开对话列表，L3 打开 Xbox 设置，Orca 层默认用 RT + L3 聚焦输入框。</p>
         <div class="hero-tags">
           <span class="tag">自动随前台应用切层</span>
           <span class="tag">键12组合切任务栏应用</span>
-          <span class="tag">两组六灯全层长按直达</span>
+          <span class="tag">全层长按直达</span>
           <span class="tag">Xbox 蓝牙 / USB · 同层独立映射</span>
         </div>
       </div>
@@ -273,7 +284,7 @@
           <span><b>5</b> → Win+5</span><span><b>6</b> → Win+6</span><span><b>7</b> → Win+7</span><span><b>8</b> → Win+8</span>
           <span><b>9</b> → Win+9</span><span><b>10</b> → Win+0</span><span><b>11</b> → 第11位</span>
         </div>
-        <p class="quick-note">键1–9对应任务栏第1–9位，键10对应第10位，键11对应第11位；松开两键后执行。键12短按保留本层功能，单独按住650ms切换 tmux session 04。</p>
+        <p class="quick-note">键1–9对应任务栏第1–9位，键10对应第10位，键11对应第11位；松开两键后执行。键12短按保留本层功能，<span class="pro12-only">12E4 Pro 在 Orca 模式下单独长按 650 毫秒打开对话 06。</span>tmux 模式下单独长按打开会话 04。</p>
       </aside>
     </header>
 
@@ -285,7 +296,7 @@
     </div>
 
     <section id="layerSection" aria-label="当前设备与应用层">
-      <p class="mapping-note">这里显示默认映射；本机覆盖以 Bridge 设置为准。</p>
+      <p class="mapping-note">右键 Windows 托盘图标 → 分层按键设置 → 选择对应设备。此页仅预览默认映射。</p>
       <div class="layer-nav manual-layers" id="layerNav" role="group" aria-label="选择应用层"></div>
       <div class="layer-heading">
         <div><h2 id="layerTitle"></h2><p id="layerApps"></p></div>
@@ -317,11 +328,11 @@
     </section>
 
     <section class="section" id="controllerSetup">
-      <div class="section-header"><h2>在同一个 Bridge 里设置两种设备</h2><p>先切应用看彩色数字，再选择该层修改映射。</p></div>
+      <div class="section-header"><h2>Windows Bridge 的四套设备设置</h2><p>先切应用看彩色数字，再选择该层修改映射。</p></div>
       <details open><summary>Windows 分层设置、保存与恢复</summary><div class="detail-body"><ol>
-        <li>右键托盘 Bridge → <strong>分层按键设置…</strong> → 选择 <strong>12E4 键盘</strong> 或 <strong>Xbox 手柄</strong>，再选 L1–L8。两设备共用当前层，但各自的映射互不覆盖。</li>
-        <li>12E4 可改 12 个键的短按与 4 个旋钮的三个动作；全局任务 / tmux 长按及键12应用组合保持固定。Xbox 可改两个摇杆、ABXY、十字键、LB / RB、L3 / R3 及 RT 组合；LT 精细移动与 Menu 短 / 长按固定。</li>
-        <li>切设备、切层、导入和恢复本层默认都先修改<strong>草稿</strong>，点击<strong>保存并关闭</strong>才应用；取消保留原配置。导出可保存当前草稿，导入只接受 Windows 格式，不能直接导入 Mac 配置。</li><li><strong>升级已有配置：</strong>保留所有已存映射；旧文件若写入旧版 A / B / X / Y，仍会优先于新默认。可逐个改成 A 回车、B Esc、X 左键、Y 右键，并把本层专用动作放到 RT+L3。“恢复本层默认”会重置<strong>整个当前设备当前层</strong>，包括其他自定义项；最后点“保存并关闭”应用。</li>
+        <li>右键托盘 Bridge → <strong>分层按键设置</strong> → 选择 <strong>22E4 Pro、12E4 Pro、12E4 或 Xbox</strong>，再选 L1–L8。4K 主屏至少按两倍显示。两款 12E4 的按键报码相同，同时插入可在子菜单选择按键优先级。两台 Pro 同接时灯光保护暂停写入。</li>
+        <li>22E4 Pro 可改 19 个短按键和 4 个旋钮，保留 NUM、FN 组合、长按和硬件回车。两款 12E4 各可改 12 个短按键和 4 个旋钮，保留全局长按和键 12 组合。Xbox 可改摇杆、基础键和 RT 组合。</li>
+        <li>切换设备和应用层会保留草稿。点「保存并关闭」后生效，点「取消」放弃修改。「本层恢复默认」只清除当前设备当前层的按键覆盖。导入和导出包含所有设备和 Xbox 参数，仅支持 Windows 格式。</li>
         <li>“Xbox 参数与暂停应用”可调死区、鼠标速度、滚轮速度、LT 倍率及方向。Windows 滚动速度按<strong>滚轮单位 / 秒</strong>计，<strong>120 单位 = 1 格</strong>；Mac 按像素滚动，不宜直接照搬数值。</li>
         <li>配置位于 <code>%LOCALAPPDATA%\Cxt1024Bridge\profiles.windows.json</code>，上一版保存在 <code>profiles.windows.previous.json</code>。坏配置会保留原文件、键盘回到默认映射、Xbox 暂停；不会改写键盘固件。</li>
       </ol></div></details>
@@ -349,8 +360,9 @@
 
     <section class="section keyboard-only">
       <div class="section-header"><h2>Codex 六任务状态灯</h2><p>所有层中，键1、2、3、5、6、7始终对应任务1–6并显示实时状态；普通版另有层指示灯。</p></div>
-      <p><strong>Windows · 12E4 Pro</strong>　USB 原厂 v3.0.3 可用，无需刷普通版固件。先在 CXT Hub 备份，设置第 0 层 F13–F24，在「灯效管理 → 自定义方案」将可专用的 7 号槽设为静态，取名 <code>CXT Bridge</code>。亮度调到非零，点「使用灯效」设为全局，取消本层单独的灯效绑定，再退出 CXT Hub。<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/README.md#12e4-pro">查看完整配置</a></p>
-      <p>Pro 上的任务、会话都用常亮状态色。L1 短按任务键，或长按 650 毫秒切到对应 tmux 会话，成功打开后该键由绿转白。Bridge 只在颜色变化时保存并回读专用方案。退出后可能保留最后一次颜色。在 CXT Hub 换用其他全局灯效即可停用。</p>
+      <p class="pro12-only"><strong>Orca 灯光与断电重连</strong>　12 颗灯以白色为底，空位亮白灯。蓝色表示运行，黄色表示等待，绿色表示完成未读，红色表示错误。连续 40 分钟无键鼠输入后自动熄灯，再次操作时恢复。断电后若灯光没有更新，可打开 CXT Hub 等待识别后退出。已开启自动恢复时，Bridge 会在连续两次收到未初始化响应后尝试在后台完成这一步。Hub 更新后需重新启用。</p>
+      <p class="pro12-only" id="pro12-setup"><strong>Windows · 12E4 Pro</strong>　USB 原厂 v3.0.3 可用，请勿刷普通版固件。先在 CXT Hub 备份，设置第 0 层 F13–F24，在「灯效管理 → 自定义方案」将可专用的 7 号槽设为静态，取名 <code>CXT Bridge</code>。亮度调到非零，点「使用灯效」设为全局，取消本层单独的灯效绑定，再退出 CXT Hub。<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/README.md#12e4-pro">查看完整配置</a></p>
+      <p class="pro12-only">四个旋钮均按<strong>逆时针、顺时针、按下</strong>的顺序配置右 Ctrl 组合。K1 用 F19、F21、F14，K2 用 F22、F24、F17，K3 用 F16、F18、F20，K4 用 F13、F15、F23。请保留个人存档，使用非零亮度。Bridge 只在颜色变化时保存并回读专用方案，退出后可能保留最后一次颜色。</p>
       <div class="status-grid">
         <div class="status" style="--status:#ffffff"><span class="status-light" style="border:1px solid #d0d5dd"></span><strong>白色 · 空闲 / 已查看</strong><small>已查看完成结果、尚未运行或手动停止；停止不算错误。</small></div>
         <div class="status thinking" style="--status:#0000ff"><span class="status-light"></span><strong>蓝色 · 运行中</strong><small>普通版亮度流动，Pro 蓝色常亮。</small></div>
@@ -362,7 +374,7 @@
       <p><strong>跳过后的黄灯：</strong>在 ChatGPT 原生提问卡片点“跳过”后，若黄灯仍保留，打开 Bridge 菜单 →“忽略此提问…”，按任务键号选择具体问题，再点“忽略此提问”。这里只调整本机 Bridge 的提示，不会替你回答、关闭原生卡片、继续或停止任务。仍有其他未回答且未忽略的问题时保持黄灯；全部处理后，正在运行恢复蓝色，已完成恢复绿色（之前已确认查看的完成仍为白色）。同一窗口可用“恢复等待提示”撤销。记录按任务、本轮和具体问题保存，重启 Bridge 后保留；新一轮和新提问不受影响。仅支持当前六任务的异步提问，权限请求和同步阻塞等待不能忽略；列表打开后状态若已改变，会要求刷新。Mac 与 Windows 规则相同，记录各自在本机保存。此入口不会自动跟随 ChatGPT 原生“跳过”，需要额外操作一次。</p>
     </section>
 
-    <section class="section keyboard-only">
+    <section class="section regular-only">
       <div class="section-header"><h2>层指示灯位置与颜色（普通版）</h2><p>L1–L8依次在键1–8双呼吸；两组六个实时状态灯仍在所有层保留，提示结束后立即恢复被覆盖的任务或 session 状态。</p></div>
       <div class="layer-map" id="layerMap"></div>
     </section>
@@ -377,7 +389,7 @@
           <li>新电脑不能只插键盘：从 <a href="https://github.com/zhangyu0806/CXT12E4-Bridge">项目仓库</a>取得默认 main 分支源码后运行 <code>install\windows-home\Install-Cxt12E4Bridge.ps1</code>。安装器先本机编译和自测，再备份旧版、安装用户级 Bridge、设置开机启动并验证唯一进程；使用tmux与Agent状态灯时增加 <code>-InstallWslIntegrations</code>。它不刷固件，也不携带凭据或当前电脑的私人配置。</li>
           <li>Windows Terminal 自动进入 L2，但程序无法判断当前标签是否真的在运行 tmux；必要时可手动切层。</li>
           <li>键12组合用于打开或切换 Windows 任务栏应用；应用成为前台窗口后，Bridge 会自然切到对应层。</li>
-          <li>托盘菜单可按 L1–L8 顺序直接手选；手选层保持到前台窗口发生变化，再恢复自动判断。键12长按现统一用于 tmux session 04，不再回 L8。</li>
+          <li>托盘菜单可按 L1–L8 顺序直接手选；手选层保持到前台窗口发生变化，再恢复自动判断。tmux 模式下长按键 12 可打开会话 04。</li>
           <li>L1–L8 中，任务灯键1、2、3、5、6、7按住650ms切换并聚焦 ChatGPT任务1–6；Bridge 会在深链接前激活 ChatGPT，之后复核实际前台窗口并重试，避免只闪任务栏却仍停在tmux。session灯键9、10、11、12、8、4按住650ms切换最活跃tmux客户端到当前存在的session 01–06，并优先把最近使用的Windows Terminal窗口拉到前台。session不存在时不切换、不抢焦点。短按只执行当前层功能；组合键优先取消长按。</li>
           <li>旋钮按压松开后执行一次；窗口进度标题更新不再取消650ms长按。快速旋转过期的旧动作不回放；请独立操作旋钮，检测到与其他键同码重叠时会取消，全部松开后重试。私有右Ctrl标记仍经过系统，Listary的双Ctrl开关仍需单独关闭。</li>
           <li>托盘“退出”会同时停止watchdog，不再自动拉起；KBT不参与自动切层，也不需要后台运行。</li>
@@ -395,7 +407,7 @@
         </ul></div>
       </details>
       <details>
-        <summary>统一长按与短按</summary>
+        <summary>Codex / tmux 模式的长按与短按</summary>
         <div class="detail-body"><ul>
           <li>K4 在 L1–L8 旋转时统一发送连续加速、无修饰键的纵向滚轮，各层只保留不同的按下功能；Blender的3D视图将滚轮解释为缩放，面板通常用于滚动，不是绕视角。Bridge 会先等待旋钮私有触发码的右 Ctrl 标记松开，再发送滚轮，避免浏览器误触 Ctrl+滚轮缩放。</li>
           <li>键9保留各层短按语义：L1显示／隐藏左侧栏；L2暂存或恢复Agent未发送输入；L5撤销；L8新标签；其他层保持原功能。长按始终进入tmux session 01。</li>
@@ -424,12 +436,12 @@
     </section>
 
     <footer>
-      <span>CXT 12E4 + Xbox · Windows Bridge 配置说明</span>
-      <span>更新：2026-11-06 · 修订：20261106-question-ignore · 配置源：WindowsLayerProfiles / ActionEngine / QMK firmware</span>
+      <span>22E4 Pro · 12E4 Pro · 12E4 · Xbox</span>
+      <span>Windows · 2026-12-31 · 分层按键设置和设备说明</span>
     </footer>
   </div>
 
-  <script src="manual-navigation.js?v=20261022-platform-sections"></script>
+  <script src="manual-navigation.js?v=20261231-devices"></script>
 <script>
     const layers = [
       {
@@ -1510,7 +1522,7 @@
       window.ManualNavigation.theme(layer.color);
       document.getElementById('layerTitle').textContent = `L${layer.n} · ${layer.name}`;
       document.getElementById('layerApps').textContent = layer.apps;
-      document.getElementById('indicatorText').textContent = layer.indicator;
+      document.getElementById('indicatorText').textContent = currentDevice === 'pro12' ? 'Pro · 静态状态灯' : layer.indicator;
       document.getElementById('indicatorDot').style.background = layer.lightColor || layer.color;
 
       [...layerNav.children].forEach((tab, i) => {
@@ -1549,7 +1561,7 @@
         layerNotes.append(note);
       });
 
-      document.getElementById('keyboardWorkspace').hidden = currentDevice !== 'keyboard';
+      document.getElementById('keyboardWorkspace').hidden = currentDevice === 'xbox';
       document.getElementById('xboxPanel').hidden = currentDevice !== 'xbox';
 
       const xboxMappings = document.getElementById('xboxMappings');
@@ -1593,6 +1605,7 @@
       orderedLayers.forEach(layer => xboxProfiles[String(layer.n)].forEach(mapping => {
         if (`Xbox 手柄 ${mapping.label} ${mapping.title} RT ${mapping.rtTitle}`.toLowerCase().includes(q)) matches.push({layer, device:'xbox', place:mapping.label, text:`${mapping.title} / RT：${mapping.rtTitle}`});
       }));
+      if (currentDevice === 'pro12') for (const match of matches) if (match.device === 'keyboard') match.device = 'pro12';
       matches.sort((a,b) => Number(b.device === currentDevice) - Number(a.device === currentDevice));
       matches.slice(0, 14).forEach(match => {
         const button = document.createElement('button');

@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Cxt1024Bridge
+{
+    internal static class OrcaTests
+    {
+        private static void Check(bool value, string test)
+        {
+            if (!value) throw new InvalidOperationException("Orca test: " + test);
+        }
+
+        private static OrcaChat Chat(int n, AiTaskState state, int time)
+        {
+            return new OrcaChat { Id = new Guid(n, 0, 0, new byte[8]).ToString("D"), Title = "测试 " + n, Agent = "codex",
+                Worktree = "folder:" + Guid.Empty, Repo = "", Workspace = "project", Updated = time, State = state };
+        }
+
+        private static void CheckBotOrder()
+        {
+            var list = Enumerable.Range(1,10).Select(n => Chat(n, AiTaskState.Thinking, n)).ToList();
+            foreach (var bot in list) { bot.HomeId = Guid.NewGuid().ToString(); bot.Title = "同名"; }
+            var slots = new OrcaSlots(null,true);
+            slots.Update(list,null);
+            var initial = slots.Ids();
+            var names = list.ToDictionary(b => b.Id,b => b.Title);
+            var draft = new OrcaBotOrder(new string[8],slots.Ids(),list.Select(b => b.Id),names,true);
+            draft.Select(0, initial[7]);
+            draft.Select(2, list[9].Id);
+            draft.Select(3, OrcaBotOrder.Empty);
+            var preview = draft.Preview();
+            Check(preview[0] == initial[7] && preview[7] == initial[0] && preview[2] == list[9].Id && preview[3] == null,
+                "auto swap, same names, tenth bot, blank slot");
+            Check(slots.Ids().SequenceEqual(initial), "no draft mutation");
+            string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Bridge-order-" + Guid.NewGuid() + ".txt");
+            try
+            {
+                var pins = OrcaBotOrder.Save(file, draft.Pins);
+                Check(pins.SequenceEqual(OrcaBotOrder.Load(file)), "local pins restart");
+                var invalid = (string[])pins.Clone();
+                invalid[6] = pins[0];
+                try { OrcaBotOrder.Save(file,invalid); Check(false,"duplicates accepted"); }
+                catch (System.IO.InvalidDataException) { }
+                Check(pins.SequenceEqual(OrcaBotOrder.Load(file)) && !System.IO.File.ReadAllText(file).Contains("同名"),
+                    "invalid edit leaves old ID-only file");
+                var done = Chat(1,AiTaskState.Completed,60);
+                done.HomeId = list[0].HomeId;
+                list[0] = done;
+                slots.Update(list,null,pins);
+                Check(slots.Ids().SequenceEqual(preview) && slots.Snapshot().Last().State == AiTaskState.Completed,
+                    "LED and unread follow pinned ID");
+                slots.Acknowledge(done);
+                slots.Update(list.AsEnumerable().Reverse().ToList(),null,pins);
+                Check(slots.Snapshot().Last().State == AiTaskState.Idle && slots.Ids().SequenceEqual(preview), "poll keeps ack and pins");
+                var restarted = new OrcaSlots(slots.Ids(),true);
+                restarted.Update(list.Where(b => b.Id != pins[0]).ToList(),null,OrcaBotOrder.Load(file));
+                Check(restarted.Items[0] == null && restarted.Items[3] == null, "no automatic replacement for absent pins");
+                restarted.Update(list,null,pins);
+                Check(restarted.Ids().SequenceEqual(preview), "pinned bot reconnect");
+                draft.Automatic();
+                restarted.Update(list,null,OrcaBotOrder.Save(file,draft.Pins),draft.Reset);
+                Check(restarted.Ids().SequenceEqual(initial) && OrcaBotOrder.Load(file).All(x => x == null), "reset and replace");
+            }
+            finally { if (System.IO.File.Exists(file)) System.IO.File.Delete(file); }
+            Console.WriteLine("PASS: shared Orca Bot order, >8 bots, offline pins, blank, reset, restart and unread status.");
+        }
+
+        internal static void Run()
+        {
+            SessionSource.ForTest(true);
+            try
+            {
+                CheckBotOrder();
+                Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 && ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "Orca L1");
+                Check(ForegroundResolver.ResolveLayer("ChatGPT", "") != 1, "Codex detached");
+                foreach (string device in WindowsLayerProfiles.Devices)
+                foreach (int layer in new[] { 1, 2 })
+                foreach (var pair in WindowsLayerProfiles.Defaults(device, layer))
+                    Check(!pair.Value.StartsWith("tmux.") && !pair.Value.StartsWith("codex.") &&
+                        WindowsLayerProfiles.ValidAction(device, pair.Key, layer, pair.Value), "mapping " + pair.Key);
+                bool astra;
+                Check(OrcaDesktop.DesiredEffort(false, 1, 1, EncoderGesture.Press, out astra) == 5 && astra, "Ultra");
+                Check(OrcaDesktop.DesiredEffort(true, 5, 2, EncoderGesture.Press, out astra) == 2 && astra, "High");
+                Check(OrcaDesktop.DesiredEffort(false, 4, 1, EncoderGesture.Clockwise, out astra) == 0 && astra, "Sol to Astra");
+                Check(OrcaDesktop.DesiredEffort(true, 0, 1, EncoderGesture.CounterClockwise, out astra) == 4 && !astra, "Astra to Sol");
+                Check(OrcaDesktop.DesiredEffort(true, 6, 1, EncoderGesture.Clockwise, out astra) == -1, "skip persistent");
+                var taps = new OrcaTapSequence();
+                Check(!taps.Tap("a", 1, 0) && taps.Tap("a", 1.349, 0) && !taps.Tap("a", 1.4, 0), "double tap focus and reset");
+                Check(!taps.Tap("a", 1.751, 0) && !taps.Tap("b", 1.8, 0) && !taps.Tap("b", 1.9, 1), "different time, chat or context");
+                Check(OrcaCatalog.StateOf("working") == AiTaskState.Thinking && OrcaCatalog.StateOf("waiting") == AiTaskState.WaitingForInput &&
+                    OrcaCatalog.StateOf("blocked") == AiTaskState.WaitingForInput && OrcaCatalog.StateOf("error") == AiTaskState.Error, "states");
+                var folder = "folder:" + Guid.NewGuid();
+                var id = Guid.NewGuid().ToString("D");
+                var row = new OrcaCatalog.Row { kind="chat", agent="codex", hostId="local", orcaSessionId=id, worktreeId=folder, title="中文, 示例", state="working" };
+                var info = new OrcaCatalog.Payload { worktree = new OrcaCatalog.Worktree { id = folder }, botOwned = true };
+                Func<string, OrcaCatalog.Payload> query = cmd => cmd == "agent list" ?
+                    new OrcaCatalog.Payload { agents = new[] { row, row, new OrcaCatalog.Row {kind="terminal"}, new OrcaCatalog.Row {kind="chat", hostId="remote"} } } : info;
+                Check(new OrcaCatalog(query).Read().Count == 0, "bot excluded");
+                string botId = Guid.NewGuid().ToString("D");
+                string opened = null;
+                var home = new OrcaCatalog.Home { id = id, home = true };
+                var catalog = new OrcaCatalog(delegate(string cmd) {
+                    if (cmd == "agent list") return new OrcaCatalog.Payload { agents = new[]{row} };
+                    if (cmd == "bot list") return new OrcaCatalog.Payload { bots = new[] {
+                        new OrcaCatalog.Bot { id = botId, name = "测试" },
+                        new OrcaCatalog.Bot { id = "invalid --focus", name = "invalid" } } };
+                    if (cmd == "bot chats --bot " + botId) return new OrcaCatalog.Payload { chats = new[]{ home } };
+                    if (cmd.StartsWith("bot chats open ")) { opened = cmd; return new OrcaCatalog.Payload(); }
+                    return info;
+                });
+                Check(catalog.Read().Count == 0, "no home chat in ordinary list");
+                var bot = catalog.ReadBots().Single();
+                Check(bot.Id == botId && bot.HomeId == id && bot.State == AiTaskState.Thinking, "bot home joined by validated IDs");
+                Check(!catalog.OpenBot(bot, () => false) && opened == null, "cancel stale foreground");
+                Check(catalog.OpenBot(bot, () => true) && opened == "bot chats open " + id + " --bot " + botId + " --focus", "focus existing Home Chat");
+                opened = null;
+                home.closed = true;
+                Check(!catalog.OpenBot(bot, () => true) && opened == null, "closed home stays closed");
+                home.closed = false; home.id = Guid.NewGuid().ToString("D");
+                Check(!catalog.OpenBot(bot, () => true) && opened == null, "changed home not opened");
+                info.botOwned = false;
+                var valid = new OrcaCatalog(query).Read();
+                Check(valid.Count == 1 && valid[0].Id == id && valid[0].State == AiTaskState.Thinking, "local chats deduplicated");
+                Check(OrcaDesktop.Matches(valid[0], "中文, 示例, Codex, 没有项目, 工作中"), "comma in title");
+                row.worktreeId = "folder:wrong --flag";
+                Check(new OrcaCatalog(query).Read().Count == 0, "invalid folder rejected");
+                var rows = new List<OrcaDesktop.Entry> { new OrcaDesktop.Entry { Name = "测试 2, Codex, 没有项目, 完成 · 未读" } };
+                var list = new List<OrcaChat> { Chat(1, AiTaskState.Thinking, 100), Chat(2, AiTaskState.Completed, 90), Chat(3, AiTaskState.Completed, 80) };
+                var slots = new OrcaSlots(null);
+                slots.Update(list, rows);
+                var view = slots.Snapshot();
+                Check(view.Count == 3 && view[0].State == AiTaskState.Thinking && view[1].State == AiTaskState.Completed && view[2].State == AiTaskState.Idle, "initial unread");
+                Check(OrcaDesktop.Unique(rows, list, list[1]) != null &&
+                    OrcaDesktop.Unique(rows, new List<OrcaChat> {list[1], Chat(2, AiTaskState.Idle, 80)}, list[1]) == null, "ambiguity");
+                slots.Acknowledge(list[1]);
+                Check(slots.Snapshot()[1].State == AiTaskState.Idle, "ack");
+                list[1] = Chat(2, AiTaskState.Completed, 91);
+                list[2] = Chat(3, AiTaskState.Completed, 81);
+                slots.Update(list, rows);
+                Check(slots.Snapshot()[1].State == AiTaskState.Idle && slots.Snapshot()[2].State == AiTaskState.Idle, "reopening a read chat is not a completion");
+                list[2] = Chat(3, AiTaskState.Thinking, 102);
+                slots.Update(list, rows);
+                list.Reverse();
+                list[0] = Chat(3, AiTaskState.Completed, 111);
+                slots.Update(list, rows);
+                slots.Acknowledge(Chat(3, AiTaskState.Completed, 80));
+                Check(slots.Items[0].Id == list[2].Id && slots.Snapshot()[2].State == AiTaskState.Completed, "stable identity and stale ack");
+                var restored = new OrcaSlots(slots.Ids());
+                restored.Update(list, rows);
+                Check(restored.Ids().SequenceEqual(slots.Ids()), "restart");
+                rows[0].Name = "测试 2, Codex, 没有项目, 完成";
+                restored.Update(list, rows);
+                Check(restored.Snapshot()[1].State == AiTaskState.Idle, "read in Orca sidebar");
+                var more = Enumerable.Range(4, 18).Select(k => Chat(k, AiTaskState.Idle, 200)).ToList();
+                more[0].State = AiTaskState.Thinking;
+                more[2].State = AiTaskState.WaitingForInput;
+                more[7].State = AiTaskState.Error;
+                more[8].State = AiTaskState.Thinking;
+                more[9].State = AiTaskState.WaitingForInput;
+                more[10].State = AiTaskState.Thinking;
+                more[16].State = AiTaskState.Error;
+                more[17].State = AiTaskState.Thinking;
+                restored.Update(more, rows);
+                Check(restored.Snapshot().Count == 18 && restored.Items[17].Id == more[17].Id, "18 slots");
+                foreach (int length in new[] { 8, 9, 17, 18 })
+                {
+                    var previous = new OrcaSlots(restored.Ids().Take(length).ToArray());
+                    previous.Update(more.AsEnumerable().Reverse().ToList(), rows);
+                    Check(previous.Ids().Take(length).SequenceEqual(restored.Ids().Take(length)) &&
+                        previous.Ids().Distinct().Count() == 18, "slot migration " + length);
+                }
+                var tasks = new AiTaskState[10]; var present = new bool[10];
+                var leftStates = new AiTaskState[8]; var online = new bool[8];
+                var botSlots = new OrcaSlots(null, true);
+                var botList = more.Skip(10).ToList();
+                foreach (var b in botList) b.HomeId = Guid.NewGuid().ToString("D");
+                botSlots.Update(botList, new List<OrcaDesktop.Entry>());
+                var botsBefore = botSlots.Ids();
+                botSlots = new OrcaSlots(botsBefore, true);
+                botSlots.Update(botList.AsEnumerable().Reverse().ToList(), new List<OrcaDesktop.Entry>());
+                Check(botSlots.Ids().SequenceEqual(botsBefore) && botSlots.Snapshot().Count == 8, "bot slots persist across restart and reorder");
+                LightingController.MapOrca(restored.Snapshot().Concat(botSlots.Snapshot()).ToList(), tasks, present, leftStates, online);
+                Check(present.All(p => p) && online.All(p => p) && tasks.SequenceEqual(more.Take(10).Select(c => c.State)) &&
+                    leftStates.SequenceEqual(botList.Select(c => c.State)), "digits 01-10, left bots 01-08");
+                int zero = Array.IndexOf(Pro22Keys.Digit, 0);
+                int fn = 1 << Pro22Keys.Fn, num = 1 << Pro22Keys.Num;
+                foreach (bool numeric in new[] { false, true })
+                {
+                    var colors = ProLighting.Colors22(tasks, present, leftStates, online, numeric);
+                    int pos = 3 * ProLighting.Led22(zero);
+                    Check(colors[pos] == 30 && colors[pos + 2] == 255 &&
+                        colors[3 * ProLighting.Led22(1)] == 170, "independent 0 and PRT colors");
+                    Check(colors[3 * ProLighting.Led22(16) + 1] == 255 &&
+                        colors[3 * ProLighting.Led22(Pro22Keys.Fn)] == 170, "ALT Bot 7 and FN Bot 8 colors");
+                }
+                LightingController.MapOrca(restored.Snapshot(), tasks, present, leftStates, online);
+                Check(present[9] && !online.Any(p => p), "even eighteen chats leave all bot slots unassigned");
+                LightingController.MapOrca(view, tasks, present, leftStates, online);
+                var partial = ProLighting.Colors22(tasks, present, leftStates, online, false);
+                Check(present.Count(p => p) == 3 && !online.Any(p => p) && !present[9], "no phantom slots");
+                Check(partial[3 * ProLighting.Led22(18)] == 170 && partial[3 * ProLighting.Led22(19)] == 85,
+                    "working and unread colors on white background");
+                var white = new byte[] { 0, 0, 255 };
+                var small = ProLighting.Colors(tasks, present, leftStates, online);
+                int firstBot = OrcaSlots.FirstBot;
+                int[] physical = {firstBot,firstBot+1,1,2, firstBot+2,firstBot+3,3,4, firstBot+4,firstBot+5,5,6};
+                for (int k = 1; k <= 12; k++)
+                {
+                    byte[] expected = k == 3 ? new byte[] {170,255,255} :
+                        k == 4 ? new byte[] {85,255,255} : white;
+                    Check(small.Skip(3*((k-1)^3)).Take(3).SequenceEqual(expected), "12E4 Pro Orca color " + k);
+                    int target = physical[k-1];
+                    Check(ActionEngine.OrcaKeySlot("pro12", k, false) == target &&
+                        ActionEngine.OrcaKeySlot("pro12", k, true) == target, "12E4 Pro tap and hold " + k);
+                    foreach (int layer in new[]{1,2})
+                    {
+                        string control = "button." + k;
+                        string action = WindowsLayerProfiles.Defaults("pro12",layer)[control];
+                        Check(action == control && WindowsLayerProfiles.Title(action,"pro12",control,layer)
+                            == "键 " + k + " · Orca " + (target >= firstBot ? "Bot " + (target-firstBot+1) : "对话 " + target), "12E4 Pro label " + k);
+                    }
+                }
+                int[] offsets = { 3,2,1,0, 7,6,5,4, 11,10,9,8 };
+                for (int active = 1; active < firstBot + OrcaSlots.BotCount; active++)
+                {
+                    LightingController.MapOrca(new[] { new TerminalSessionStatusSlot {
+                        Slot = active, Present = true, State = AiTaskState.Thinking } }, tasks, present, leftStates, online);
+                    var frame = ProLighting.Colors(tasks, present, leftStates, online);
+                    for (int key = 1; key <= 12; key++)
+                        Check(frame.Skip(3 * offsets[key-1]).Take(3).SequenceEqual(physical[key-1] == active ?
+                            new byte[] {170,255,255} : white), "12E4 Pro single LED " + active + "/" + key);
+                    var frame22 = ProLighting.Colors22(tasks, present, leftStates, online, false);
+                    for (int key = 1; key <= 22; key++)
+                    {
+                        int target22 = key == 22 ? -1 : Pro22Keys.Session[key] > 0 ?
+                            firstBot + Pro22Keys.Session[key] - 1 : Pro22Keys.DigitSlot(key);
+                        Check(frame22.Skip(3 * ProLighting.Led22(key)).Take(3).SequenceEqual(target22 == active ?
+                            new byte[] {170,255,255} : white), "22E4 Pro single LED " + active + "/" + key);
+                    }
+                }
+                Check(ActionEngine.OrcaKeySlot("keyboard",9,true) == 1 &&
+                    ActionEngine.OrcaKeySlot("keyboard",4,false) == 0 &&
+                    ActionEngine.OrcaKeySlot("xbox",8,false) == 0 &&
+                    ActionEngine.OrcaKeySlot("pro22",12,false) == 10, "other devices retain their bindings");
+                Console.WriteLine("PASS: Orca bot Home Chat isolation, 12E4 Pro 6+6 and 22E4 Pro 8+10 LEDs, tap, hold, labels and white gaps.");
+                for (int k = 1; k <= 22; k++)
+                    if (k != 18 && k != 19)
+                        Check(partial.Skip(3 * ProLighting.Led22(k)).Take(3).SequenceEqual(white), "white idle/empty key " + k);
+                LightingController.MapOrca(null, tasks, present, leftStates, online);
+                foreach (bool numeric in new[] { false, true })
+                {
+                    var empty = ProLighting.Colors22(tasks, present, leftStates, online, numeric);
+                    for (int k = 1; k <= 22; k++)
+                    {
+                        var expected = numeric && k == Pro22Keys.Num ? new byte[] { 200, 255, 255 } : white;
+                        Check(empty.Skip(3 * ProLighting.Led22(k)).Take(3).SequenceEqual(expected), "no chats, key " + k);
+                    }
+                }
+                ProLightingTests.VerifyIdle22(partial);
+                Console.WriteLine("PASS: Orca 22E4 white backlight, status colors, NUM, simulated 40-minute lights-off and wake.");
+                for (int n = 1; n <= 10; n++)
+                {
+                    int digitKey = Array.IndexOf(Pro22Keys.Digit, n % 10);
+                    int key = 1 << digitKey;
+                    Check(ActionEngine.OrcaSlotsForButton[Pro22Keys.Legacy[digitKey]] == n, "numeric tap " + n);
+                    string output = "";
+                    var keys = new Pro22Keys((kind, index) => output += kind + index);
+                    for (int layer = 0; layer < 8; layer++)
+                    {
+                        output = "";
+                        keys.Update(key, 0, layer); keys.Update(0, 649, layer);
+                        Check(output == "mapped" + Pro22Keys.Legacy[digitKey], "short press keeps layer " + layer);
+                        output = "";
+                        keys.Update(key, 1000, layer); keys.Update(key, 1650, layer); keys.Update(0, 1700, layer);
+                        Check(output == "orca" + n, "global hold once " + n + " layer " + layer);
+                        output = "";
+                        keys.Update(fn, 2000, layer); keys.Update(fn, 2650, layer);
+                        keys.Update(fn | key, 5300, layer); keys.Update(0, 6200, layer);
+                        Check(output == (n < 10 ? "taskbar" + n : layer == 1 || layer == 2 ? "orcaNew0" : ""), "FN chord " + n);
+                    }
+                    output = "";
+                    keys.Update(num, 3000, 1); keys.Update(0, 3080, 1);
+                    keys.Update(key, 3100, 1); keys.Update(0, 3950, 1);
+                    Check(output == "num1number" + digitKey && Pro22Keys.Character(digitKey) == (n % 10).ToString(), "NUM digit " + n);
+                }
+                for (int n = 1; n <= 8; n++)
+                {
+                    int left = 1 << Array.IndexOf(Pro22Keys.Session, n);
+                    string output = "";
+                    var keys = new Pro22Keys((kind, index) => output += kind + index);
+                    keys.Update(left, 0, 1); keys.Update(0, 80, 1);
+                    Check(output == (n < 3 ? "left" + n : n < 8 ? "orcaLeft" + n : ""), "original left tap " + n);
+                    output = "";
+                    keys.Update(left, 100, 0); keys.Update(0, 750, 0);
+                    Check(output == (n == 8 ? "" : "orca" + (firstBot+n-1)), "left work hold " + n);
+                    output = "";
+                    keys.Update(num, 800, 1); keys.Update(0, 875, 1);
+                    keys.Update(left, 900, 7); keys.Update(0, 1550, 7);
+                    Check(output == (n == 8 ? "num1" : "num1orca" + (firstBot+n-1)), "left NUM hold " + n);
+                }
+                for (int layer = 0; layer < 8; layer++)
+                {
+                    string output = "";
+                    var keys = new Pro22Keys((kind, index) => output += kind + index);
+                    keys.Update(fn, 0, layer); keys.Update(fn, 6000, layer); keys.Update(0, 6100, layer);
+                    Check(output == "", "FN alone never fires " + layer);
+                    keys.Update(fn, 6200, layer); keys.Update(fn | (1 << 1), 8200, layer);
+                    keys.Update(fn, 8300, layer); keys.Update(fn | (1 << 2), 9400, layer);
+                    keys.Update(fn, 9500, layer); keys.Update(fn | (1 << Pro22Keys.Divide), 11000, layer);
+                    keys.Update(fn, 11700, layer); keys.Update(0, 13000, layer);
+                    Check(output == "taskbar10taskbar11orca" + (firstBot+7), "held modifier and FN+/ " + layer);
+                    output = "";
+                    keys.Update(fn, 14000, layer); keys.Cancel();
+                    keys.Update(fn | (1 << Pro22Keys.Divide), 15000, layer); keys.Update(0, 15100, layer);
+                    Check(output == "", "cancelled FN cannot launch");
+                    keys.Update(num, 16000, layer); keys.Update(0, 16100, layer);
+                    keys.Update(fn, 16200, layer); keys.Update(0, 16300, layer);
+                    keys.Update(fn, 16400, layer); keys.Update(fn, 17500, layer); keys.Update(0, 17600, layer);
+                    Check(output == "num1number17" && Pro22Keys.Character(Pro22Keys.Fn) == ".", "NUM decimal tap only");
+                }
+                Console.WriteLine("PASS: Orca stable chat migration, 01-10 digits, Bot 01-08 left lights, FN modifier, delayed chords and NUM.");
+            }
+            finally { SessionSource.ForTest(false); }
+        }
+    }
+}

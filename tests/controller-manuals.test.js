@@ -25,6 +25,7 @@ function usage() {
   return [
     'Usage: node tests/controller-manuals.test.js WINDOWS_EXPORT.json MAC_EXPORT.json',
     '       node tests/controller-manuals.test.js --windows PATH --mac PATH',
+    '       node tests/controller-manuals.test.js --windows-only WINDOWS_EXPORT.json',
     '',
     'Both arguments must be fresh --dump-default-profiles exports from the current builds.',
     'Paths are resolved against the invoking working directory; repository HTML is found relative to this script.',
@@ -129,7 +130,8 @@ function loadManual(platform) {
   const platformLinks = navigationLinks.filter(link => link.dataset.manualPlatform);
   const sectionLinks = navigationLinks.filter(link => link.dataset.manualSection);
   assert.deepEqual(platformLinks.map(link => link.dataset.manualPlatform), ['windows', 'mac']);
-  assert.deepEqual(sectionLinks.map(link => link.dataset.manualSection), ['keyboard', 'xbox', 'shortcuts']);
+  assert.deepEqual(sectionLinks.map(link => link.dataset.manualSection), platform === 'windows' ?
+    ['pro12', 'keyboard', 'xbox', 'shortcuts'] : ['keyboard', 'xbox', 'shortcuts']);
   const devices = sectionLinks.filter(link => link.dataset.manualSection !== 'shortcuts');
   const manualRoot = html.match(/<body\b[^>]*data-manual-root="([^"]+)"/);
   assert(manualRoot, platform + ' manual declares its deployment root');
@@ -197,16 +199,16 @@ function checkRendering(manual) {
   const { elements, devices, location, run } = manual;
   let states = 0;
   for (let layer = 1; layer <= 8; layer++) {
-    for (const device of ['keyboard', 'xbox']) {
+    for (const device of devices.map(link => link.dataset.manualSection)) {
       run(`currentDevice='${device}'; showLayer(${layer})`);
-      assert.equal(elements.keyboardWorkspace.hidden, device !== 'keyboard');
+      assert.equal(elements.keyboardWorkspace.hidden, device === 'xbox');
       assert.equal(elements.xboxPanel.hidden, device !== 'xbox');
       assert.equal(elements.keyboardGrid.children.length, 12);
       assert.equal(elements.encoderList.children.length, 4);
       assert.equal(elements.xboxMappings.children.length, 14);
       assert.equal(new URL(location.href).searchParams.get('device'), device);
       assert.equal(new URL(location.href).searchParams.get('layer'), String(layer));
-      assert(elements.otherPlatform.href.includes(`device=${device}&layer=${layer}`));
+      assert(elements.otherPlatform.href.includes(`device=${device === 'pro12' ? 'keyboard' : device}&layer=${layer}`));
       assert.equal(devices.find(link => link.dataset.manualSection === device).attributes['aria-current'], 'true');
       states++;
     }
@@ -217,7 +219,7 @@ function checkRendering(manual) {
   elements.searchResults.children[0].events.click();
   assert.equal(run('currentDevice'), 'xbox', 'Search switches to the matching device');
   // Exercise the real index-page callback, not only direct showLayer calls.
-  for (const device of ['keyboard', 'xbox']) {
+  for (const device of devices.map(link => link.dataset.manualSection)) {
     const event = { button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     devices.find(link => link.dataset.manualSection === device).events.click(event);
     assert.equal(event.defaultPrevented, true, 'Index-page device navigation stays in the current document');
@@ -261,21 +263,24 @@ function checkFaceButtonContract(platform, profiles) {
 }
 
 function main() {
-  const exports = exportPaths(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const windowsOnly = args.length === 2 && args[0] === '--windows-only';
+  const exports = windowsOnly ? {windows: path.resolve(args[1])} : exportPaths(args);
   let comparisons = 0;
   let states = 0;
-  for (const platform of ['windows', 'mac']) {
+  for (const platform of windowsOnly ? ['windows'] : ['windows', 'mac']) {
     const layers = readExport(exports[platform], platform);
     const manual = loadManual(platform);
     comparisons += compareMappings(platform, manual.profiles, layers);
-    states += checkRendering(manual);
+    const count = checkRendering(manual);
+    states += count;
     checkFaceButtonContract(platform, manual.profiles);
     if (platform === 'windows') checkWindowsDifferences(manual.profiles);
-    console.log(`PASS ${platform}: 208 exported actions, 16 device/layer DOM states, labels, links, search, unique IDs and JS syntax.`);
+    console.log(`PASS ${platform}: 208 exported actions, ${count} device/layer DOM states, labels, links, search, unique IDs and JS syntax.`);
   }
-  assert.equal(comparisons, 416);
-  assert.equal(states, 32);
-  console.log('PASS 416 exported-action comparisons and 32 render states. DOM harness only; no browser layout, native input or hardware acceptance.');
+  assert.equal(comparisons, windowsOnly ? 208 : 416);
+  assert.equal(states, windowsOnly ? 24 : 40);
+  console.log(`PASS ${comparisons} exported-action comparisons and ${states} render states. DOM harness only. Browser layout and hardware require separate checks.`);
 }
 
 try { main(); }

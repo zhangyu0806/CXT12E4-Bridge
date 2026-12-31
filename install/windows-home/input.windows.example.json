@@ -1,0 +1,22 @@
+{
+  "Version": 1,
+  "Platform": "windows-input",
+  "AutoSwitch": true,
+  "DefaultMode": 0,
+  "Layers": [1, 2, 1, 1, 2, 2, 1, 0],
+  "LeftShift": 1,
+  "RightShift": 2,
+  "ResetCaps": 0,
+  "TipMilliseconds": 1200,
+  "Pointer": false,
+  "Tray": true,
+  "AltKeys": true,
+  "CapsKeys": true,
+  "TextKeys": true,
+  "Notion": true,
+  "Rules": [
+    { "Match": "Code.exe", "Action": 2 },
+    { "Match": "cmd.exe", "Action": 2 },
+    { "Match": "ahk_class CabinetWClass ahk_exe explorer.exe", "Action": 2 }
+  ]
+}

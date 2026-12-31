@@ -40,6 +40,7 @@ namespace Cxt1024Bridge
         private const int VkF24 = 0x87;
         private readonly NativeMethods.LowLevelKeyboardProc _callback;
         private readonly Action<BridgeTrigger> _sink;
+        private readonly WindowsInputService _personal;
         private IntPtr _hook;
         private Thread _thread;
         private Control _threadControl;
@@ -55,9 +56,10 @@ namespace Cxt1024Bridge
         {
         }
 
-        internal KeyboardHook(Action<BridgeTrigger> sink)
+        internal KeyboardHook(Action<BridgeTrigger> sink, WindowsInputService personal = null)
         {
             _sink = sink;
+            _personal = personal;
             _callback = HookCallback;
         }
 
@@ -161,15 +163,20 @@ namespace Cxt1024Bridge
                 bool privateKey = virtualKey >= VkF13 && virtualKey <= VkF24;
                 bool marker = virtualKey == Vk.RightControl ||
                     (virtualKey == Vk.Control && (data.Flags & 1) != 0);
-                if (!privateKey && !marker)
-                    return NativeMethods.CallNextHookEx(_hook, code, wParam, lParam);
-
                 int message = wParam.ToInt32();
                 bool isDown = message == NativeMethods.WmKeyDown || message == NativeMethods.WmSysKeyDown;
                 bool isUp = message == NativeMethods.WmKeyUp || message == NativeMethods.WmSysKeyUp;
                 if (!isDown && !isUp)
                     return privateKey ? new IntPtr(1) : NativeMethods.CallNextHookEx(_hook, code, wParam, lParam);
 
+                if (!privateKey && !marker)
+                {
+                    if (_personal != null && _personal.OnKey(virtualKey, isDown, unchecked((int)data.Time)))
+                        return new IntPtr(1);
+                    return NativeMethods.CallNextHookEx(_hook, code, wParam, lParam);
+                }
+                // RightCtrl and F13-F24 keep their original device path and priority.
+                if (_personal != null) _personal.DeviceEdge();
                 Action<BridgeTrigger> sink = _sink;
                 if (sink != null)
                 {

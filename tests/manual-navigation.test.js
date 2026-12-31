@@ -214,6 +214,21 @@ for (const value of ['1.5', '-1', '9', 'NaN', 'Infinity', '01', '1e0', '1.0', ''
 assert.deepEqual(read('', 2), { device: 'keyboard', layer: 2 });
 assert.deepEqual(read('', 1.5), { device: 'keyboard', layer: 8 });
 assert.deepEqual(read('?device=XBOX&layer=3'), { device: 'keyboard', layer: 3 });
+assert.deepEqual(load('windows').read('?device=pro12&layer=3'), {device:'pro12',layer:3});
+assert.deepEqual(load('mac').read('?device=pro12&layer=3'), {device:'keyboard',layer:3});
+for (const file of ['index.html','shortcuts.html','22e4.html']) {
+  const source = fs.readFileSync(path.join(__dirname,'../docs/cxt12e4-manual/',file),'utf8');
+  if (file === 'index.html') {
+    const layout = source.match(/class="chord pro12-only" id="orca12Layout"[^>]*>([\s\S]*?)<\/div>/)[1];
+    assert.deepEqual(layout.match(/(?:Bot|对话) 0[1-6]/g), [
+      'Bot 01','Bot 02','对话 01','对话 02',
+      'Bot 03','Bot 04','对话 03','对话 04',
+      'Bot 05','Bot 06','对话 05','对话 06'
+    ]);
+  }
+  const nav = source.match(/class="section-nav windows-devices"[^>]*>(.*?)<\/div>/)[1];
+  assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map(m=>m[1]), ['22E4 Pro','12E4 Pro','12E4','Xbox','快捷键']);
+}
 for (const page of Object.keys(pages)) assertLinks(load(page), 'keyboard', page === 'tmux' ? 2 : 8);
 const legacy = load('mac', '?device=xbox&layer=0');
 legacy.api.write('xbox', 8, 'replace');

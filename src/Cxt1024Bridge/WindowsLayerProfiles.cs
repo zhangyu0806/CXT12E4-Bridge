@@ -23,7 +23,16 @@ namespace Cxt1024Bridge
     // Descriptions and finite identifiers only. This class never sends input or runs commands.
     internal static class WindowsLayerProfiles
     {
-        internal static readonly string[] Devices = { "keyboard", "xbox" };
+        internal static readonly string[] Devices = { "pro22", "pro12", "keyboard", "xbox" };
+        internal static readonly string[] DeviceNames = { "22E4 Pro", "12E4 Pro", "12E4", "Xbox" };
+        internal static bool Pro12IsBot(int key) { return (key - 1) % 4 < 2; }
+        internal static int Pro12Number(int key) { return (key - 1) / 4 * 2 + (key - 1) % 2 + 1; }
+        internal static readonly string[] RightKeys = { "7","8","9","＊","4","5","6","／","1","2","3","0" };
+        internal static readonly string[] LeftKeys = { "PRT","SCR","END","PGD","HOM","PGU","ALT" };
+        private static readonly string[] LeftNavigation = { "PixPin 截图","PixPin 贴图","End","向下翻页","Home","向上翻页","上个窗口" };
+        private static readonly string[] LeftOrca = { "PixPin 截图","直接粘贴","创建分支","向右拆分","对话列表","右侧栏","左侧栏" };
+        private static readonly string[] LeftCodex = { "PixPin 截图","直接粘贴","分叉任务","侧边聊天","右栏 ChatGPT","右侧分栏","左侧栏" };
+        private static readonly string[] RightCodex = { "任务 7","任务 8","任务 9","左侧栏","任务 4","任务 5","任务 6","右侧分栏","任务 1","任务 2","任务 3","新建聊天" };
         private static readonly string[] Buttons = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb", "l3", "r3" };
         private static readonly string[] ButtonTitles = { "A", "B", "X", "Y", "十字键 ↑", "十字键 ↓", "十字键 ←", "十字键 →", "LB 左肩键", "RB 右肩键", "L3 左摇杆按下", "R3 右摇杆按下" };
         private static readonly string[] Gestures = { "逆时针", "按下", "顺时针" };
@@ -48,14 +57,17 @@ namespace Cxt1024Bridge
             new[] { "目录后退", "上级目录", "目录前进", "左面板焦点", "交换面板", "右面板焦点", "上一个标签", "锁定标签", "下一个标签", "列表向上滚动", "快速查看", "列表向下滚动" },
             new[] { "光标前移一词", "行首", "光标后移一词", "向左选择一词", "全选", "向右选择一词", "缩小", "恢复 100%", "放大", "内容向上滚动", "跳到底部", "内容向下滚动" }
         };
-        internal static string LayerName(int layer) { CheckLayer(layer); return "L" + (layer == 0 ? 8 : layer) + " · " + LayerNames[layer]; }
+        internal static string LayerName(int layer) { CheckLayer(layer); return "L" + (layer == 0 ? 8 : layer) + " · " + (SessionSource.Orca && layer == 1 ? "Orca 对话" : SessionSource.Orca && layer == 2 ? "Orca 导航" : LayerNames[layer]); }
         internal static List<ProfileControl> Controls(string device)
         {
             CheckDevice(device);
             var result = new List<ProfileControl>();
-            if (device == "keyboard")
+            if (device != "xbox")
             {
-                for (int i = 1; i <= 12; i++) result.Add(new ProfileControl("button." + i, "键 " + i + " · 短按"));
+                if (device == "pro22")
+                    for (int i = 0; i < LeftKeys.Length; i++) result.Add(new ProfileControl("left." + (i+1), LeftKeys[i] + " · 短按"));
+                for (int i = 1; i <= 12; i++) result.Add(new ProfileControl("button." + i,
+                    (device == "pro22" ? RightKeys[i-1] : "键 " + i) + " · 短按"));
                 for (int i = 1; i <= 4; i++) for (int g = 0; g < 3; g++) result.Add(new ProfileControl("encoder." + i + "." + g, "K" + i + " · " + Gestures[g]));
             }
             else
@@ -70,8 +82,8 @@ namespace Cxt1024Bridge
         {
             CheckDevice(device); CheckLayer(layer);
             var m = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (ProfileControl c in Controls(device)) m[c.Id] = device == "keyboard" ? c.Id : "none";
-            if (device == "keyboard") return m;
+            foreach (ProfileControl c in Controls(device)) m[c.Id] = device == "xbox" ? "none" : c.Id;
+            if (device != "xbox") return m;
             m["leftstick"] = "stick.mouse"; m["rightstick"] = "stick.scroll";
             m["a"] = "key.enter"; m["b"] = "key.escape"; m["x"] = "mouse.left"; m["y"] = "mouse.right";
             m["l3"] = "bridge.help"; m["r3"] = "mouse.middle";
@@ -83,10 +95,20 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
+                    if (SessionSource.Orca)
+                    {
+                        m["rt.l3"] = "encoder.3.1"; m["rt.up"] = "encoder.1.2"; m["rt.down"] = "encoder.1.0";
+                        m["rt.left"] = "button.4"; m["rt.right"] = "button.8"; m["rt.lb"] = "encoder.2.0"; m["rt.rb"] = "encoder.2.2"; break;
+                    }
                     m["r3"] = "key.tab"; m["rt.r3"] = "mouse.middle";
                     m["rt.l3"] = "codex.composer"; m["rt.up"] = "encoder.1.2"; m["rt.down"] = "encoder.1.0";
                     m["rt.left"] = "button.9"; m["rt.right"] = "button.10"; m["rt.lb"] = "encoder.3.0"; m["rt.rb"] = "encoder.3.2"; break;
                 case 2:
+                    if (SessionSource.Orca)
+                    {
+                        m["rt.l3"] = "encoder.3.1"; m["rt.lb"] = "encoder.2.0"; m["rt.rb"] = "encoder.2.2";
+                        m["rt.left"] = "button.4"; m["rt.right"] = "button.8"; break;
+                    }
                     m["rt.l3"] = "button.5"; m["rt.x"] = "button.10"; m["rt.y"] = "button.9";
                     foreach (string d in new[] { "up", "down", "left", "right" }) m["rt." + d] = "tmux.pane." + d;
                     m["rt.lb"] = "tmux.session.previous"; m["rt.rb"] = "tmux.session.next"; break;
@@ -125,18 +147,29 @@ namespace Cxt1024Bridge
             string[] keys = { "enter", "escape", "up", "down", "left", "right", "pageup", "pagedown", "home", "end", "tab", "space" };
             string[] titles = { "回车", "Esc", "↑", "↓", "←", "→", "Page Up", "Page Down", "Home", "End", "Tab", "空格" };
             for (int i = 0; i < keys.Length; i++) Add(result, "key." + keys[i], titles[i]);
-            Add(result, "edit.copy", layer == 2 ? "终端复制 · Ctrl+Shift+C" : "复制 · Ctrl+C"); Add(result, "edit.paste", layer == 2 ? "终端粘贴 · Ctrl+Shift+V" : "粘贴 · Ctrl+V");
-            if (layer != 2) { Add(result, "edit.undo", "撤销 · Ctrl+Z"); Add(result, "edit.redo", "重做（按当前应用）"); }
+            bool orca = (layer == 1 || layer == 2) && SessionSource.Orca;
+            bool terminal = layer == 2 && !orca;
+            Add(result, "edit.copy", terminal ? "终端复制 · Ctrl+Shift+C" : "复制 · Ctrl+C"); Add(result, "edit.paste", terminal ? "终端粘贴 · Ctrl+Shift+V" : "粘贴 · Ctrl+V");
+            if (!terminal) { Add(result, "edit.undo", "撤销 · Ctrl+Z"); Add(result, "edit.redo", "重做（按当前应用）"); }
             Add(result, "navigation.previous", "本层：上一个 / 后退"); Add(result, "navigation.next", "本层：下一个 / 前进");
             if (layer == 1) Add(result, "codex.composer", "聚焦聊天输入框");
             if (layer == 6) Add(result, "files.open", "打开 Total Commander 所选项目");
-            if (layer == 2)
+            if (terminal)
             {
                 Add(result, "tmux.pane.up", "上方 pane"); Add(result, "tmux.pane.down", "下方 pane"); Add(result, "tmux.pane.left", "左方 pane"); Add(result, "tmux.pane.right", "右方 pane");
                 Add(result, "tmux.session.previous", "上一个已有 session"); Add(result, "tmux.session.next", "下一个已有 session");
             }
-            for (int i = 1; i <= 12; i++) Add(result, "button." + i, "键 " + i + " · " + ButtonLabels[layer][i - 1]);
-            for (int i = 1; i <= 4; i++) for (int g = 0; g < 3; g++) Add(result, "encoder." + i + "." + g, "K" + i + " " + Gestures[g] + " · " + EncoderLabels[layer][(i - 1) * 3 + g]);
+            var buttons = orca ? ActionEngine.OrcaButtons : device == "pro22" && layer == 1 ? RightCodex : ButtonLabels[layer];
+            var encoders = orca ? (layer == 1 ? ActionEngine.OrcaMainEncoders : ActionEngine.OrcaEncoders) : EncoderLabels[layer];
+            if (device == "pro22")
+            {
+                var labels = layer != 1 ? LeftNavigation : orca ? LeftOrca : LeftCodex;
+                for (int i = 0; i < LeftKeys.Length; i++) Add(result, "left." + (i+1), LeftKeys[i] + " · " + labels[i]);
+            }
+            for (int i = 1; i <= 12; i++) Add(result, "button." + i,
+                (device == "pro22" ? RightKeys[i-1] : "键 " + i) + " · " +
+                (orca && device == "pro12" ? (Pro12IsBot(i) ? "Orca Bot " : "Orca 对话 ") + Pro12Number(i) : buttons[i - 1]));
+            for (int i = 1; i <= 4; i++) for (int g = 0; g < 3; g++) Add(result, "encoder." + i + "." + g, "K" + i + " " + Gestures[g] + " · " + encoders[(i - 1) * 3 + g]);
             return result;
         }
         internal static string Title(string action, string device, string control, int layer)
@@ -144,9 +177,17 @@ namespace Cxt1024Bridge
             ProfileChoice choice = Choices(device, control, layer).Find(c => c.Id == action);
             return choice == null ? action : choice.Title;
         }
-        internal static bool ValidAction(string device, string control, int layer, string action) { return Choices(device, control, layer).Exists(c => c.Id == action); }
+        internal static bool ValidAction(string device, string control, int layer, string action)
+        {
+            int unused;
+            // Keep existing overrides readable when opting in. Legacy tmux actions
+            // are inert in Orca mode and are not offered for new mappings.
+            return Choices(device, control, layer).Exists(c => c.Id == action) ||
+                (SessionSource.Orca && layer == 2 && control != "leftstick" && control != "rightstick" &&
+                ActionEngine.TryControllerTmuxAction(action, out unused));
+        }
         private static void Add(List<ProfileChoice> target, string id, string title) { target.Add(new ProfileChoice(id, title)); }
-        private static void CheckDevice(string device) { if (device != "keyboard" && device != "xbox") throw new ArgumentException("未知设备：" + device); }
+        private static void CheckDevice(string device) { if (Array.IndexOf(Devices, device) < 0) throw new ArgumentException("未知设备：" + device); }
         private static void CheckLayer(int layer) { if (layer < 0 || layer > 7) throw new ArgumentOutOfRangeException("layer"); }
     }
 
@@ -259,6 +300,10 @@ namespace Cxt1024Bridge
         internal static void Put(WindowsProfileDocument document, string device, string control, int layer, string action)
         {
             if (!WindowsLayerProfiles.ValidAction(device, control, layer, action)) throw new ArgumentException("动作无效。");
+            if (device == "keyboard")
+                foreach (string pro in new[] { "pro22", "pro12" })
+                    if (!document.Bindings.ContainsKey(pro))
+                        document.Bindings[pro] = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
             Dictionary<string, Dictionary<string, string>> layers;
             if (!document.Bindings.TryGetValue(device, out layers)) document.Bindings[device] = layers = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
             string key = layer.ToString(CultureInfo.InvariantCulture);
@@ -295,10 +340,16 @@ namespace Cxt1024Bridge
             foreach (string key in root.Keys) if (!allowed.Contains(key)) throw new ArgumentException("未知配置字段：" + key);
             foreach (string key in allowed) if (!root.ContainsKey(key)) throw new ArgumentException("缺少配置字段：" + key);
             WindowsProfileDocument document = serializer.Deserialize<WindowsProfileDocument>(text);
-            if (document == null) throw new ArgumentException("配置不能为空。"); document.Validate(); return document;
+            if (document == null) throw new ArgumentException("配置不能为空。");
+            document.Validate();
+            // Import previously shared controls once. New edits stay on their own device.
+            if (document.Bindings.ContainsKey("keyboard"))
+                foreach (string pro in new[] { "pro22", "pro12" })
+                    if (!document.Bindings.ContainsKey(pro)) document.Bindings[pro] = document.Clone().Bindings["keyboard"];
+            return document;
         }
         private static JavaScriptSerializer Serializer() { return new JavaScriptSerializer { MaxJsonLength = 1024 * 1024, RecursionLimit = 16 }; }
-        private static void AtomicWrite(string path, string text, string backup)
+        internal static void AtomicWrite(string path, string text, string backup)
         {
             string directory = System.IO.Path.GetDirectoryName(path); Directory.CreateDirectory(directory);
             string temporary = System.IO.Path.Combine(directory, ".profiles-" + Guid.NewGuid().ToString("N") + ".tmp");

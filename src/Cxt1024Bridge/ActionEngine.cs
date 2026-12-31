@@ -93,10 +93,12 @@ namespace Cxt1024Bridge
 
         internal void Button(int layer, int key, bool longPress, IntPtr expectedForeground, long expectedGeneration)
         {
-            if (!longPress && Profiles != null)
+            if (!longPress && (Profiles != null || (SessionSource.Orca && KeyboardModels.Buttons == "pro12" && (layer == 1 || layer == 2))))
             {
-                NamedAction(Profiles.Action("keyboard", "button." + key, layer), layer, expectedForeground,
-                    expectedGeneration, WindowsControllerClock.Now, "keyboard");
+                string device = KeyboardModels.Buttons;
+                string control = "button." + key;
+                NamedAction(Profiles == null ? control : Profiles.Action(device, control, layer), layer, expectedForeground,
+                    expectedGeneration, WindowsControllerClock.Now, device);
                 return;
             }
             ButtonDefault(layer, key, longPress, expectedForeground, expectedGeneration);
@@ -110,21 +112,26 @@ namespace Cxt1024Bridge
 
         internal void Encoder(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration)
         {
+            DeviceEncoder(KeyboardModels.Encoders, layer, encoder, gesture, expectedForeground, expectedGeneration);
+        }
+
+        internal void DeviceEncoder(string device, int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration)
+        {
             if (Profiles != null)
             {
                 int g = gesture == EncoderGesture.CounterClockwise ? 0 : gesture == EncoderGesture.Press ? 1 : 2;
                 string control = "encoder." + encoder + "." + g;
-                string mapped = Profiles.Action("keyboard", control, layer);
+                string mapped = Profiles.Action(device, control, layer);
                 if (!string.Equals(mapped, control, StringComparison.Ordinal))
                 {
-                    NamedAction(mapped, layer, expectedForeground, expectedGeneration, WindowsControllerClock.Now, "keyboard");
+                    NamedAction(mapped, layer, expectedForeground, expectedGeneration, WindowsControllerClock.Now, device);
                     return;
                 }
             }
             // Only an unmapped physical turn may follow the pointer independently
             // of focus. Presses, named actions and all other encoders keep the
             // existing foreground/context guards.
-            if (encoder == 4 && gesture != EncoderGesture.Press && Pro22Input.Attached)
+            if (encoder == 4 && gesture != EncoderGesture.Press && device == "pro22" && Pro22Input.Attached)
             {
                 IntPtr dia = K4Scroll.DiaAtPointer();
                 if (dia != IntPtr.Zero)
@@ -149,7 +156,7 @@ namespace Cxt1024Bridge
         private void EncoderDefault(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
         {
             Func<bool> fresh = delegate { return WindowsControllerClock.Now <= deadline; };
-            if (layer == 1 && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
+            if (layer == 1 && !SessionSource.Orca && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
             {
                 long content = _layers.ContentGeneration;
                 bool pro22 = Pro22Input.Attached;
@@ -247,7 +254,7 @@ namespace Cxt1024Bridge
                     _layers.ContextGeneration == expectedGeneration && WindowsControllerClock.Now <= deadline;
             };
             if (!current()) return;
-            if (layer == 1 && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
+            if (layer == 1 && !SessionSource.Orca && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
                 return;
             if (layer == 0 && Pro22Input.Attached && K4Scroll.TryBrowser(delta, current))
                 return;
@@ -270,6 +277,11 @@ namespace Cxt1024Bridge
 
         internal void FocusTaskForKey(int key, IntPtr expectedForeground, long expectedGeneration)
         {
+            if (SessionSource.Orca)
+            {
+                FocusTerminalSlot(OrcaKeySlot(KeyboardModels.Buttons, key, true), expectedForeground, expectedGeneration);
+                return;
+            }
             int slot = TaskSlotForKey(key);
             if (slot <= 0)
                 return;
@@ -279,13 +291,27 @@ namespace Cxt1024Bridge
 
         internal void FocusTerminalSessionForKey(int key, IntPtr expectedForeground, long expectedGeneration)
         {
-            FocusTerminalSlot(TerminalSessionSlotForKey(key), expectedForeground, expectedGeneration);
+            int slot = SessionSource.Orca ? OrcaKeySlot(KeyboardModels.Buttons, key, true) : TerminalSessionSlotForKey(key);
+            FocusTerminalSlot(slot, expectedForeground, expectedGeneration);
         }
 
         internal void FocusTerminalSlot(int slot, IntPtr expectedForeground, long expectedGeneration)
         {
             if (slot <= 0)
                 return;
+            if (SessionSource.Orca)
+            {
+                string identity = Orca == null ? null : Orca.Identity(slot);
+                if (identity == null) return;
+                Logger.Info(slot >= OrcaSlots.FirstBot ? "Global hold requested Orca Bot " + (slot - OrcaSlots.FirstBot + 1) + "." :
+                    "Global session hold requested Orca slot " + slot + ".");
+                EnqueueForContext(expectedForeground, expectedGeneration, delegate
+                {
+                    if (Orca.Identity(slot) == identity && !Orca.Open(identity, expectedForeground, true))
+                        OrcaUnavailable();
+                });
+                return;
+            }
             Logger.Info(string.Format(CultureInfo.InvariantCulture, "Global session hold requested tmux slot {0}.", slot));
             EnqueueForContext(expectedForeground, expectedGeneration, delegate
             {
@@ -317,10 +343,12 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
-                    ChatGptButton(key, expectedForeground, InputContextGuard(expectedForeground, expectedGeneration));
+                    if (SessionSource.Orca) OrcaButton(key, expectedForeground, expectedGeneration);
+                    else ChatGptButton(key, expectedForeground, InputContextGuard(expectedForeground, expectedGeneration));
                     break;
                 case 2:
-                    TerminalButton(key);
+                    if (SessionSource.Orca) OrcaButton(key, expectedForeground, expectedGeneration);
+                    else TerminalButton(key);
                     break;
                 case 3:
                     NotionButton(key);
@@ -350,6 +378,11 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
+                    if (SessionSource.Orca)
+                    {
+                        OrcaMainEncoder(encoder, gesture, expectedForeground, expectedGeneration);
+                        break;
+                    }
                     if (encoder == 2 && Pro22Input.Attached && gesture != EncoderGesture.Press)
                     {
                         bool forward = gesture == EncoderGesture.Clockwise;
@@ -359,7 +392,8 @@ namespace Cxt1024Bridge
                     ChatGptEncoder(encoder, gesture);
                     break;
                 case 2:
-                    TerminalEncoder(encoder, gesture);
+                    if (SessionSource.Orca) OrcaEncoder(encoder, gesture, expectedForeground, expectedGeneration);
+                    else TerminalEncoder(encoder, gesture);
                     break;
                 case 3:
                     NotionEncoder(encoder, gesture, expectedForeground, InputContextGuard(expectedForeground, expectedGeneration));

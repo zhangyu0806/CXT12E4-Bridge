@@ -15,6 +15,7 @@ namespace Cxt1024Bridge
 
         internal static int Run(string[] args, bool once)
         {
+            if (!once) NativeMethods.FreeConsole();
             string bridgeExecutable = args.Length > 1 && !string.IsNullOrWhiteSpace(args[1])
                 ? Path.GetFullPath(args[1])
                 : Path.GetFullPath(Application.ExecutablePath);

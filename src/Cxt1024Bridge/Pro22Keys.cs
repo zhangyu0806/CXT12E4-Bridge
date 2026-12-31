@@ -6,7 +6,7 @@ namespace Cxt1024Bridge
     // The 22nd switch is ordinary hardware Enter. It never goes through this class.
     internal sealed class Pro22Keys
     {
-        internal const int Num = 3, Fn = 17, Hold = 650;
+        internal const int Num = 3, Divide = 5, Fn = 17, Hold = 650;
         internal static readonly int[] Digit = { -1,-1,-1,-1,-1,-1,-1,-1, 7,8,9,-1,-1,4,5,6,-1,-1,1,2,3,0 };
         internal static readonly int[] Session = { 0,1,2,0,0,0,3,4,0,0,0,5,6,0,0,0,7,8,0,0,0,0 };
         internal static readonly int[] Legacy = { 0,0,0,0,4,8,0,0,1,2,3,0,0,5,6,7,0,0,9,10,11,12 };
@@ -14,6 +14,7 @@ namespace Cxt1024Bridge
         private readonly long[] _at = new long[22];
         private readonly bool[] _used = new bool[22];
         private readonly Action<string, int> _fire;
+        internal Action<int> WorkTap;
         private int _down;
         internal bool Numeric { get; private set; }
         internal bool Holding { get { return _down != 0; } }
@@ -32,11 +33,21 @@ namespace Cxt1024Bridge
             {
                 int bit = 1 << i;
                 if ((old & bit) == 0 || _used[i]) continue;
-                int slot = Session[i], digit = Digit[i];
+                // In Orca mode FN remains a modifier for as long as it is down.
+                // In NUM only a short tap types a decimal point.
+                if (SessionSource.Orca && i == Fn)
+                {
+                    if (!Numeric) continue;
+                    if (now - _at[i] >= Hold) { _used[i] = true; continue; }
+                }
+                int slot = Session[i], digit = DigitSlot(i);
                 if (now - _at[i] >= Hold && (slot != 0 || (!Numeric && digit > 0)))
                 {
                     _used[i] = true;
-                    _fire(slot != 0 ? "tmux" : "focus", slot != 0 ? slot : digit);
+                    if (SessionSource.Orca)
+                        _fire("orca", slot != 0 ? OrcaSlots.FirstBot + slot - 1 : digit);
+                    else
+                        _fire(slot != 0 ? "tmux" : "focus", slot != 0 ? slot : digit);
                 }
                 else if ((mask & bit) == 0)
                 {
@@ -63,13 +74,16 @@ namespace Cxt1024Bridge
                 if ((fresh & (1 << i)) == 0 || i == Fn) continue;
                 if (!Numeric && (mask & (1 << Fn)) != 0)
                 {
-                    bool first = !_used[Fn] && now - _at[Fn] < Hold;
-                    _used[i] = _used[Fn] = true;
-                    if (first)
+                    bool active = !_used[Fn] && (SessionSource.Orca || now - _at[Fn] < Hold);
+                    _used[i] = true;
+                    if (!SessionSource.Orca) _used[Fn] = true;
+                    if (active)
                     {
                         if (Digit[i] > 0) _fire("taskbar", Digit[i]);
                         else if (i == 1 || i == 2) _fire("taskbar", 9 + i);
-                        // No action for FN + *, / or 0. Both keys are consumed above.
+                        else if (SessionSource.Orca && i == Divide) _fire("orca", OrcaSlots.FirstBot + OrcaSlots.BotCount - 1);
+                        else if (SessionSource.Orca && Digit[i] == 0 && (layer == 1 || layer == 2))
+                            _fire("orcaNew", 0);
                     }
                     continue;
                 }
@@ -86,6 +100,11 @@ namespace Cxt1024Bridge
                     _fire("number", i);
                 }
             }
+        }
+
+        internal static int DigitSlot(int i)
+        {
+            return SessionSource.Orca && Digit[i] == 0 ? OrcaSlots.DigitCount : Digit[i];
         }
 
         internal static string Character(int i)
@@ -109,9 +128,26 @@ namespace Cxt1024Bridge
         private void Tap(int i, int layer)
         {
             if (Numeric) { _fire("number", i); return; }
+            if (i == Fn) return;
+            if (WorkTap != null) { WorkTap(i); return; }
+            DefaultTap(i, layer, _fire);
+        }
+
+        internal static string ControlId(int i)
+        {
+            if (i < 1 || i > 21 || i == Fn || i == Num) return null;
+            return Session[i] != 0 ? "left." + Session[i] : "button." + Legacy[i];
+        }
+
+        internal static void DefaultTap(int i, int layer, Action<string,int> _fire)
+        {
             if (Session[i] != 0)
             {
-                if (layer == 1 && i == 6) _fire("codex", 4);
+                if (SessionSource.Orca && layer == 1 && Session[i] >= 3)
+                {
+                    if (i != Fn) _fire("orcaLeft", Session[i]);
+                }
+                else if (layer == 1 && i == 6) _fire("codex", 4);
                 else if (layer == 1 && i == 7) _fire("sideChat", 0);
                 else if (layer == 1 && i == 11) _fire("codex", 11);
                 else if (layer == 1 && i == 12) _fire("codex", 10); // PGU: right split, same as /
@@ -119,7 +155,7 @@ namespace Cxt1024Bridge
                 else if (i != Fn) _fire("left", Session[i]);
                 return;
             }
-            if (layer != 1) _fire("mapped", Legacy[i]);
+            if (layer != 1 || SessionSource.Orca) _fire("mapped", Legacy[i]);
             else if (Digit[i] > 0) _fire("task", Digit[i]);
             else _fire("codex", i == 4 ? 9 : i == 5 ? 10 : 12);
         }
@@ -130,8 +166,9 @@ namespace Cxt1024Bridge
         internal void Pro22Action(string kind, int value, int layer, IntPtr window, long generation)
         {
             if (kind == "taskbar") { LaunchTaskbarSlot(value, window, generation); return; }
+            if (kind == "orca") { FocusTerminalSlot(value, window, generation); return; }
             if (kind == "tmux") { FocusTerminalSlot(value, window, generation); return; }
-            if (kind == "mapped") { Button(layer, value, false, window, generation); return; }
+            if (kind == "mapped") { NamedAction("button." + value, layer, window, generation, WindowsControllerClock.Now, "pro22"); return; }
             if (kind == "number")
             {
                 // Immediate input preserves ordering with hardware Enter. No host NumLock or IME toggle.
@@ -145,7 +182,9 @@ namespace Cxt1024Bridge
             double deadline = WindowsControllerClock.Now + 0.5;
             EnqueueForContext(window, generation, delegate
             {
-                if (kind == "task") SwitchTask(value);
+                if (kind == "orcaNew") OrcaDesktop.Command(window, "新对话", "New conversation", "New chat");
+                else if (kind == "orcaLeft") OrcaLeft(value, window, generation);
+                else if (kind == "task") SwitchTask(value);
                 else if (kind == "focus") FocusTask(value);
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));
                 else if (kind == "sideChat")

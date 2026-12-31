@@ -26,27 +26,36 @@ namespace Cxt1024Bridge
         internal WindowsControllerChooser(List<WindowsChooserRecord> tasks,
             List<WindowsChooserRecord> terminals, int layer)
         {
-            _records = new[] { tasks, terminals };
-            Text = "Bridge · 任务与会话"; ClientSize = new Size(590, 430);
-            MinimumSize = new Size(490, 330); StartPosition = FormStartPosition.CenterScreen;
-            Font = new Font("Microsoft YaHei UI", 10); TopMost = true; KeyPreview = true;
+            _records = SessionSource.Orca ? new[] { terminals } : new[] { tasks, terminals };
+            Text = "Bridge · 任务与会话";
+            BridgeUi.SizeWindow(this, 700, 525, 580, 380);
+            TopMost = true; KeyPreview = true;
             _group.DropDownStyle = ComboBoxStyle.DropDownList;
-            _group.Items.AddRange(new object[] { "Codex 任务", "tmux 已有会话" });
-            _group.SetBounds(18, 18, 554, 30); _group.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            if (SessionSource.Orca)
+            {
+                Text = "Bridge · Orca 对话";
+                _group.Items.Add(KeyboardModels.GuideDevice(false) == "pro12"
+                    ? "12E4 Pro · 左两列 Bot 01–06  ·  右两列对话 01–06"
+                    : "22E4 Pro · 左侧 Bot 01–08  ·  数字对话 01–10  ·  FN + ／ 打开 Bot 08");
+                _group.Enabled = false;
+            }
+            else _group.Items.AddRange(new object[] { "Codex 任务", "tmux 已有会话" });
+            BridgeUi.Bounds(_group, 18, 18, 664, 36); _group.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _group.SelectedIndexChanged += delegate { Reload(); };
             Controls.Add(_group);
-            _rows.SetBounds(18, 64, 554, 310); _rows.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            _rows.DrawMode = DrawMode.OwnerDrawFixed; _rows.ItemHeight = 48;
+            BridgeUi.Bounds(_rows, 18, 64, 664, 410); _rows.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            _rows.DrawMode = DrawMode.OwnerDrawFixed; _rows.ItemHeight = BridgeUi.Px(48);
             _rows.DrawItem += DrawRow; _rows.DoubleClick += delegate { Confirm(); };
             Controls.Add(_rows);
-            _empty.Text = "暂无可选项目；这里不会新建 tmux 会话";
+            _empty.Text = SessionSource.Orca ? "暂无可选项目，请打开对应应用" : "暂无可选项目；这里不会新建 tmux 会话";
             _empty.AutoSize = false; _empty.TextAlign = ContentAlignment.MiddleCenter;
-            _empty.SetBounds(22, 170, 546, 64); _empty.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            BridgeUi.Bounds(_empty, 22, 170, 656, 64); _empty.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             Controls.Add(_empty); _empty.BringToFront();
             var hint = new Label { Text = "↑ ↓ 选择    A / Enter 确认    B / Esc 返回    LB / RB 切组", AutoSize = false };
-            hint.SetBounds(18, 390, 554, 26); hint.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            BridgeUi.Bounds(hint, 18, 479, 664, 32); hint.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(hint);
-            _group.SelectedIndex = layer == 2 ? 1 : 0;
+            if (SessionSource.Orca) hint.Text = "↑ ↓ 选择    A / Enter 打开对话    B / Esc 返回";
+            _group.SelectedIndex = !SessionSource.Orca && layer == 2 ? 1 : 0;
             KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 string control = e.KeyCode == Keys.Enter ? "a" : e.KeyCode == Keys.Escape ? "b" :
@@ -65,7 +74,7 @@ namespace Cxt1024Bridge
                 case "a": Confirm(); break;
                 case "b": case "menu": Close(); break;
                 case "lb": case "left": _group.SelectedIndex = 0; break;
-                case "rb": case "right": _group.SelectedIndex = 1; break;
+                case "rb": case "right": if (_records.Length > 1) _group.SelectedIndex = 1; break;
                 case "up": MoveSelection(-1); break;
                 case "down": MoveSelection(1); break;
             }
@@ -98,12 +107,12 @@ namespace Cxt1024Bridge
                 record.State == AiTaskState.Completed ? Color.ForestGreen :
                 record.State == AiTaskState.WaitingForInput ? Color.DarkOrange :
                 record.State == AiTaskState.Error ? Color.Firebrick : Color.Gray;
-            using (var brush = new SolidBrush(color)) e.Graphics.FillRectangle(brush, e.Bounds.X + 12, e.Bounds.Y + 16, 14, 14);
+            using (var brush = new SolidBrush(color)) e.Graphics.FillRectangle(brush, e.Bounds.X + BridgeUi.Px(12), e.Bounds.Y + BridgeUi.Px(16), BridgeUi.Px(14), BridgeUi.Px(14));
             bool isTask = _group.SelectedIndex == 0;
             string state = record.State == AiTaskState.Thinking ? "运行中" : record.State == AiTaskState.Completed ? (isTask ? "完成未查看" : "新完成") :
                 record.State == AiTaskState.WaitingForInput ? "等待输入" : record.State == AiTaskState.Error ? "出错" : (isTask ? "空闲 / 已查看 / 已停止" : "空闲 / 已查看");
             TextRenderer.DrawText(e.Graphics, record.Title + "  ·  " + state, Font,
-                new Rectangle(e.Bounds.X + 38, e.Bounds.Y + 12, e.Bounds.Width - 46, 28), e.ForeColor,
+                new Rectangle(e.Bounds.X + BridgeUi.Px(38), e.Bounds.Y + BridgeUi.Px(12), e.Bounds.Width - BridgeUi.Px(46), BridgeUi.Px(30)), e.ForeColor,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             e.DrawFocusRectangle();
         }

@@ -90,7 +90,7 @@ namespace Cxt1024Bridge
         internal const int OemCloseBrackets = 0xDD;
     }
 
-    internal static class InputSender
+    internal static partial class InputSender
     {
         internal static bool WaitForKeyRelease(int virtualKeyCode, int timeoutMilliseconds)
         {

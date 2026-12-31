@@ -10,6 +10,23 @@ namespace Cxt1024Bridge
             int count = 0;
             Action<bool, string> check = delegate(bool condition, string name)
             { count++; if (!condition) throw new InvalidOperationException("Device integration: " + name); };
+            check(BridgeUi.ScaleFor(3840,2160,96) == 2 && BridgeUi.ScaleFor(3840,2160,192) == 2 &&
+                BridgeUi.ScaleFor(1920,1080,96) == 1 && BridgeUi.ScaleFor(1920,1080,144) == 1.5f, "4K and Windows DPI not multiplied");
+            check(KeyboardModels.Model("HID#vid_5754&pid_12e4&mi_00") == 2 && KeyboardModels.Model("VID_5754&PID_C401") == 1 &&
+                KeyboardModels.Model("VID_5754&PID_22E4") == 4 && KeyboardModels.Model("VID_9999&PID_12E4") == 0, "identify models by USB");
+            check(KeyboardModels.Select(2,"",false) == "pro12" && KeyboardModels.Select(1,"",false) == "keyboard" &&
+                KeyboardModels.Select(7,"",true) == "pro22" && KeyboardModels.Select(7,"",false) == "pro12" &&
+                KeyboardModels.Select(7,"keyboard",false) == "keyboard" && KeyboardModels.Select(7,"pro12",true) == "pro12" &&
+                KeyboardModels.Select(4,"keyboard",true) == "pro22", "route shared key sets and ignore absent preferences");
+            var taps = new HashSet<string>();
+            var keys = new Pro22Keys(delegate {}) { WorkTap = usage => taps.Add(Pro22Keys.ControlId(usage)) };
+            for (int usage = 1; usage <= 21; usage++)
+            {
+                if (usage == Pro22Keys.Num) continue;
+                keys.Update(1 << usage, usage * 100, 1); keys.Update(0, usage * 100 + 20, 1);
+            }
+            check(taps.Count == 19 && !taps.Contains(null) && taps.Contains("left.7") && taps.Contains("button.12") &&
+                Pro22Keys.ControlId(Pro22Keys.Fn) == null && Pro22Keys.ControlId(Pro22Keys.Num) == null, "22E4 taps exclude FN and NUM");
             string first = "10\t/dev/pts/1\t$1\t%7\t@3", second = "20\t/dev/pts/2\t$2\t%8\t@4";
             var one = TmuxSessionClient.ResolveUniqueClientTarget(new[] { first }, null);
             check(one.PaneId == "%7", "one client is exact");

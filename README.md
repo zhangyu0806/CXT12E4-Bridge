@@ -1,8 +1,14 @@
 # CXT12E4 Bridge
 
+Windows 用户可按[Orca 模式说明](README-CXT12E4.md#windows-可选的-orca-模式)将 L1、L2 和两款 Pro 的状态灯切换到 Orca。右键托盘图标 → 分层按键设置 → [Orca Bot 排序…](https://cxt12e4.11166666.xyz/shortcuts.html#orca-bot-order) 可调整左侧 Bot 的顺序。12E4 Pro 使用前 6 位，22E4 Pro 使用全部 8 位。未启用 Orca 时仍使用 Codex 和 tmux。
+
 支持 CXT 12E4、Windows 版 12E4 Pro、22E4 Pro 和 Xbox 手柄。按前台应用切换八层动作，用状态灯显示 Codex 任务与 tmux 会话进度。
 
+Windows 版右键托盘图标进入「分层按键设置」，依次提供 **22E4 Pro、12E4 Pro、12E4、Xbox** 四个独立入口。每个设备都能编辑八个应用层。参见[分层设置与型号区别](README-CXT12E4.md#windows-四个设备的分层设置)。
+
 Application-aware keyboard and controller bridges for Windows and macOS, with a QMK keymap and optional terminal status integrations.
+
+Windows 可在托盘的「输入法与主键盘」启用按窗口切换中英文、左右 Shift 和 HJKL 快捷键。该功能独立于设备配置，默认关闭，详见[输入设置](README-CXT12E4.md#Windows-输入法与主键盘)和[本地快捷键手册](docs/cxt12e4-manual/shortcuts.html#personal)。
 
 [Windows 手册](https://cxt12e4.11166666.xyz/index.html) · [Windows 快捷键](https://cxt12e4.11166666.xyz/shortcuts.html) · [Mac 手册](https://cxt12e4.11166666.xyz/mac/index.html) · [Mac tmux 配置](https://cxt12e4.11166666.xyz/mac/tmux.html) · [个人快捷键参考](https://cxt12e4.11166666.xyz/)
 

@@ -601,7 +601,7 @@ namespace Cxt1024Bridge
             return result;
         }
 
-        internal static List<string> DescribeRawKeyboards()
+        internal static List<string> DescribeRawKeyboards(bool namesOnly = false)
         {
             var lines = new List<string>();
             uint count = 0;
@@ -625,6 +625,11 @@ namespace Cxt1024Bridge
                         continue;
                     string name;
                     bool nameOk = TryReadDeviceName(item.Device, out name);
+                    if (namesOnly)
+                    {
+                        if (nameOk && name.IndexOf("VID_5754&PID_", StringComparison.OrdinalIgnoreCase) >= 0) lines.Add(name);
+                        continue;
+                    }
                     bool infoOk = IsKeyboardDeviceInfo(item.Device);
                     Guid containerId = Guid.Empty;
                     bool containerOk = nameOk && TryReadContainerId(name, out containerId);
