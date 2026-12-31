@@ -306,7 +306,7 @@ namespace Cxt1024Bridge
                             (window == origin || ForegroundWindowActivator.Activate(window));
                     })) return false;
                 }
-                else if (!OrcaCatalog.StillListed(target) || !OrcaDesktop.Open(target, chats, origin)) return false;
+                else if (!_catalog.StillListed(target) || !OrcaDesktop.Open(target, chats, origin, _catalog)) return false;
                 lock (_gate)
                 {
                     if (_stop.WaitOne(0)) return false;

@@ -249,7 +249,7 @@ if(orcaMode){
     else if(item.textContent.startsWith('单独长按 FN')) item.textContent='FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话。';
     else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
     else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 从回复创建分支，PGD 向右拆分，HOM 查看对话列表，PGU 或 ／ 切换右侧栏，ALT 或 ＊ 切换左侧栏。';
-    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='普通对话和 Bot 分开编号。短按 HOM 可查看对话列表。L1 或 L2 短按数字切入。工作模式下任意层长按数字 650 毫秒切回 Orca 并聚焦输入框。';
+    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='普通对话和 Bot 分开编号。短按 HOM 查看编号。L1 或 L2 短按数字切入。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。左栏显示「工作区」时，支持仅打开一个会话且对话标题唯一的本机 Git 工作区。其他情况请切回「对话」并展开列表。';
     else if(item.textContent.startsWith('Codex 运行')) item.textContent='22 个键默认亮白灯，空位、空闲和已读都为白色。蓝色运行、黄色等待、绿色新完成或未读、红色错误。连续 40 分钟无键鼠输入时自动熄灭全部灯光，再次操作键盘或鼠标后恢复白色背光和当前对话状态。';
     else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 和 10 个普通对话的状态。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
     else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端','粉色 · Orca 导航');

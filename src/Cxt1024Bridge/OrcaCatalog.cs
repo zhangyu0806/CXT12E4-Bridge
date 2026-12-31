@@ -40,8 +40,23 @@ namespace Cxt1024Bridge
             public Home[] chats { get; set; }
             public bool botOwned { get; set; }
             public Worktree worktree { get; set; }
+            public Worktree[] worktrees { get; set; }
+            public string worktreeId { get; set; }
+            public bool activated { get; set; }
         }
-        internal sealed class Worktree { public string id { get; set; } public bool isArchived { get; set; } }
+        internal sealed class Worktree
+        {
+            public string id { get; set; }
+            public bool isArchived { get; set; }
+            public string hostId { get; set; }
+            public string instanceId { get; set; }
+            public TreeIdentity identity { get; set; }
+        }
+        internal sealed class TreeIdentity
+        {
+            public string key { get; set; }
+            public string executionHostId { get; set; }
+        }
         internal sealed class Bot
         {
             public string id { get; set; }
@@ -143,12 +158,73 @@ namespace Cxt1024Bridge
             return _folders[tree] = !details.botOwned;
         }
 
-        internal static bool StillListed(OrcaChat chat)
+        private static bool Listed(Row r, OrcaChat chat)
         {
-            Row[] rows = Query("agent list").agents;
-            return rows != null && rows.Any(r => r != null && r.kind == "chat" &&
+            return r != null && r.kind == "chat" &&
                 r.orcaSessionId == chat.Id && r.worktreeId == chat.Worktree && r.title != null &&
-                r.title.Trim() == chat.Title && (r.hostId == null || r.hostId == "local"));
+                r.title.Trim() == chat.Title && (r.hostId == null || r.hostId == "local");
+        }
+
+        internal bool StillListed(OrcaChat chat)
+        {
+            Row[] rows = _query("agent list").agents;
+            return rows != null && rows.Any(r => Listed(r, chat));
+        }
+
+        // The Workspaces sidebar has no chat buttons. Activation selects a workspace,
+        // not a chat. Only use this route for a single local session with an
+        // unambiguous tab title. Never splice a path or title into a CLI command.
+        internal static bool SoleChat(OrcaChat chat, Row[] agents)
+        {
+            if (agents == null || chat == null || chat.HomeId != null || GuidText(chat.Id) == null ||
+                string.IsNullOrWhiteSpace(chat.Title) || string.IsNullOrEmpty(chat.Worktree) ||
+                chat.Worktree.StartsWith("folder:", StringComparison.Ordinal)) return false;
+            Row[] candidates = agents.Where(r => r != null && (r.worktreeId == chat.Worktree ||
+                r.orcaSessionId == chat.Id || (r.kind == "chat" && (r.title ?? "").Trim() == chat.Title))).ToArray();
+            return candidates.Length == 1 && Listed(candidates[0], chat);
+        }
+
+        internal static string LocalSelector(OrcaChat chat, Worktree[] trees)
+        {
+            if (trees == null || chat == null || string.IsNullOrEmpty(chat.Worktree) ||
+                chat.Worktree.StartsWith("folder:", StringComparison.Ordinal)) return null;
+            var found = trees.Where(w => w != null && w.id == chat.Worktree).ToArray();
+            if (found.Length != 1) return null;
+            var tree = found[0];
+            string id = GuidText(tree.instanceId);
+            if (id == null || tree.isArchived || tree.hostId != "local" || tree.identity == null ||
+                tree.identity.executionHostId != "local" || tree.identity.key != "wt2:local:" + id ||
+                trees.Count(w => w != null && w.identity != null && w.identity.key == tree.identity.key) != 1)
+                return null;
+            return "identity:wt2:local:" + id;
+        }
+
+        internal Worktree[] ProbeTrees()
+        {
+            try { return _query("worktree list").worktrees; }
+            catch (IOException) { return null; }
+            catch (TimeoutException) { return null; }
+        }
+        internal bool CanRoute(OrcaChat chat, Worktree[] trees)
+        {
+            return SoleChat(chat, _agents) && LocalSelector(chat, trees) != null;
+        }
+
+        internal bool ActivateSoleChat(OrcaChat chat, Func<bool> foreground, Func<bool> tabActive)
+        {
+            if (chat == null || chat.HomeId != null || string.IsNullOrEmpty(chat.Worktree) ||
+                chat.Worktree.StartsWith("folder:", StringComparison.Ordinal) || !foreground()) return false;
+            string selector = LocalSelector(chat, _query("worktree list").worktrees);
+            if (selector == null || !foreground()) return false;
+            // Orca's CLI 'active' selector resolves the caller's directory.
+            // Use the actual tab, then the exact activation receipt and a fresh
+            // session inventory. The caller also verifies the resulting tab.
+            if (!SoleChat(chat, _query("agent list").agents) || !foreground()) return false;
+            if (tabActive()) return foreground();
+            if (!foreground()) return false;
+            var receipt = _query("worktree activate --worktree " + selector);
+            return receipt.activated && receipt.worktreeId == chat.Worktree && foreground() &&
+                SoleChat(chat, _query("agent list").agents) && foreground();
         }
 
         internal List<OrcaChat> Read()

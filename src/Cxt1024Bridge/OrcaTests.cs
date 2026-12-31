@@ -66,12 +66,69 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: shared Orca Bot order, >8 bots, offline pins, blank, reset, restart and unread status.");
         }
 
+        private static void CheckWorkspaceSwitch()
+        {
+            var chat = Chat(3, AiTaskState.Thinking, 1);
+            chat.Worktree = Guid.NewGuid() + "::C:/example/space 中文";
+            string guid = Guid.NewGuid().ToString("D");
+            var tree = new OrcaCatalog.Worktree {
+                id = chat.Worktree, instanceId = guid, hostId = "local",
+                identity = new OrcaCatalog.TreeIdentity { key = "wt2:local:" + guid, executionHostId = "local" }
+            };
+            var agent = new OrcaCatalog.Row { kind = "chat", title = chat.Title, worktreeId = chat.Worktree,
+                orcaSessionId = chat.Id, hostId = "local" };
+            var rows = new[] { agent };
+            bool change = true, stayListed = true, accepted = true;
+            int activations = 0;
+            var catalog = new OrcaCatalog(delegate(string cmd) {
+                if (cmd == "agent list") return new OrcaCatalog.Payload { agents = rows };
+                if (cmd == "worktree list") return new OrcaCatalog.Payload { worktrees = new[] { tree } };
+                Check(cmd == "worktree activate --worktree identity:wt2:local:" + guid, "fixed identity selector only");
+                activations++;
+                if (!stayListed) rows = new OrcaCatalog.Row[0];
+                return new OrcaCatalog.Payload { activated = accepted, worktreeId = change ? tree.id : "wrong" };
+            });
+            Check(catalog.ActivateSoleChat(chat, () => true, () => true) && activations == 0, "active 03, empty sidebar");
+            Check(catalog.ActivateSoleChat(chat, () => true, () => false) && activations == 1, "workspace remembered behind bot");
+            activations = 0;
+            Check(catalog.ActivateSoleChat(chat, () => true, () => false) && activations == 1, "01 to 03");
+            int checks = 0;
+            Check(!catalog.ActivateSoleChat(chat, () => ++checks < 3, () => false) && activations == 1, "foreground changed");
+            rows = new[] {agent, new OrcaCatalog.Row {kind="chat", title="another", worktreeId=chat.Worktree}};
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "multiple chats");
+            rows[1] = new OrcaCatalog.Row {kind="chat", title=chat.Title, worktreeId="another"};
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "duplicate tab title");
+            rows = new[] { agent };
+            agent.hostId = "remote";
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "remote chat");
+            agent.hostId = "local";
+            tree.isArchived = true;
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "archived");
+            tree.isArchived = false;
+            tree.identity.executionHostId = "other";
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "remote execution host");
+            tree.identity.executionHostId = "local";
+            tree.identity.key += " --other";
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false), "invalid selector");
+            tree.identity.key = "wt2:local:" + guid;
+            Check(OrcaCatalog.LocalSelector(chat, new[]{tree,tree}) == null, "duplicate identity");
+            Check(!catalog.ActivateSoleChat(Chat(4,AiTaskState.Idle,1), () => true, () => false) && activations == 1, "folder not activated");
+            change = false;
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false) && activations == 2, "unverified workspace");
+            change = true; accepted = false;
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false) && activations == 3, "activation declined");
+            accepted = true; stayListed = false;
+            Check(!catalog.ActivateSoleChat(chat, () => true, () => false) && activations == 4, "closed during activation");
+            Console.WriteLine("PASS: Orca single-chat workspace navigation, stable identity, foreground and ambiguity guards.");
+        }
+
         internal static void Run()
         {
             SessionSource.ForTest(true);
             try
             {
                 CheckBotOrder();
+                CheckWorkspaceSwitch();
                 Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 && ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "Orca L1");
                 Check(ForegroundResolver.ResolveLayer("ChatGPT", "") != 1, "Codex detached");
                 foreach (string device in WindowsLayerProfiles.Devices)

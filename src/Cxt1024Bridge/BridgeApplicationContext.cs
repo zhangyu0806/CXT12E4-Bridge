@@ -129,7 +129,7 @@ namespace Cxt1024Bridge
                 _actions.Orca = _orca;
                 _actions.OrcaUnavailable = delegate
                 {
-                    if (!_exiting) ShowBalloon("Orca", "请打开 Orca 并展开对话列表，确认该位置有唯一匹配的聊天。", ToolTipIcon.Info);
+                    if (!_exiting) ShowBalloon("Orca", "未能确认目标对话。请在 Orca 左栏切到「对话」并展开列表，按 HOM 查看编号。", ToolTipIcon.Info);
                 };
             }
             else

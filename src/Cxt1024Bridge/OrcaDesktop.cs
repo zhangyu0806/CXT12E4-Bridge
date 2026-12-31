@@ -151,13 +151,20 @@ namespace Cxt1024Bridge
             return true;
         }
 
-        internal static bool Open(OrcaChat chat, List<OrcaChat> chats, IntPtr origin)
+        private static bool WorkspaceView(IntPtr window)
+        {
+            return window != IntPtr.Zero && AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                Named(ControlType.Button, "工作区选项", "Workspace options", "Workspaces options",
+                    "展开 工作区", "折叠 工作区", "Expand Workspaces", "Collapse Workspaces")) != null;
+        }
+
+        internal static bool Open(OrcaChat chat, List<OrcaChat> chats, IntPtr origin, OrcaCatalog catalog)
         {
             IntPtr window = Window();
             if (window == IntPtr.Zero || NativeMethods.GetForegroundWindow() != origin) return false;
             if (window != origin && !ForegroundWindowActivator.Activate(window)) return false;
             var rows = Rows(window);
-            if (rows.Count == 0 && AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+            if (rows.Count == 0 && !WorkspaceView(window) && AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
                 Named(ControlType.Button, "对话选项", "Conversation options", "Conversations options", "Chat options", "Chats options",
                 "展开 对话", "Expand Conversations", "Expand Chats", "搜索 bots、工作区和浏览器标签页")) == null &&
                 Command(window, "切换侧边栏", "Toggle sidebar"))
@@ -170,15 +177,32 @@ namespace Cxt1024Bridge
                 Thread.Sleep(130);
                 rows = Rows(window);
             }
-            Entry entry = Unique(rows, chats, chat);
-            if (entry == null || !Matches(chat, entry.Element.Current.Name) ||
-                !Invoke(entry.Element, window)) return false;
+            Func<bool> foreground = () => NativeMethods.GetForegroundWindow() == window;
+            if (rows.Count == 0)
+            {
+                if (!catalog.ActivateSoleChat(chat, foreground, () => Active(window, chat)))
+                {
+                    Logger.Warn("Orca: no chat rows and no verified single-chat workspace.");
+                    return false;
+                }
+            }
+            else
+            {
+                Entry entry = Unique(rows, chats, chat);
+                if (entry == null || !Matches(chat, entry.Element.Current.Name) ||
+                    !Invoke(entry.Element, window)) return false;
+            }
             for (int i = 0; i < 8; i++)
             {
-                Thread.Sleep(95);
-                if (NativeMethods.GetForegroundWindow() != window) return false;
-                if (Active(window, chat) && NativeMethods.GetForegroundWindow() == window) return true;
+                if (i > 0) Thread.Sleep(100);
+                if (!foreground()) return false;
+                try
+                {
+                    if (Active(window, chat) && foreground()) return true;
+                }
+                catch (ElementNotAvailableException) { /* tab strip is being rebuilt */ }
             }
+            Logger.Warn("Orca: target tab not confirmed after navigation.");
             return false;
         }
 
@@ -191,17 +215,25 @@ namespace Cxt1024Bridge
                 bots.Count, bots.Select(b => b.HomeId).Distinct().Count());
             var window = Window();
             var rows = Rows(window);
-            Console.WriteLine("Orca: {0} local chats, {1} sidebar rows, app={2}", list.Count, rows.Count, window != IntPtr.Zero);
+            var path = Path.Combine(Path.GetDirectoryName(Logger.LogPath), "orca-slots.txt");
+            var slots = new OrcaSlots(File.Exists(path) && new FileInfo(path).Length < 1024 ? File.ReadAllLines(path) : null);
+            slots.Update(list, rows);
+            var trees = catalog.ProbeTrees();
+            Console.WriteLine("Orca: {0} local chats, {1} sidebar rows, app={2}, workspacesView={3}",
+                list.Count, rows.Count, window != IntPtr.Zero, WorkspaceView(window));
             int matches = 0;
-            foreach (var c in list.Take(OrcaSlots.Count))
+            for (int i = 0; i < slots.Items.Length; i++)
             {
+                var c = slots.Items[i];
+                if (c == null) continue;
                 var target = Unique(rows, list, c);
                 object pattern;
                 bool canInvoke = target != null && target.Element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern);
-                if (canInvoke) matches++;
-                Console.WriteLine("Chat {0}: {1}, unique={2}, invokable={3}, unread={4}, active={5}",
-                    list.IndexOf(c) + 1, c.State, target != null, canInvoke, target != null && target.Unread,
-                    target != null && Active(window, c));
+                bool route = rows.Count == 0 && catalog.CanRoute(c, trees);
+                if (canInvoke || (route && window != IntPtr.Zero)) matches++;
+                Console.WriteLine("Chat {0}: {1}, unique={2}, invokable={3}, unread={4}, active={5}, workspaceEligible={6}",
+                    i + 1, c.State, target != null, canInvoke, target != null && target.Unread,
+                    window != IntPtr.Zero && Active(window, c), route);
             }
             if (window != IntPtr.Zero)
             {
