@@ -122,6 +122,96 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: Orca single-chat workspace navigation, stable identity, foreground and ambiguity guards.");
         }
 
+        private static void CheckJumpAndStep()
+        {
+            var chat = Chat(4, AiTaskState.Idle, 1);
+            chat.Worktree = "folder:" + Guid.NewGuid().ToString("D");
+            chat.Title = "Example, 中文";
+            var row = new OrcaCatalog.Row { kind = "chat", hostId = "local", title = chat.Title,
+                orcaSessionId = chat.Id, worktreeId = chat.Worktree, workspace = chat.Workspace };
+            var inventory = new[] { row };
+            var catalog = new OrcaCatalog(cmd => {
+                Check(cmd == "agent list", "picker never activates folders or queries by title via CLI");
+                return new OrcaCatalog.Payload { agents = inventory };
+            });
+            Check(catalog.CanJump(chat, true), "folder is available in Jump");
+            Check(OrcaDesktop.JumpLabel(chat, "Example, 中文 5小时前活跃 project") &&
+                OrcaDesktop.JumpLabel(chat, "Example, 中文 <1分钟前活跃 project") &&
+                OrcaDesktop.JumpLabel(chat, "Example, 中文 Active 1m ago project") &&
+                !OrcaDesktop.JumpLabel(chat, "Example, 中文 suffix 5小时前活跃 project") &&
+                !OrcaDesktop.JumpLabel(chat, "Example, 中文 5小时前活跃 other project") &&
+                !OrcaDesktop.JumpLabel(chat, "Example, 中文 5小时前活跃 other") &&
+                !OrcaDesktop.JumpLabel(chat, "other Example, 中文 5小时前活跃 project") &&
+                !OrcaDesktop.JumpLabel(chat, "Example, 中文 5小时前活跃 project Ctrl + 2"),
+                "match queried tab, not recent result or another workspace");
+            Check(OrcaDesktop.ChatOptions("对话选项（2 个筛选条件已启用）") &&
+                OrcaDesktop.ChatOptions("Chat options (2 filters)") && !OrcaDesktop.ChatOptions("对话选项, Codex"),
+                "sidebar filter suffix");
+            inventory = new[] { row, new OrcaCatalog.Row { title = chat.Title, kind = "terminal" } };
+            Check(!catalog.CanJump(chat, true), "ambiguous open tabs");
+            inventory[1].title += " different";
+            Check(!catalog.CanJump(chat, true), "title boundary ambiguity");
+            inventory = new[] { row };
+            row.hostId = "remote";
+            Check(!catalog.CanJump(chat, true), "remote title");
+            row.hostId = "local"; row.workspace = "moved";
+            Check(!catalog.CanJump(chat, true), "workspace changed before selection");
+            row.workspace = chat.Workspace; row.orcaSessionId = Guid.NewGuid().ToString("D");
+            Check(!catalog.CanJump(chat, true), "replaced while querying");
+            row.orcaSessionId = chat.Id; chat.HomeId = chat.Id;
+            Check(!catalog.CanJump(chat, true), "Bot excluded");
+            chat.HomeId = null; chat.Title = row.title = "unsafe\nquery";
+            Check(!catalog.CanJump(chat, true), "control characters excluded");
+
+            foreach (int count in new[] { 1, 6, 18 })
+                foreach (bool forward in new[] { false, true })
+                    for (int start = -1; start < count; ++start)
+                    {
+                        int expected = start;
+                        for (int step = 1; step < count * 3 + 3; step++)
+                        {
+                            expected = expected < 0 ? (forward ? 0 : count - 1) :
+                                (expected + (forward ? 1 : -1) + count) % count;
+                            Check(OrcaSessions.StepIndex(count, start, forward, step) == expected,
+                                "coalesced chat navigation equals individual turns");
+                        }
+                    }
+            Check(OrcaSessions.StepIndex(0, -1, true, 1) == -1 && OrcaSessions.StepIndex(6, -2, true, 2) == -1 &&
+                OrcaSessions.StepIndex(6, 0, true, 0) == -1 && OrcaSessions.StepIndex(6, 3, false, int.MaxValue) == 2,
+                "empty, ambiguous, cancelled or large turn");
+            Console.WriteLine("PASS: Orca filtered folder Jump, identity recheck, exact tab labels and multi-step navigation.");
+        }
+
+        private static void CheckModelGestures()
+        {
+            bool astra;
+            Check(OrcaDesktop.ModelLabel("GPT-6.3-Astra 极致 Fast, Codex", out astra) && astra &&
+                OrcaDesktop.ModelLabel("GPT-6.2-Sol Low, Codex", out astra) && !astra, "paired Codex models");
+            Check(!OrcaDesktop.ModelLabel("GPT-6.2-Astra Low, Codex", out astra) &&
+                !OrcaDesktop.ModelLabel("Opus 5.6 High, Claude", out astra) &&
+                OrcaDesktop.Provider("Opus 5.6 High, Claude") == "Claude" &&
+                OrcaDesktop.Provider("Example High, Grok") == "Grok" &&
+                OrcaDesktop.Provider("权限 完全访问") == null && OrcaDesktop.Provider("Fast") == null,
+                "stay on the selected provider, reject unrelated controls");
+            Check(OrcaDesktop.DesiredEffort(true, 1, 1, EncoderGesture.CounterClockwise, out astra, 3) == 3 && !astra &&
+                OrcaDesktop.DesiredEffort(false, 2, 1, EncoderGesture.Clockwise, out astra, 4) == 1 && astra,
+                "combined turns across Sol and Astra");
+            for (int max = 1; max <= 6; ++max)
+            for (int value = 0; value <= max; ++value)
+            {
+                Check(OrcaDesktop.LocalEffort(value, max, 1, EncoderGesture.Clockwise, 3) == Math.Min(value+3,max) &&
+                    OrcaDesktop.LocalEffort(value, max, 1, EncoderGesture.CounterClockwise, 2) == Math.Max(value-2,0) &&
+                    OrcaDesktop.LocalEffort(value, max, 1, EncoderGesture.Press, 1) == max, "per-model slider limits");
+            }
+            Check(OrcaDesktop.LocalEffort(0,0,1,EncoderGesture.Press,1) < 0 &&
+                OrcaDesktop.LocalEffort(5,4,1,EncoderGesture.Clockwise,1) < 0, "invalid slider");
+            Check(OrcaDesktop.HighDirection("默认",0,4) > 0 && OrcaDesktop.HighDirection("Medium",1,4) > 0 &&
+                OrcaDesktop.HighDirection("High",2,4) == 0 && OrcaDesktop.HighDirection("高",3,5) == 0 &&
+                OrcaDesktop.HighDirection("Extra high",3,3) < 0 && OrcaDesktop.HighDirection("Max",4,4) < 0,
+                "High by label, including shortened scales and localized defaults");
+            Console.WriteLine("PASS: Orca provider scope, preset labels, bounded model scales and coalesced turns.");
+        }
+
         internal static void Run()
         {
             SessionSource.ForTest(true);
@@ -129,6 +219,8 @@ namespace Cxt1024Bridge
             {
                 CheckBotOrder();
                 CheckWorkspaceSwitch();
+                CheckModelGestures();
+                CheckJumpAndStep();
                 Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 && ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "Orca L1");
                 Check(ForegroundResolver.ResolveLayer("ChatGPT", "") != 1, "Codex detached");
                 foreach (string device in WindowsLayerProfiles.Devices)

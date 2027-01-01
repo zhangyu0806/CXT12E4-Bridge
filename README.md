@@ -16,6 +16,8 @@ Windows 可在托盘的「输入法与主键盘」启用按窗口切换中英文
 
 [独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.28.2)
 
+启用 [Orca 模式](README-CXT12E4.md#windows-可选的-orca-模式)后，Orca 前台自动进入 L1。数字键切对话，K2 旋转切相邻对话。普通文件夹或被筛选隐藏的对话可通过「跳转到…」定位已打开的唯一标签页。K1 旋转调节推理强度，按下 K1、K2 分别选择最高档和高档。Claude 等模型需提供可识别的推理滑块，预设只使用当前模型支持的选项。详见[旋钮和对话切换](README-CXT12E4.md#orca-旋钮和对话切换)。
+
 22E4 Pro 在 L8 使用 K4 滚动 Dia 网页时，请把鼠标停在网页内容上。顺时针向下，逆时针向上，连转加速，按下刷新。22E4 Pro 新配置用手柄按钮 22、23（JS_21、JS_22）表示逆时针和顺时针，旋转不再发右 Ctrl。旧配置用户需要在 CXT Hub 改这两个方向，按下保持右 Ctrl + F23。Bridge 核对 Ctrl 和鼠标位置后发送 Windows 原生滚轮事件。K3 仍控制缩放。
 
 22E4 Pro 断电后若 NUM 与数字键一起失效，可以单独运行 `Install-22E4-Pro.ps1 -EnableHubRecovery`，允许 Bridge 在设备连续拒绝读取时临时启动本机 CXT Hub。默认关闭，正常连接不启动，已有 Hub 由用户管理。详见[断电重连说明](install/windows-home/22E4-Pro.md#断电重连)。

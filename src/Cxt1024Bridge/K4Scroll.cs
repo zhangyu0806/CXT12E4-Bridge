@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Windows.Automation;
 
 namespace Cxt1024Bridge
 {
@@ -103,6 +104,47 @@ namespace Cxt1024Bridge
         {
             return NativeTurn(delta, () => fresh() && StillOver(window), ControlDown,
                 MonotonicMilliseconds, () => Thread.Sleep(1), InputSender.VerticalWheel);
+        }
+
+        internal static AutomationElement OrcaConversation(IntPtr window)
+        {
+            if (window == IntPtr.Zero || window != OrcaDesktop.Window()) return null;
+            var rows = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
+                new OrCondition(new PropertyCondition(AutomationElement.NameProperty, "对话"),
+                    new PropertyCondition(AutomationElement.NameProperty, "Conversation"))));
+            return rows.Count == 1 ? rows[0] : null;
+        }
+
+        // The hardware K4 should scroll the same conversation as K4 press.
+        // Never fall through to a global wheel over a sidebar or another app.
+        internal static bool ScrollOrca(IntPtr window, int delta, Func<bool> current)
+        {
+            if (delta == 0 || !current()) return false;
+            var conversation = OrcaConversation(window);
+            if (conversation == null || !current()) return false;
+            object pattern;
+            if (conversation.TryGetCurrentPattern(ScrollPattern.Pattern, out pattern))
+            {
+                var scroll = (ScrollPattern)pattern;
+                if (scroll.Current.VerticallyScrollable)
+                {
+                    var direction = delta > 0 ? ScrollAmount.SmallDecrement : ScrollAmount.SmallIncrement;
+                    int count = ActionEngine.StandardWheelEventCount(delta);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!current()) return false;
+                        scroll.Scroll(ScrollAmount.NoAmount, direction);
+                    }
+                    return true;
+                }
+            }
+            var bounds = conversation.Current.BoundingRectangle;
+            if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return false;
+            int x = (int)(bounds.Left + bounds.Width / 2), y = (int)(bounds.Top + bounds.Height / 2);
+            if (x < short.MinValue || x > short.MaxValue || y < short.MinValue || y > short.MaxValue) return false;
+            return Post(PageAt(window, x, y), delta, x, y, current, ControlDown, PostPhysical);
         }
 
         internal static bool NativeTurn(int delta, Func<bool> current, Func<bool> down,

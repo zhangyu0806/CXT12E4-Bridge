@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace Cxt1024Bridge
 {
@@ -270,11 +271,124 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: 22E4 K4 direct browser scroll, Ctrl races, direction, acceleration and signed coordinates.");
         }
 
+        private static void CheckOrcaInputs()
+        {
+            bool previous = SessionSource.Orca;
+            try
+            {
+                SessionSource.ForTest(true);
+                var window = new IntPtr(15);
+                long generation = 1;
+                var events = new List<string>();
+                var decoder = new PrivateTriggerDecoder();
+                using (var processor = new TriggerProcessor(() => 1, () => window, () => generation, delegate { },
+                    (layer, encoder, gesture, foreground, epoch) => events.Add(encoder + "." + (int)gesture),
+                    delegate { }, delegate { }, delegate { }))
+                {
+                    var layout = Pro22Layout.Bindings();
+                    Action<int, int> detent = delegate(int offset, int time)
+                    {
+                        var context = new PrivateInputContext { Foreground = window, Generation = generation };
+                        int key = PrivateTriggerDecoder.FirstPrivateKey + layout[offset] - 0x1168;
+                        decoder.Process(Vk.RightControl, true, true, time, context);
+                        decoder.Process(key, true, true, time + 1, context);
+                        decoder.Process(key, false, true, time + 2, context);
+                        var released = decoder.Process(Vk.RightControl, false, false, time + 3, context);
+                        Check(released.Triggers.Count == 1, "single completed encoder packet");
+                        processor.Process(released.Triggers[0]);
+                    };
+                    detent(6, 0); detent(6, 20); detent(6, 55); detent(7, 65);
+                    detent(16, 100); detent(16, 160); detent(17, 180);
+                    detent(26, 210); detent(27, 230);
+                    foreach (int offset in new[] { 15, 40, 41, 42 }) detent(offset, 240 + offset);
+                    Check(string.Join(",", events) == "1.2,1.2,1.0,2.2,2.2,2.0,3.2,3.0,1.1,2.1,3.1,4.1",
+                        "Orca encoder matrix, detents, bounce, reversal and all four presses");
+                    events.Clear();
+                    detent(6, 320);
+                    generation += 2; // Orca -> another app -> same Orca window
+                    detent(6, 330);
+                    processor.Process(new BridgeTrigger { Number = 2, IsEncoder = true, IsDown = true,
+                        EncoderGesture = EncoderGesture.Clockwise, Timestamp = 340, HasReceiptContext = true,
+                        ReceiptContextGeneration = generation - 2, ReceiptForeground = window });
+                    detent(16, 350);
+                    Check(string.Join(",", events) == "1.2,1.2,2.2", "new context starts its own debounce interval");
+                }
+
+                Check(ActionEngine.BatchOrcaTurn(1,1,EncoderGesture.Clockwise) &&
+                    ActionEngine.BatchOrcaTurn(1,2,EncoderGesture.CounterClockwise) &&
+                    ActionEngine.BatchOrcaTurn(2,1,EncoderGesture.Clockwise) &&
+                    !ActionEngine.BatchOrcaTurn(2,2,EncoderGesture.Clockwise) &&
+                    !ActionEngine.BatchOrcaTurn(1,1,EncoderGesture.Press) &&
+                    !ActionEngine.BatchOrcaTurn(1,4,EncoderGesture.Clockwise) &&
+                    !ActionEngine.IsOrcaLayer(0), "batch only model and chat turns");
+
+                // Exercise the same short-tap path as Pro22Input, including
+                // remappable keys, without opening a live chat or sending keys.
+                events.Clear();
+                var keys = new Pro22Keys((kind, n) => events.Add(kind + n));
+                keys.WorkTap = key => events.Add(Pro22Keys.ControlId(key));
+                foreach (int layer in new[] { 1, 2 })
+                {
+                    foreach (int key in new[] { 13, 14 })
+                    {
+                        keys.Update(1 << key, 0, layer); keys.Update(0, 90, layer);
+                        keys.Update(1 << key, 100, layer); keys.Update(0, 750, layer);
+                    }
+                    int fn = 1 << Pro22Keys.Fn;
+                    keys.Update(fn, 800, layer); keys.Update(fn | 1 << 21, 1700, layer);
+                    keys.Update(0, 1750, layer);
+                    Check(string.Join(",", events) == "button.5,orca4,button.6,orca5,orcaNew0",
+                        "Orca 04 and 05 short controls, long slots and FN+0");
+                    events.Clear();
+                }
+                CheckOrcaTurnQueue();
+            }
+            finally { SessionSource.ForTest(previous); }
+            Console.WriteLine("PASS: 22E4 Orca physical encoder decoding, L1/L2 chat 04/05, FN+0 and slow UI turn batches.");
+        }
+
+        private static void CheckOrcaTurnQueue()
+        {
+            using (var release = new ManualResetEvent(false))
+            using (var done = new ManualResetEvent(false))
+            using (var queue = new ActionDispatcher())
+            {
+                int now = 0;
+                var events = new List<int>();
+                var window = new IntPtr(1);
+                Action<int, int, EncoderGesture> turn = (generation, encoder, gesture) =>
+                    queue.EnqueueOrcaTurn(window, generation, 1, 1, encoder, gesture,
+                        count => events.Add((gesture == EncoderGesture.Clockwise ? 1 : -1) * (encoder * 10 + count)),
+                        () => Volatile.Read(ref now));
+                queue.Enqueue(delegate { release.WaitOne(3000); });
+                try
+                {
+                    turn(1, 1, EncoderGesture.Clockwise); // expires
+                    now = ActionDispatcher.OrcaTurnLifetimeMilliseconds + 1;
+                    turn(1, 1, EncoderGesture.Clockwise);
+                    now += 80;
+                    turn(1, 1, EncoderGesture.Clockwise);
+                    queue.Enqueue(() => events.Add(99)); // press barrier
+                    turn(1, 1, EncoderGesture.Clockwise);
+                    turn(1, 1, EncoderGesture.CounterClockwise);
+                    turn(1, 2, EncoderGesture.CounterClockwise);
+                    turn(1, 2, EncoderGesture.CounterClockwise);
+                    turn(3, 2, EncoderGesture.CounterClockwise);
+                    queue.Enqueue(() => done.Set());
+                    now += 500; // slower than the ordinary wheel lifetime
+                }
+                finally { release.Set(); }
+                Check(done.WaitOne(2000) && events.SequenceEqual(new[] { 12, 99, 11, -11, -22, -21 }),
+                    "coalesced turns preserve presses, direction, context, order and expiry");
+            }
+        }
+
         internal static void Run()
         {
             Reconnect();
             CheckK4Joystick();
             CheckK4();
+            CheckOrcaInputs();
             var events = new List<string>();
             var keys = new Pro22Keys((name, slot) => events.Add(name + slot));
             Action<string> expect = delegate(string what)

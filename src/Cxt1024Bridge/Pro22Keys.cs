@@ -182,7 +182,7 @@ namespace Cxt1024Bridge
             double deadline = WindowsControllerClock.Now + 0.5;
             EnqueueForContext(window, generation, delegate
             {
-                if (kind == "orcaNew") OrcaDesktop.Command(window, "新对话", "New conversation", "New chat");
+                if (kind == "orcaNew") OrcaDesktop.NewChat(window, InputContextGuard(window, generation));
                 else if (kind == "orcaLeft") OrcaLeft(value, window, generation);
                 else if (kind == "task") SwitchTask(value);
                 else if (kind == "focus") FocusTask(value);

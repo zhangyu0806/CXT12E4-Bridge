@@ -283,6 +283,18 @@ namespace Cxt1024Bridge
             }
         }
 
+        internal bool FocusActive(string id, IntPtr origin)
+        {
+            OrcaChat target;
+            lock (_gate)
+            {
+                if (!_live || id == null || id.StartsWith("bot:", StringComparison.Ordinal)) return false;
+                target = _slots.Items.FirstOrDefault(c => c != null && c.Id == id);
+                if (target == null || _chats.Count(c => c.Title == target.Title) != 1) return false;
+            }
+            return OrcaDesktop.FocusEditor(origin, target);
+        }
+
         internal bool Open(string id, IntPtr origin, bool focus = false)
         {
             List<OrcaChat> chats;
@@ -321,15 +333,28 @@ namespace Cxt1024Bridge
             catch (Exception ex) { Logger.Warn("Orca switch unavailable: " + ex.GetType().Name); return false; }
         }
 
-        internal bool Step(bool forward, IntPtr origin)
+        internal static int StepIndex(int count, int current, bool forward, int steps)
+        {
+            if (count <= 0 || current < -1 || current >= count || steps <= 0) return -1;
+            // From a Bot or an unnumbered tab, the first detent lands on the
+            // first (or last) chat. Further detents wrap in stable slot order.
+            long start = current < 0 ? (forward ? -1 : 0) : current;
+            return (int)((start + (forward ? steps : -steps) % count + count) % count);
+        }
+
+        internal bool Step(bool forward, IntPtr origin, int steps = 1)
         {
             OrcaChat[] items;
-            lock (_gate) items = _slots.Items.Where(c => c != null).ToArray();
-            if (items.Length == 0 || origin != OrcaDesktop.Window()) return false;
-            int current = Array.FindIndex(items, c => OrcaDesktop.Active(origin, c));
-            int next = current < 0 ? (forward ? 0 : items.Length - 1) :
-                (current + (forward ? 1 : -1) + items.Length) % items.Length;
-            return Open(items[next].Id, origin);
+            lock (_gate)
+            {
+                if (!_live) return false;
+                items = _slots.Items.Where(c => c != null).ToArray();
+            }
+            if (items.Length == 0 || steps <= 0 || origin == IntPtr.Zero || origin != OrcaDesktop.Window() ||
+                NativeMethods.GetForegroundWindow() != origin) return false;
+            int current = OrcaDesktop.ActiveIndex(origin, items);
+            int next = StepIndex(items.Length, current, forward, steps);
+            return next >= 0 && Open(items[next].Id, origin);
         }
 
         public void Dispose()

@@ -2,6 +2,8 @@
 
 用 Orca 的电脑可在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 并[重启 Bridge](#登录启动与手动恢复)。L1、L2 和两组状态灯将使用 Orca，无需 WSL。详见 [Orca 映射和验证](../../README-CXT12E4.md#windows-可选的-orca-模式)。未指定时保留 Codex 和 tmux。
 
+在 Orca 前台，L1 旋转 K1 调节当前模型支持的推理强度，旋转 K2 切普通对话。L2 手动切入后用 K1 切对话、K2 后退或前进。普通文件夹的对话需保留已打开的标签页，Bridge 可通过「跳转到…」定位。运行 `Cxt12E4Bridge.exe --orca-probe` 只读查看切换条件。参见[模型差异和排查步骤](../../README-CXT12E4.md#orca-旋钮和对话切换)。
+
 启用 Orca 后，右键 Bridge 托盘图标，选「分层按键设置 → [Orca Bot 排序…](../../README-CXT12E4.md#orca-bot-排序)」。按名称为各位置选择 Bot，点「保存并生效」，无需重启。12E4 Pro 使用前六位，22E4 Pro 使用全部八位。顺序只保存在本机，不随设备配置导出。
 
 这个目录是 Windows 的安装入口。键盘固件只负责发送私有触发码；自动切层、快捷键、K4 加速滚动、ChatGPT/tmux 切换和状态灯都需要 Windows Bridge 在本机运行。

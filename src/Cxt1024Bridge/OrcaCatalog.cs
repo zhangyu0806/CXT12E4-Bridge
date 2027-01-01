@@ -171,6 +171,29 @@ namespace Cxt1024Bridge
             return rows != null && rows.Any(r => Listed(r, chat));
         }
 
+        // The jump palette lists open tabs, even when project filters hide
+        // chat rows. Require a distinct title among *all* open sessions,
+        // including terminals and remote tabs, and a validated local ID.
+        internal static bool JumpTarget(OrcaChat chat, Row[] rows)
+        {
+            if (rows == null || chat == null || chat.HomeId != null || GuidText(chat.Id) == null ||
+                string.IsNullOrWhiteSpace(chat.Title) || chat.Title.Any(char.IsControl) ||
+                string.IsNullOrWhiteSpace(chat.Worktree) || string.IsNullOrWhiteSpace(chat.Workspace))
+                return false;
+            if (chat.Worktree.StartsWith("folder:", StringComparison.Ordinal) &&
+                GuidText(chat.Worktree.Substring(7)) == null) return false;
+            var matches = rows.Where(r => r != null && (r.orcaSessionId == chat.Id ||
+                (r.title ?? "").Trim() == chat.Title ||
+                (r.title ?? "").Trim().StartsWith(chat.Title + " ", StringComparison.Ordinal))).ToArray();
+            return matches.Length == 1 && Listed(matches[0], chat) &&
+                matches[0].workspace == chat.Workspace && (matches[0].repo ?? "") == (chat.Repo ?? "");
+        }
+
+        internal bool CanJump(OrcaChat chat, bool fresh)
+        {
+            return JumpTarget(chat, fresh ? _query("agent list").agents : _agents);
+        }
+
         // The Workspaces sidebar has no chat buttons. Activation selects a workspace,
         // not a chat. Only use this route for a single local session with an
         // unambiguous tab title. Never splice a path or title into a CLI command.
@@ -208,6 +231,11 @@ namespace Cxt1024Bridge
         internal bool CanRoute(OrcaChat chat, Worktree[] trees)
         {
             return SoleChat(chat, _agents) && LocalSelector(chat, trees) != null;
+        }
+
+        internal bool SoleLocalChat(OrcaChat chat)
+        {
+            return SoleChat(chat, _agents);
         }
 
         internal bool ActivateSoleChat(OrcaChat chat, Func<bool> foreground, Func<bool> tabActive)

@@ -131,7 +131,8 @@ namespace Cxt1024Bridge
             // Only an unmapped physical turn may follow the pointer independently
             // of focus. Presses, named actions and all other encoders keep the
             // existing foreground/context guards.
-            if (encoder == 4 && gesture != EncoderGesture.Press && device == "pro22" && Pro22Input.Attached)
+            if (encoder == 4 && gesture != EncoderGesture.Press && device == "pro22" && Pro22Input.Attached &&
+                !IsOrcaLayer(layer))
             {
                 IntPtr dia = K4Scroll.DiaAtPointer();
                 if (dia != IntPtr.Zero)
@@ -153,9 +154,48 @@ namespace Cxt1024Bridge
             EncoderDefault(layer, encoder, gesture, expectedForeground, expectedGeneration);
         }
 
+        internal static bool IsOrcaLayer(int layer)
+        {
+            return SessionSource.Orca && (layer == 1 || layer == 2);
+        }
+
+        internal static bool BatchOrcaTurn(int layer, int encoder, EncoderGesture gesture)
+        {
+            return IsOrcaLayer(layer) && gesture != EncoderGesture.Press &&
+                (encoder == 1 || (layer == 1 && encoder == 2));
+        }
+
         private void EncoderDefault(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
         {
             Func<bool> fresh = delegate { return WindowsControllerClock.Now <= deadline; };
+            // Physical turns have no caller deadline. Keep the shorter lifetime
+            // of explicitly mapped and controller actions intact.
+            if (deadline == double.MaxValue && BatchOrcaTurn(layer, encoder, gesture))
+            {
+                bool model = layer == 1 && encoder == 1;
+                long content = model ? _layers.ContentGeneration : 0;
+                Func<bool> active = InputContextGuard(expectedForeground, expectedGeneration);
+                _dispatcher.EnqueueOrcaTurn(expectedForeground, expectedGeneration, content, layer, encoder, gesture,
+                    delegate(int steps)
+                    {
+                        if (!active() || (model && _layers.ContentGeneration != content)) return;
+                        Logger.Info(string.Format(CultureInfo.InvariantCulture, "L{0} K{1} {2} x{3}", layer, encoder, gesture, steps));
+                        ExecuteEncoder(layer, encoder, gesture, expectedForeground, expectedGeneration, deadline, steps);
+                    });
+                return;
+            }
+            if (layer == 1 && SessionSource.Orca && gesture == EncoderGesture.Press && (encoder == 1 || encoder == 2))
+            {
+                long content = _layers.ContentGeneration;
+                double expires = Math.Min(deadline, WindowsControllerClock.Now +
+                    ActionDispatcher.OrcaTurnLifetimeMilliseconds / 1000.0);
+                EnqueueForContext(expectedForeground, expectedGeneration, delegate
+                {
+                    if (_layers.ContentGeneration == content)
+                        ExecuteEncoder(layer, encoder, gesture, expectedForeground, expectedGeneration, expires);
+                });
+                return;
+            }
             if (layer == 1 && !SessionSource.Orca && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
             {
                 long content = _layers.ContentGeneration;
@@ -254,6 +294,11 @@ namespace Cxt1024Bridge
                     _layers.ContextGeneration == expectedGeneration && WindowsControllerClock.Now <= deadline;
             };
             if (!current()) return;
+            if (IsOrcaLayer(layer))
+            {
+                K4Scroll.ScrollOrca(expectedForeground, delta, current);
+                return;
+            }
             if (layer == 1 && !SessionSource.Orca && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
                 return;
             if (layer == 0 && Pro22Input.Attached && K4Scroll.TryBrowser(delta, current))
@@ -365,7 +410,7 @@ namespace Cxt1024Bridge
             }
         }
 
-        private void ExecuteEncoder(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
+        private void ExecuteEncoder(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue, int steps = 1)
         {
             // Decoder waits for physical release; guard against another marker
             // or the main keyboard's RightCtrl pressed before execution.
@@ -380,7 +425,7 @@ namespace Cxt1024Bridge
                 case 1:
                     if (SessionSource.Orca)
                     {
-                        OrcaMainEncoder(encoder, gesture, expectedForeground, expectedGeneration);
+                        OrcaMainEncoder(encoder, gesture, expectedForeground, expectedGeneration, steps);
                         break;
                     }
                     if (encoder == 2 && Pro22Input.Attached && gesture != EncoderGesture.Press)
@@ -392,7 +437,7 @@ namespace Cxt1024Bridge
                     ChatGptEncoder(encoder, gesture);
                     break;
                 case 2:
-                    if (SessionSource.Orca) OrcaEncoder(encoder, gesture, expectedForeground, expectedGeneration);
+                    if (SessionSource.Orca) OrcaEncoder(encoder, gesture, expectedForeground, expectedGeneration, steps);
                     else TerminalEncoder(encoder, gesture);
                     break;
                 case 3:

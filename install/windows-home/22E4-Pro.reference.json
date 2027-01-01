@@ -201,6 +201,31 @@
       "Enter"
     ]
   ],
+  "orca": {
+    "sessionSource": "orca",
+    "digits": ["1","2","3","4","5","6","7","8","9","0"],
+    "doubleTapMs": 350,
+    "switchTargets": ["uniqueSidebarChat", "singleLocalGitSession", "uniqueOpenTab"],
+    "layers": {
+      "1": {
+        "shortPress": {
+          "PRT": "PixPin 截图", "SCR": "直接粘贴", "END": "创建分支", "PGD": "拆分标签页",
+          "HOM": "对话列表", "PGU": "右侧栏", "ALT": "左侧栏"
+        },
+        "K1": ["降低推理强度", "提高推理强度", "最高推理（支持时 Fast）"],
+        "K2": ["上一个对话", "下一个对话", "高推理（支持时标准速度）"]
+      },
+      "2": {
+        "K1": ["上一个对话", "下一个对话", "对话列表"],
+        "K2": ["返回", "前进", "搜索工作区"]
+      }
+    },
+    "sharedL1L2": {
+      "FN+0": "新建 Orca 对话",
+      "K3": ["聚焦后向左移一词", "聚焦后向右移一词", "聚焦输入框"],
+      "K4": ["加速向上滚动", "加速向下滚动", "滚到对话底部"]
+    }
+  },
   "codexShortPress": {
     "PRT": "Ctrl+Alt+C", "SCR": "Ctrl+V", "END": "forkThread",
     "PGD": "openSideChat", "HOM": "https://chatgpt.com/", "PGU": "stepWorkspaceLayout", "ALT": "toggleSidebar"

@@ -30,7 +30,7 @@ namespace Cxt1024Bridge
         internal static readonly string[] RightKeys = { "7","8","9","＊","4","5","6","／","1","2","3","0" };
         internal static readonly string[] LeftKeys = { "PRT","SCR","END","PGD","HOM","PGU","ALT" };
         private static readonly string[] LeftNavigation = { "PixPin 截图","PixPin 贴图","End","向下翻页","Home","向上翻页","上个窗口" };
-        private static readonly string[] LeftOrca = { "PixPin 截图","直接粘贴","创建分支","向右拆分","对话列表","右侧栏","左侧栏" };
+        private static readonly string[] LeftOrca = { "PixPin 截图","直接粘贴","创建分支","拆分标签页","对话列表","右侧栏","左侧栏" };
         private static readonly string[] LeftCodex = { "PixPin 截图","直接粘贴","分叉任务","侧边聊天","右栏 ChatGPT","右侧分栏","左侧栏" };
         private static readonly string[] RightCodex = { "任务 7","任务 8","任务 9","左侧栏","任务 4","任务 5","任务 6","右侧分栏","任务 1","任务 2","任务 3","新建聊天" };
         private static readonly string[] Buttons = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb", "l3", "r3" };

@@ -22,6 +22,8 @@ namespace Cxt1024Bridge
         private readonly int[] _lastEncoderAt = new int[5];
         private readonly EncoderGesture[] _lastEncoderGesture = new EncoderGesture[5];
         private readonly bool[] _hasEncoderGesture = new bool[5];
+        private long _encoderGeneration;
+        private IntPtr _encoderWindow;
         private readonly bool[] _physicalDown = new bool[13];
         private readonly long[] _physicalPressToken = new long[13];
         private readonly TriggerProcessorTestHooks _testHooks;
@@ -108,11 +110,7 @@ namespace Cxt1024Bridge
                     if (_disposed || _stopping)
                         return;
                     int layer = _currentLayer();
-                    if (trigger.IsDown && ShouldDispatchEncoder(
-                        layer,
-                        trigger.Number,
-                        trigger.EncoderGesture,
-                        unchecked((int)trigger.Timestamp)))
+                    if (trigger.IsDown)
                     {
                         IntPtr foreground;
                         long generation;
@@ -125,6 +123,16 @@ namespace Cxt1024Bridge
                             foreground = trigger.ReceiptForeground;
                             generation = trigger.ReceiptContextGeneration;
                         }
+                        // A discarded packet must not suppress the first valid
+                        // detent after changing window or returning to a layer.
+                        if (_encoderGeneration != generation || _encoderWindow != foreground)
+                        {
+                            Array.Clear(_hasEncoderGesture, 0, _hasEncoderGesture.Length);
+                            _encoderGeneration = generation;
+                            _encoderWindow = foreground;
+                        }
+                        if (!ShouldDispatchEncoder(layer, trigger.Number, trigger.EncoderGesture,
+                            unchecked((int)trigger.Timestamp))) return;
                         NotifyActionDispatchStarting("encoder", trigger.Number);
                         _encoderAction(layer, trigger.Number, trigger.EncoderGesture, foreground, generation);
                     }
@@ -375,9 +383,9 @@ namespace Cxt1024Bridge
 
         internal static int EncoderMinimumInterval(int layer, int encoder)
         {
-            if (layer == 1 && encoder == 1)
+            if (!SessionSource.Orca && layer == 1 && encoder == 1)
                 return 650;
-            if (layer == 1 && encoder == 2)
+            if (!SessionSource.Orca && layer == 1 && encoder == 2)
                 return 300;
             return 35;
         }

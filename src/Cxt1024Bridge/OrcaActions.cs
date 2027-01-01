@@ -25,6 +25,8 @@ namespace Cxt1024Bridge
         internal OrcaSessions Orca;
         internal Action OrcaUnavailable;
         private readonly OrcaTapSequence _orcaTap = new OrcaTapSequence();
+        // Accessed only on the serialized action dispatcher.
+        private string _lastVerifiedOrcaTap;
 
         private void QueueOrcaTap(int slot, IntPtr window, long generation, double received)
         {
@@ -35,8 +37,12 @@ namespace Cxt1024Bridge
             EnqueueForContext(window, generation, delegate
             {
                 if (window != OrcaDesktop.Window() || Orca.Identity(slot) != id ||
-                    WindowsControllerClock.Now - received > (focus ? 1.5 : 0.5)) return;
+                    WindowsControllerClock.Now - received > ActionDispatcher.OrcaTurnLifetimeMilliseconds / 1000.0) return;
+                string previous = _lastVerifiedOrcaTap;
+                _lastVerifiedOrcaTap = null;
+                if (focus && previous == id && Orca.FocusActive(id, window)) return;
                 if (!Orca.Open(id, window, focus)) OrcaUnavailable();
+                else if (!focus) _lastVerifiedOrcaTap = id;
             });
         }
         // Bridge key order on the 22E4 is 789*, 456/, 1230.
@@ -60,7 +66,7 @@ namespace Cxt1024Bridge
             "光标前移一词", "聚焦输入框", "光标后移一词", "加速向上滚动", "滚到底部", "加速向下滚动"
         };
         internal static readonly string[] OrcaMainEncoders = {
-            "降低推理强度", "Ultra + Fast", "提高推理强度", "上一个对话", "High + 标准速度", "下一个对话",
+            "降低推理强度", "最高推理（支持时 Fast）", "提高推理强度", "上一个对话", "高推理（支持时标准速度）", "下一个对话",
             "光标前移一词", "聚焦输入框", "光标后移一词", "加速向上滚动", "滚到底部", "加速向下滚动"
         };
 
@@ -70,23 +76,30 @@ namespace Cxt1024Bridge
             switch (key)
             {
                 case 3: OrcaDesktop.BranchLast(window); break;
-                case 4: OrcaDesktop.Command(window, "向右拆分", "Split right"); break;
+                case 4: OrcaDesktop.SplitChat(window); break;
                 case 5: OrcaChooser(window, generation); break;
                 case 6: OrcaDesktop.Command(window, "切换右侧边栏", "Toggle right sidebar"); break;
                 case 7: OrcaDesktop.Command(window, "切换侧边栏", "Toggle sidebar"); break;
             }
         }
 
-        private void OrcaMainEncoder(int encoder, EncoderGesture gesture, IntPtr window, long generation)
+        private void OrcaMainEncoder(int encoder, EncoderGesture gesture, IntPtr window, long generation, int steps = 1)
         {
             if (Orca == null || window != OrcaDesktop.Window() || NativeMethods.GetForegroundWindow() != window) return;
             if (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press))
             {
-                if (!OrcaDesktop.AdjustModel(window, encoder, gesture, InputContextGuard(window, generation)))
+                long content = _layers.ContentGeneration;
+                var active = InputContextGuard(window, generation);
+                if (!OrcaDesktop.AdjustModel(window, encoder, gesture, () => active() && content == _layers.ContentGeneration, steps))
+                {
                     Logger.Warn("Orca model control unavailable or unverified.");
+                    if (OrcaModelUnavailable != null) OrcaModelUnavailable();
+                }
             }
-            else OrcaEncoder(encoder == 2 ? 1 : encoder, gesture, window, generation);
+            else OrcaEncoder(encoder == 2 ? 1 : encoder, gesture, window, generation, steps);
         }
+
+        internal Action OrcaModelUnavailable;
 
         private void OrcaChooser(IntPtr window, long generation)
         {
@@ -112,7 +125,7 @@ namespace Cxt1024Bridge
             }
         }
 
-        private void OrcaEncoder(int encoder, EncoderGesture gesture, IntPtr window, long generation)
+        private void OrcaEncoder(int encoder, EncoderGesture gesture, IntPtr window, long generation, int steps = 1)
         {
             if (Orca == null || window != OrcaDesktop.Window() || NativeMethods.GetForegroundWindow() != window) return;
             bool press = gesture == EncoderGesture.Press;
@@ -121,7 +134,7 @@ namespace Cxt1024Bridge
             {
                 case 1:
                     if (press) OrcaChooser(window, generation);
-                    else if (!Orca.Step(forward, window)) OrcaUnavailable();
+                    else if (!Orca.Step(forward, window, steps)) OrcaUnavailable();
                     break;
                 case 2:
                     if (press) OrcaDesktop.Command(window, "搜索 bots、工作区和浏览器标签页", "Search bots, workspaces, and browser tabs");
@@ -129,11 +142,11 @@ namespace Cxt1024Bridge
                     else OrcaDesktop.Command(window, "返回", "Back");
                     break;
                 case 3:
-                    if (press) OrcaDesktop.FocusEditor(window);
-                    else InputSender.Chord(forward ? Vk.Right : Vk.Left, Vk.LeftControl);
+                    if (OrcaDesktop.FocusEditor(window) && !press && InputContextGuard(window, generation)())
+                        InputSender.Chord(forward ? Vk.Right : Vk.Left, Vk.LeftControl);
                     break;
                 case 4:
-                    if (press) InputSender.Chord(Vk.End, Vk.LeftControl);
+                    if (press) OrcaDesktop.ScrollToEnd(window);
                     break;
             }
         }

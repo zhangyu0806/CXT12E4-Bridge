@@ -129,7 +129,14 @@ namespace Cxt1024Bridge
                 _actions.Orca = _orca;
                 _actions.OrcaUnavailable = delegate
                 {
-                    if (!_exiting) ShowBalloon("Orca", "未能确认目标对话。请在 Orca 左栏切到「对话」并展开列表，按 HOM 查看编号。", ToolTipIcon.Info);
+                    if (!_exiting) ShowBalloon("Orca", "未能确认目标对话。请检查侧栏的「对话」列表和筛选条件，在 L1 按 HOM 查看编号。", ToolTipIcon.Info);
+                };
+                DateTime lastModelHint = DateTime.MinValue;
+                _actions.OrcaModelUnavailable = delegate
+                {
+                    if (_exiting || (DateTime.UtcNow - lastModelHint).TotalSeconds < 8) return;
+                    lastModelHint = DateTime.UtcNow;
+                    ShowBalloon("Orca", "未能确认推理设置。请检查当前模型是否支持调档，或查看模型菜单中的提示。", ToolTipIcon.Info);
                 };
             }
             else

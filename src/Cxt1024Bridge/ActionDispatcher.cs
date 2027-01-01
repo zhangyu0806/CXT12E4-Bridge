@@ -18,11 +18,61 @@ namespace Cxt1024Bridge
         private int _queuedRotary;
         private readonly object _enqueueGate = new object();
         private ReasoningAdjustment _pendingReasoning;
+        private OrcaTurn _pendingOrca;
         private IntPtr _reasoningWindow;
         private long _reasoningGeneration;
         private long _reasoningContent;
         internal const int MaximumQueuedRotary = 24;
         internal const int RotaryLifetimeMilliseconds = 250;
+        // A verified family change alone can occupy the dispatcher for 1.6s.
+        internal const int OrcaTurnLifetimeMilliseconds = 2200;
+
+        private sealed class OrcaTurn
+        {
+            internal IntPtr Window;
+            internal long Generation, Content;
+            internal int Layer, Encoder, Steps, Last;
+            internal EncoderGesture Gesture;
+        }
+
+        // Orca's picker and chat navigation can each take longer than a normal
+        // wheel event. Combine successive detents waiting for that UI, stopping
+        // at a reversal, a press, a different control or a context change.
+        internal void EnqueueOrcaTurn(IntPtr window, long generation, long content, int layer, int encoder,
+            EncoderGesture gesture, Action<int> apply, Func<int> clock = null)
+        {
+            Func<int> now = clock ?? (() => Environment.TickCount);
+            lock (_enqueueGate)
+            {
+                if (_disposeIntent) return;
+                int received = now();
+                var pending = _pendingOrca;
+                if (pending != null && pending.Window == window && pending.Generation == generation &&
+                    pending.Content == content && pending.Layer == layer && pending.Encoder == encoder &&
+                    pending.Gesture == gesture && !IsRotaryExpired(pending.Last, received) &&
+                    pending.Steps < MaximumQueuedRotary)
+                {
+                    pending.Last = received;
+                    pending.Steps++;
+                    return;
+                }
+                if (!ReserveRotary()) return;
+                _pendingReasoning = null;
+                var batch = new OrcaTurn { Window = window, Generation = generation, Content = content,
+                    Layer = layer, Encoder = encoder, Gesture = gesture, Last = received, Steps = 1 };
+                _pendingOrca = batch;
+                AddToQueue(delegate
+                {
+                    lock (_enqueueGate)
+                    {
+                        if (ReferenceEquals(_pendingOrca, batch)) _pendingOrca = null;
+                    }
+                    Interlocked.Decrement(ref _queuedRotary);
+                    if (unchecked((uint)(now() - batch.Last)) <= OrcaTurnLifetimeMilliseconds)
+                        apply(batch.Steps);
+                });
+            }
+        }
 
         internal void EnqueueReasoning(IntPtr window, long generation, long content,
             bool increase, Action<ReasoningAdjustment> action)
@@ -30,6 +80,7 @@ namespace Cxt1024Bridge
             lock (_enqueueGate)
             {
                 if (_disposeIntent) return;
+                _pendingOrca = null;
                 if (_pendingReasoning != null && _reasoningWindow == window &&
                     _reasoningGeneration == generation && _reasoningContent == content)
                 {
@@ -58,16 +109,21 @@ namespace Cxt1024Bridge
             return unchecked((uint)(now - received)) > RotaryLifetimeMilliseconds;
         }
 
-        // Do not drop buttons or holds. Only rotary steps have a bounded
-        // backlog and expiry, so an old turn cannot replay after a slow action.
-        internal bool EnqueueRotary(Action action, Func<int> clock = null)
+        private bool ReserveRotary()
         {
-            if (action == null || _disposeIntent) return false;
             if (Interlocked.Increment(ref _queuedRotary) > MaximumQueuedRotary)
             {
                 Interlocked.Decrement(ref _queuedRotary);
                 return false;
             }
+            return true;
+        }
+
+        // Do not drop buttons or holds. Only rotary steps have a bounded
+        // backlog and expiry, so an old turn cannot replay after a slow action.
+        internal bool EnqueueRotary(Action action, Func<int> clock = null)
+        {
+            if (action == null || _disposeIntent || !ReserveRotary()) return false;
             Func<int> now = clock ?? (() => Environment.TickCount);
             int received = now();
             Enqueue(delegate
@@ -112,6 +168,7 @@ namespace Cxt1024Bridge
                 // Every other action is an ordering barrier (especially presets
                 // and task navigation). Never merge turns across that action.
                 _pendingReasoning = null;
+                _pendingOrca = null;
                 AddToQueue(action);
             }
         }

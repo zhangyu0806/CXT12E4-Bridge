@@ -53,16 +53,20 @@ namespace Cxt1024Bridge
             var result = new List<Entry>();
             if (window == IntPtr.Zero) return result;
             var root = AutomationElement.FromHandle(window);
-            var options = root.FindFirst(TreeScope.Descendants, Named(ControlType.Button,
+            // With project filters enabled, the options button appends the
+            // active filter count. Scope matching to the chat header's peers.
+            var header = root.FindFirst(TreeScope.Descendants, Named(ControlType.Button,
+                "折叠 对话", "Collapse Conversations", "Collapse Chats"));
+            var anchor = header ?? root.FindFirst(TreeScope.Descendants, Named(ControlType.Button,
                 "对话选项", "Conversation options", "Conversations options", "Chat options", "Chats options"));
-            if (options == null) return result;
-            var panel = TreeWalker.ControlViewWalker.GetParent(options);
+            if (anchor == null) return result;
+            var panel = TreeWalker.ControlViewWalker.GetParent(anchor);
             if (panel == null) return result;
             bool inChats = false;
             foreach (AutomationElement b in panel.FindAll(TreeScope.Children, Kind(ControlType.Button)))
             {
-                if (!inChats) { inChats = Automation.Compare(b, options); continue; }
                 string label = b.Current.Name;
+                if (!inChats) { inChats = ChatOptions(label); continue; }
                 if (label != null && label.Contains(", ") && b.Current.IsEnabled)
                     result.Add(new Entry { Name = label, Element = b });
             }
@@ -94,17 +98,47 @@ namespace Cxt1024Bridge
             return candidates[0];
         }
 
-        // Require a unique active chat tab, not just a visible sidebar label. In
-        // multi-tab layouts require an explicit selection or focus signal.
+        internal static bool ChatOptions(string name)
+        {
+            return !string.IsNullOrEmpty(name) && new[] { "对话选项", "Conversation options", "Conversations options", "Chat options", "Chats options" }
+                .Any(s => name == s || name.StartsWith(s + "（", StringComparison.Ordinal) || name.StartsWith(s + " (", StringComparison.Ordinal));
+        }
+
         internal static bool Active(IntPtr window, OrcaChat chat)
         {
-            var root = AutomationElement.FromHandle(window);
-            var close = root.FindFirst(TreeScope.Descendants, Named(ControlType.Button,
-                "关闭选项卡 " + chat.Title, "Close tab " + chat.Title, "关闭标签页 " + chat.Title));
-            if (close == null || close.Current.IsOffscreen) return false;
+            return ActiveIndex(window, new[] { chat }) == 0;
+        }
+
+        // A single UIA scan for all numbered tabs, including on a fast turn.
+        // -1 means no numbered selection. -2 means the selection is ambiguous.
+        internal static int ActiveIndex(IntPtr window, OrcaChat[] chats)
+        {
+            if (window == IntPtr.Zero || chats.Length == 0) return -1;
+            var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < chats.Length; ++i)
+                foreach (var prefix in new[] { "关闭选项卡 ", "Close tab ", "关闭标签页 " })
+                {
+                    var key = prefix + chats[i].Title;
+                    names[key] = names.ContainsKey(key) ? -2 : i;
+                }
+            var matches = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, Named(ControlType.Button, names.Keys.ToArray()));
+            int selected = -1;
+            foreach (AutomationElement close in matches)
+            {
+                if (close.Current.IsOffscreen || !ActiveTab(close)) continue;
+                int index;
+                if (selected != -1 || !names.TryGetValue(close.Current.Name, out index)) return -2;
+                selected = index;
+            }
+            return selected;
+        }
+
+        private static bool ActiveTab(AutomationElement close)
+        {
             var tab = TreeWalker.ControlViewWalker.GetParent(close);
             if (tab == null || tab.Current.ControlType != ControlType.Button) return false;
-            if (Selected(tab) || tab.Current.HasKeyboardFocus) return true;
+            if (Selected(tab) || tab.Current.HasKeyboardFocus ||
+                (tab.Current.ClassName ?? "").Split(' ').Contains("bg-pill-active-bg")) return true;
             var tabs = TreeWalker.ControlViewWalker.GetParent(tab);
             if (tabs == null) return false;
             int count = 0;
@@ -135,9 +169,11 @@ namespace Cxt1024Bridge
 
         private static AutomationElement Editor(AutomationElement root)
         {
-            var edits = root.FindAll(TreeScope.Descendants, Kind(ControlType.Edit));
+            var chat = ChatPane(root);
+            if (chat == null) return null;
+            var edits = chat.FindAll(TreeScope.Descendants, Kind(ControlType.Edit));
             var inputs = edits.Cast<AutomationElement>().Where(e => e.Current.IsEnabled && !e.Current.IsOffscreen &&
-                e.Current.IsKeyboardFocusable && (e.Current.Name ?? "").Contains("@")).ToArray();
+                e.Current.IsKeyboardFocusable && (e.Current.ClassName ?? "").Split(' ').Contains("ProseMirror")).ToArray();
             return inputs.Length == 1 ? inputs[0] : null;
         }
 
@@ -147,8 +183,13 @@ namespace Cxt1024Bridge
             var input = Editor(AutomationElement.FromHandle(window));
             if (input == null || (target != null && !Active(window, target)) ||
                 NativeMethods.GetForegroundWindow() != window) return false;
-            input.SetFocus();
-            return true;
+            if (!input.Current.HasKeyboardFocus) input.SetFocus();
+            for (int i = 0; i < 5 && NativeMethods.GetForegroundWindow() == window; i++)
+            {
+                if (input.Current.HasKeyboardFocus) return true;
+                Thread.Sleep(20);
+            }
+            return false;
         }
 
         private static bool WorkspaceView(IntPtr window)
@@ -166,7 +207,8 @@ namespace Cxt1024Bridge
             var rows = Rows(window);
             if (rows.Count == 0 && !WorkspaceView(window) && AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
                 Named(ControlType.Button, "对话选项", "Conversation options", "Conversations options", "Chat options", "Chats options",
-                "展开 对话", "Expand Conversations", "Expand Chats", "搜索 bots、工作区和浏览器标签页")) == null &&
+                "展开 对话", "Expand Conversations", "Expand Chats", "折叠 对话", "Collapse Conversations", "Collapse Chats",
+                "搜索 bots、工作区和浏览器标签页", "Search bots, workspaces, and browser tabs")) == null &&
                 Command(window, "切换侧边栏", "Toggle sidebar"))
             {
                 Thread.Sleep(180);
@@ -178,20 +220,18 @@ namespace Cxt1024Bridge
                 rows = Rows(window);
             }
             Func<bool> foreground = () => NativeMethods.GetForegroundWindow() == window;
-            if (rows.Count == 0)
+            Entry entry = Unique(rows, chats, chat);
+            if (entry != null)
             {
-                if (!catalog.ActivateSoleChat(chat, foreground, () => Active(window, chat)))
-                {
-                    Logger.Warn("Orca: no chat rows and no verified single-chat workspace.");
-                    return false;
-                }
-            }
-            else
-            {
-                Entry entry = Unique(rows, chats, chat);
-                if (entry == null || !Matches(chat, entry.Element.Current.Name) ||
+                if (!Matches(chat, entry.Element.Current.Name) ||
                     !Invoke(entry.Element, window)) return false;
             }
+            else if (rows.Any(r => Matches(chat, r.Name))) return false;
+            else if (rows.Count == 0 && catalog.SoleLocalChat(chat))
+            {
+                if (!catalog.ActivateSoleChat(chat, foreground, () => Active(window, chat))) return false;
+            }
+            else if (!JumpToTab(window, chat, catalog)) return false;
             for (int i = 0; i < 8; i++)
             {
                 if (i > 0) Thread.Sleep(100);
@@ -219,6 +259,7 @@ namespace Cxt1024Bridge
             var slots = new OrcaSlots(File.Exists(path) && new FileInfo(path).Length < 1024 ? File.ReadAllLines(path) : null);
             slots.Update(list, rows);
             var trees = catalog.ProbeTrees();
+            bool jumpAvailable = window != IntPtr.Zero && JumpButton(AutomationElement.FromHandle(window)) != null;
             Console.WriteLine("Orca: {0} local chats, {1} sidebar rows, app={2}, workspacesView={3}",
                 list.Count, rows.Count, window != IntPtr.Zero, WorkspaceView(window));
             int matches = 0;
@@ -230,22 +271,25 @@ namespace Cxt1024Bridge
                 object pattern;
                 bool canInvoke = target != null && target.Element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern);
                 bool route = rows.Count == 0 && catalog.CanRoute(c, trees);
-                if (canInvoke || (route && window != IntPtr.Zero)) matches++;
-                Console.WriteLine("Chat {0}: {1}, unique={2}, invokable={3}, unread={4}, active={5}, workspaceEligible={6}",
+                bool jump = (rows.Count != 0 || !catalog.SoleLocalChat(c)) && jumpAvailable &&
+                    !rows.Any(r => Matches(c, r.Name)) && catalog.CanJump(c, false);
+                if (canInvoke || jump || (route && window != IntPtr.Zero)) matches++;
+                Console.WriteLine("Chat {0}: {1}, unique={2}, invokable={3}, unread={4}, active={5}, workspaceEligible={6}, jumpEligible={7}",
                     i + 1, c.State, target != null, canInvoke, target != null && target.Unread,
-                    window != IntPtr.Zero && Active(window, c), route);
+                    window != IntPtr.Zero && Active(window, c), route, jump);
             }
             if (window != IntPtr.Zero)
             {
                 var root = AutomationElement.FromHandle(window);
-                Console.WriteLine("Orca controls: composer={0}, model={1}, new={2}, left={3}, right={4}, split={5}",
+                Console.WriteLine("Orca controls: composer={0}, model={1}, new={2}, left={3}, right={4}, split={5}, newTab={6}",
                     Editor(root) != null, Selector(root) != null,
                     root.FindAll(TreeScope.Descendants, Named(ControlType.Button, "新对话", "New conversation", "New chat")).Count,
                     root.FindAll(TreeScope.Descendants, Named(ControlType.Button, "切换侧边栏", "Toggle sidebar")).Count,
                     root.FindAll(TreeScope.Descendants, Named(ControlType.Button, "切换右侧边栏", "Toggle right sidebar")).Count,
-                    root.FindAll(TreeScope.Descendants, Named(ControlType.Button, "向右拆分", "Split right")).Count);
-                var slider = root.FindFirst(TreeScope.Descendants, Named(ControlType.Slider, "推理强度", "Reasoning effort"));
-                var fast = root.FindFirst(TreeScope.Descendants, Named(ControlType.Button, "Fast"));
+                    root.FindAll(TreeScope.Descendants, Named(ControlType.Button, "向右拆分", "Split right", "向下拆分", "Split down")).Count,
+                    root.FindAll(TreeScope.Descendants, Named(ControlType.Button, NewTabLabels)).Count);
+                var slider = root.FindFirst(TreeScope.Descendants, Named(ControlType.Slider, EffortNames));
+                var fast = root.FindFirst(TreeScope.Descendants, Named(ControlType.Button, FastNames));
                 object range, toggle;
                 if (slider != null && slider.TryGetCurrentPattern(RangeValuePattern.Pattern, out range))
                 {

@@ -3,6 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const dir = path.resolve(__dirname,'../docs/cxt12e4-manual');
 const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
+const reference=JSON.parse(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.reference.json'),'utf8'));
 const file = path.join(dir,'22e4.html');
 const oldLayers = JSON.parse(vm.runInNewContext('JSON.stringify('+html.match(/const layers = (\[[\s\S]*?\n    \]);/)[1]+')'));
 const expected = oldLayers.sort((a,b)=>a.n-b.n).map(({n,name,keys,enc})=>({
@@ -45,9 +46,13 @@ const orcaPalette=vm.runInNewContext(js.split('function led(')[0]+'palette',
   {URLSearchParams,location:{search:'?source=orca'}});
 assert.equal(orcaPalette['无任务或会话'],'#ffffff');
 assert.equal(orcaPalette['已查看或空闲'],orcaPalette['无任务或会话']);
+const orca=reference.orca;
+assert.deepEqual(orca.digits,[...'1234567890']);
+assert.equal(orca.doubleTapMs,350);
+assert.deepEqual(reference.encoderOrder,['counterclockwise','clockwise','press']);
 for (const layer of [1,2,3,4,5,6,7,8]) {
-  const [orcaKeys,orcaNum] = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +
-    'JSON.stringify([false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num))))',
+  const {keys:[orcaKeys,orcaNum],enc} = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +
+    'JSON.stringify({keys:[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num))),enc:layer.enc})',
     {URLSearchParams,location:{search:'?source=orca&layer='+layer}}));
   assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
   sessions.forEach((ix,q)=>{
@@ -58,20 +63,36 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     assert(orcaKeys[ix].lamp);
   });
   [...digits,20].forEach((ix,q)=>{
-    if(layer<=2) assert.equal(orcaKeys[ix].name,'Orca 对话 '+(q+1));
-    else assert.equal(orcaKeys[ix].name,keys[layer-1][0][ix].name);
+    if(layer<=2) {
+      assert.equal(orcaKeys[ix].name,'Orca 对话 '+(q+1));
+      assert(orcaKeys[ix].info.includes(orca.doubleTapMs+' 毫秒内双击'));
+    } else assert.equal(orcaKeys[ix].name,keys[layer-1][0][ix].name);
     assert(orcaKeys[ix].hold.endsWith('Orca '+String(q+1).padStart(2,'0')));
     assert.equal(orcaNum[ix].hold,'');
-    assert.equal(orcaNum[ix].name,'输入 '+((q+1)%10));
+    assert.equal(orcaNum[ix].name,'输入 '+orca.digits[q]);
     assert.equal(orcaNum[ix].lamp,orcaKeys[ix].lamp);
   });
-  if(layer===1) assert.equal(orcaKeys[10].name,'对话列表');
+  if(layer<=2) {
+    const mapping=orca.layers[layer];
+    // The HTML table puts Press between directions. The hardware reference puts it last.
+    assert.deepEqual(enc.map(([,ccw,press,cw])=>[ccw,cw,press]),
+      [mapping.K1,mapping.K2,orca.sharedL1L2.K3,orca.sharedL1L2.K4]);
+    if(layer===1) {
+      assert.equal(orcaKeys[10].name,'对话列表');
+      assert.deepEqual(sessions.slice(0,-1).map(ix=>orcaKeys[ix].name),
+        ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>mapping.shortPress[key]));
+      assert.match(orcaKeys[6].info,/向右.*向下/);
+    } else {
+      assert.equal(orcaKeys[1].name,'PixPin 贴图');
+      assert.equal(orcaKeys[10].name,'Home');
+    }
+  }
   assert.equal(new Set([...sessions,...digits,20].map(i=>orcaKeys[i].badge)).size,18);
   assert.equal(orcaKeys[16].chord,'FN + ／ 打开 Bot 08');
   assert.equal(orcaKeys[4].chord,orcaKeys[16].chord);
   assert.equal(orcaNum[16].chord,'');
   assert.equal(orcaKeys[20].badge,'Orca 10');
-  assert.equal(orcaKeys[20].chord,layer<=2?'FN + 0 新建 Orca 对话':'');
+  assert.equal(orcaKeys[20].chord,layer<=2?'FN + 0 '+orca.sharedL1L2['FN+0']:'');
 }
 for (const [l,[work,num]] of keys.entries()){
   const layout=exported.find(x=>x.layer===l+1).devices.find(x=>x.device==='keyboard');
@@ -106,7 +127,6 @@ for (const [l,[work,num]] of keys.entries()){
   assert.match(js, /palette\[state\]\|\|'#ffffff'/);
   assert.match(js, /工作模式:'#ffffff',数字模式:'#b55bff'/);
 }
-const reference=JSON.parse(fs.readFileSync(path.join(dir,'../../install/windows-home/22E4-Pro.reference.json'),'utf8'));
 assert.deepEqual(reference.codexShortPress,{PRT:'Ctrl+Alt+C', SCR:'Ctrl+V', END:'forkThread', PGD:'openSideChat', HOM:'https://chatgpt.com/', PGU:'stepWorkspaceLayout', ALT:'toggleSidebar'});
 assert.deepEqual(reference.codexShortcuts,{previousThread:'Ctrl+Alt+[', nextThread:'Ctrl+Alt+]', openSideChat:'Ctrl+Alt+S', stepWorkspaceLayout:'Ctrl+Shift+B', toggleSidebar:'Ctrl+Shift+S'});
 for (const [index,[work,num]] of keys.entries()){
