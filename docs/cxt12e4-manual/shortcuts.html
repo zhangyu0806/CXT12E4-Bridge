@@ -106,6 +106,13 @@
 </section></div><p id="empty" hidden>没有匹配的快捷键。试试动作名称，或切回“全部”。</p>
 <div class="more" id="devices"><h2>四个设备的设置入口</h2><p>右键托盘图标 → 分层按键设置 → 选择设备 → L1–L8。点「保存并关闭」后应用。主键盘的 HJKL、CapsLock 和输入法设置由「输入法与主键盘」单独管理。</p><p>两款 12E4 都能按住键 12 搭配其他键启动任务栏应用。Orca 模式下，12E4 Pro 左两列为 Bot 01–06，右两列为对话 01–06，每组从上到下逐行编号。默认在 L1、L2 短按打开，任意层长按 650 毫秒直达。普通版 12E4 仍分两组显示对话 01–06。</p><p>22E4 Pro 左两列显示 Bot 01–08，长按前七键打开对应主对话。工作模式下按 FN + ／ 打开 Bot 08。FN 单独长按无动作，右侧 1–9 和 0 对应普通对话 01–10。</p><p>Xbox 的 Menu 短按打开列表，长按约 0.85 秒暂停或恢复。L3 单按打开当前层设置。应用暂停名单内可用托盘恢复或离开该应用。</p><p><a href="22e4.html">22E4 Pro</a>　<a href="index.html?device=pro12&amp;layer=1">12E4 Pro</a>　<a href="index.html?device=keyboard&amp;layer=1">12E4</a>　<a href="index.html?device=xbox&amp;layer=1">Xbox</a></p></div>
 
+<div class="more" id="bridge-startup" style="overflow-wrap:anywhere">
+<h2>Windows Bridge 启动与恢复</h2>
+<p>默认安装或更新后，Windows 会立即运行计划任务 <code>Cxt12E4BridgeWatchdog</code>。此后每次登录，系统都用当前用户的普通权限运行同一个任务。升级会清理旧版的 Run 启动项和启动文件夹快捷方式。</p>
+<p>守护进程每 30 秒检查 Bridge，主程序意外停止时会重新启动。计划任务也每分钟触发一次，以便在守护进程异常停止时恢复。任务还在运行时，系统会忽略重复触发。</p>
+<p><strong>托盘「退出」后</strong>，主程序和守护进程都会停止，自动恢复暂停至下次登录。要立即恢复，双击安装目录里的 <code>Cxt12E4Bridge.exe</code>。切换 Orca 模式后也可先退出再双击，让设置生效。</p>
+<p>若使用默认安装目录，也可在仓库根目录打开 PowerShell，运行 <code>&amp; ".\outputs\home-runtime\Cxt12E4Bridge.exe" --resume</code>。自定义安装请替换路径。<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/README.md#验证">查看验证步骤</a></p>
+</div>
 <div class="more" id="orca-bot-order">
 <h2>Orca Bot 排序</h2>
 <p>两款 Pro 共用一套顺序。12E4 Pro 使用 01–06，22E4 Pro 使用 01–08。右侧普通对话编号和 FN 组合不变。</p>
@@ -117,7 +124,7 @@
 <p>选「自动补位」让 Bridge 分配尚未占位的 Bot，选「留空」保留空位。「全部自动」会将八个位置都改为自动补位，保存后生效。</p>
 <p>手动指定的 Bot 暂时没有可打开的主对话时，原位保留并亮白灯，按键不会打开其他 Bot。</p>
 </div>
-<footer><p>依据 Windows Bridge 默认动作、可选主键盘预设与终端绑定整理，更新于 2026-12-31。应用版本、输入焦点及自定义配置会影响实际效果。</p><p>主键盘预设由 Windows Bridge 直接处理，无需运行 AutoHotkey。Mac 专用布局和键位请切换到 Mac 快捷键页。</p></footer>
+<footer><p>依据 Windows Bridge 默认动作、可选主键盘预设与终端绑定整理，更新于 2027-01-01。应用版本、输入焦点及自定义配置会影响实际效果。</p><p>主键盘预设由 Windows Bridge 直接处理，无需运行 AutoHotkey。Mac 专用布局和键位请切换到 Mac 快捷键页。</p></footer>
 </main><script src="manual-navigation.js?v=20261231-devices"></script>
 <script>
 const input=document.getElementById('searchInput'), sections=[...document.querySelectorAll('.section')], rows=[...document.querySelectorAll('tbody tr[data-shortcut]')], filters=[...document.querySelectorAll('[data-filter]')];

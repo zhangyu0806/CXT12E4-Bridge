@@ -130,40 +130,14 @@ function Wait-ForProcessExit {
 
 function Unregister-BridgeScheduledTask {
     param([string]$TaskName)
-
-    if (Get-Command Unregister-ScheduledTask -ErrorAction SilentlyContinue) {
-        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Get-ScheduledTask -TaskPath '\' -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskPath '\' -TaskName $TaskName -Confirm:$false -ErrorAction Stop
     }
 }
 
-function Get-BridgeWatchdogCommand {
-    param(
-        [string]$WatchdogExecutable,
-        [string]$BridgeExecutable
-    )
-
-    '"{0}" --watchdog "{1}"' -f $WatchdogExecutable, $BridgeExecutable
-}
 function Get-WatchdogArgumentString {
     param([string]$BridgeExecutable)
-
-    '--watchdog "{0}"' -f $BridgeExecutable
-}
-
-function Get-StartupApprovedBytes {
-    [byte[]](0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
-}
-
-function Set-StartupApprovedEnabled {
-    param(
-        [ValidateSet('Run', 'StartupFolder')]
-        [string]$SubKey,
-        [string]$ValueName
-    )
-
-    $path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\$SubKey"
-    New-Item -Path $path -Force | Out-Null
-    New-ItemProperty -LiteralPath $path -Name $ValueName -Value (Get-StartupApprovedBytes) -PropertyType Binary -Force | Out-Null
+    '--watchdog "{0}" --scheduled' -f $BridgeExecutable
 }
 
 function Remove-StartupApprovedEntry {
@@ -177,25 +151,6 @@ function Remove-StartupApprovedEntry {
     Remove-ItemProperty -LiteralPath $path -Name $ValueName -ErrorAction SilentlyContinue
 }
 
-function Set-BridgeStartupShortcut {
-    param(
-        [string]$ShortcutPath,
-        [string]$WatchdogExecutable,
-        [string]$BridgeExecutable
-    )
-
-    $startupDirectory = Split-Path -Parent $ShortcutPath
-    New-Item -ItemType Directory -Force -Path $startupDirectory | Out-Null
-    $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($ShortcutPath)
-    $shortcut.TargetPath = $WatchdogExecutable
-    $shortcut.Arguments = Get-WatchdogArgumentString -BridgeExecutable $BridgeExecutable
-    $shortcut.WorkingDirectory = Split-Path -Parent $WatchdogExecutable
-    $shortcut.Description = 'CXT 12E4 Bridge watchdog'
-    $shortcut.WindowStyle = 7
-    $shortcut.Save()
-}
-
 function Register-BridgeWatchdogScheduledTask {
     param(
         [string]$TaskName,
@@ -203,25 +158,37 @@ function Register-BridgeWatchdogScheduledTask {
         [string]$BridgeExecutable
     )
 
-    foreach ($command in @('New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskSettingsSet', 'New-ScheduledTaskPrincipal', 'Register-ScheduledTask')) {
-        if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
-            throw "ScheduledTasks command is unavailable: $command"
-        }
-    }
-
-    $action = New-ScheduledTaskAction -Execute $WatchdogExecutable -Argument (Get-WatchdogArgumentString -BridgeExecutable $BridgeExecutable) -WorkingDirectory (Split-Path -Parent $WatchdogExecutable)
+    $action = New-ScheduledTaskAction -Execute $WatchdogExecutable -Argument (Get-WatchdogArgumentString $BridgeExecutable) -WorkingDirectory (Split-Path -Parent $WatchdogExecutable)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
-    try {
-        $trigger.Delay = 'PT45S'
-    }
-    catch {
-        Write-Warning "Unable to set scheduled task startup delay: $($_.Exception.Message)"
-    }
-
+    $logon = New-ScheduledTaskTrigger -AtLogOn -User $identity
+    # A logon trigger alone does not cover a task installed mid-session.
+    # Use the same task for both triggers. No second process is started
+    # while the first action is running, even on battery power.
+    $recovery = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 0)
     $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Starts the CXT 12E4 Bridge watchdog at logon.' -Force | Out-Null
+    Register-ScheduledTask -TaskPath '\' -TaskName $TaskName -Action $action -Trigger @($logon,$recovery) -Settings $settings -Principal $principal -Description 'Keep CXT Bridge running in the interactive session unless explicitly stopped.' -Force | Out-Null
+}
+
+function Start-BridgeScheduledRuntime {
+    param([string]$TaskName, [string]$WatchdogExecutable, [string]$BridgeExecutable)
+    $arm = Start-Process -FilePath $WatchdogExecutable -ArgumentList '--watchdog-arm' -WindowStyle Hidden -Wait -PassThru
+    if ($arm.ExitCode -ne 0) { throw "Unable to resume scheduled startup ($($arm.ExitCode))." }
+    Start-ScheduledTask -TaskPath '\' -TaskName $TaskName -ErrorAction Stop
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Milliseconds 350
+        $state = (Get-ScheduledTask -TaskPath '\' -TaskName $TaskName).State
+        $watchdogs = @(Get-BridgeWatchdogProcesses -WatchdogExecutable $WatchdogExecutable |
+            Where-Object { ([string]$_.CommandLine).EndsWith((Get-WatchdogArgumentString $BridgeExecutable), [StringComparison]::OrdinalIgnoreCase) })
+        $residents = @(Get-BridgeProcesses | Where-Object {
+            $_.ExecutablePath -eq $BridgeExecutable -and $_.CommandLine -match '\s--run\s*$'
+        })
+        if ($state -eq 'Running' -and $watchdogs.Count -eq 1 -and $residents.Count -eq 1 -and
+                $residents[0].ParentProcessId -eq $watchdogs[0].ProcessId) { return }
+    } while ($timer.Elapsed.TotalSeconds -lt 25)
+    $result = (Get-ScheduledTaskInfo -TaskName $TaskName -TaskPath '\').LastTaskResult
+    throw "Task Scheduler startup verification failed: state=$state, result=$result, watchdogs=$($watchdogs.Count), residents=$($residents.Count)."
 }
 
 if ([string]::IsNullOrWhiteSpace($InstallDirectory)) {
@@ -229,6 +196,12 @@ if ([string]::IsNullOrWhiteSpace($InstallDirectory)) {
 }
 
 $buildScript = Join-Path $repositoryRoot 'build.ps1'
+if (-not $PrepareOnly -and -not $NoAutoStart) {
+    foreach ($cmd in @('New-ScheduledTaskTrigger', 'New-ScheduledTaskAction', 'New-ScheduledTaskSettingsSet', 'New-ScheduledTaskPrincipal', 'Register-ScheduledTask', 'Start-ScheduledTask', 'Get-ScheduledTask')) {
+        if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "Missing Task Scheduler command: $cmd" }
+    }
+}
+$InstallDirectory = [IO.Path]::GetFullPath($InstallDirectory)
 $builtExecutable = Join-Path $repositoryRoot 'outputs\Cxt12E4Bridge.exe'
 $guideSource = Join-Path $repositoryRoot 'README-CXT12E4.md'
 $targetExecutable = Join-Path $InstallDirectory 'Cxt12E4Bridge.exe'
@@ -336,46 +309,34 @@ if ($watchdogHash -ne $sourceHash) {
 
 if (-not $PrepareOnly) {
     if ($NoAutoStart) {
-        Remove-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction SilentlyContinue
-        Remove-StartupApprovedEntry -SubKey 'Run' -ValueName $runValueName
-        if (Test-Path -LiteralPath $startupShortcutPath -PathType Leaf) {
-            Remove-Item -LiteralPath $startupShortcutPath -Force
-        }
-        Remove-StartupApprovedEntry -SubKey 'StartupFolder' -ValueName $startupShortcutName
-        Unregister-BridgeScheduledTask -TaskName $retiredScheduledTaskName
         Unregister-BridgeScheduledTask -TaskName $watchdogScheduledTaskName
     }
     else {
-        New-Item -Path $runKey -Force | Out-Null
-        $runCommand = Get-BridgeWatchdogCommand -WatchdogExecutable $targetWatchdogExecutable -BridgeExecutable $targetExecutable
-        New-ItemProperty -LiteralPath $runKey -Name $runValueName -Value $runCommand -PropertyType String -Force | Out-Null
-        Set-StartupApprovedEnabled -SubKey 'Run' -ValueName $runValueName
-        Set-BridgeStartupShortcut -ShortcutPath $startupShortcutPath -WatchdogExecutable $targetWatchdogExecutable -BridgeExecutable $targetExecutable
-        Set-StartupApprovedEnabled -SubKey 'StartupFolder' -ValueName $startupShortcutName
-        Unregister-BridgeScheduledTask -TaskName $retiredScheduledTaskName
         Register-BridgeWatchdogScheduledTask -TaskName $watchdogScheduledTaskName -WatchdogExecutable $targetWatchdogExecutable -BridgeExecutable $targetExecutable
     }
 
-    # Start and verify the core runtime before optional WSL work. If a later
-    # optional integration fails, the keyboard remains usable.
-    if (-not $NoStart) {
-        Start-Process -FilePath $targetExecutable -ArgumentList '--run' -WindowStyle Hidden
-        Start-Sleep -Seconds 2
-        $exactProcesses = @(
-            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.ExecutablePath -eq $targetExecutable -and ([string]$_.CommandLine).Contains('--run') }
-        )
-        if ($exactProcesses.Count -ne 1) {
-            throw "Expected exactly one installed Bridge process, found $($exactProcesses.Count)."
-        }
+    # Retire only the old Bridge entries, never recreate shared Run or
+    # StartupApproved keys. New scheduled launches are paused until armed.
+    Unregister-BridgeScheduledTask -TaskName $retiredScheduledTaskName
+    if ((Get-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction SilentlyContinue)) {
+        Remove-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction Stop
+    }
+    Remove-StartupApprovedEntry -SubKey 'Run' -ValueName $runValueName
+    if (Test-Path -LiteralPath $startupShortcutPath -PathType Leaf) {
+        Remove-Item -LiteralPath $startupShortcutPath -Force
+    }
+    Remove-StartupApprovedEntry -SubKey 'StartupFolder' -ValueName $startupShortcutName
 
-        if (-not $NoAutoStart) {
-            Start-Process -FilePath $targetWatchdogExecutable -ArgumentList @('--watchdog', "`"$targetExecutable`"") -WindowStyle Hidden
+    if (-not $NoStart) {
+        if ($NoAutoStart) {
+            # Explicit opt-out: no supervision or scheduled login start.
+            Start-Process -FilePath $targetExecutable -ArgumentList '--run' -WindowStyle Hidden
             Start-Sleep -Seconds 2
-            $watchdogProcesses = @(Get-BridgeWatchdogProcesses -WatchdogExecutable $targetWatchdogExecutable)
-            if ($watchdogProcesses.Count -ne 1) {
-                throw "Expected exactly one installed Bridge watchdog process, found $($watchdogProcesses.Count)."
-            }
+            $standalone = @(Get-BridgeProcesses | Where-Object { $_.ExecutablePath -eq $targetExecutable -and $_.CommandLine -match '\s--run\s*$' })
+            if ($standalone.Count -ne 1) { throw 'Standalone Bridge failed to start.' }
+        }
+        else {
+            Start-BridgeScheduledRuntime -TaskName $watchdogScheduledTaskName -WatchdogExecutable $targetWatchdogExecutable -BridgeExecutable $targetExecutable
         }
     }
 
@@ -405,11 +366,12 @@ $manifest = [ordered]@{
     watchdogSha256 = $watchdogHash
     backup = $backupPath
     watchdogBackup = $watchdogBackupPath
-    autoStartCommand = $(if (-not $NoAutoStart -and -not $PrepareOnly) { Get-BridgeWatchdogCommand -WatchdogExecutable $targetWatchdogExecutable -BridgeExecutable $targetExecutable } else { $null })
+    startupMode = $(if ($PrepareOnly) { 'Prepared' } elseif ($NoAutoStart) { 'Standalone' } else { 'TaskScheduler' })
+    autoStartCommand = $(if (-not $NoAutoStart -and -not $PrepareOnly) { '"{0}" --resume' -f $targetExecutable } else { $null })
     autoStart = (-not $NoAutoStart -and -not $PrepareOnly)
-    startupApprovedRun = (-not $NoAutoStart -and -not $PrepareOnly)
-    startupShortcut = $(if (-not $NoAutoStart -and -not $PrepareOnly) { $startupShortcutPath } else { $null })
-    startupShortcutApproved = (-not $NoAutoStart -and -not $PrepareOnly)
+    startupApprovedRun = $false
+    startupShortcut = $null
+    startupShortcutApproved = $false
     retiredScheduledTask = $false
     watchdogScheduledTask = $(if (-not $NoAutoStart -and -not $PrepareOnly) { $watchdogScheduledTaskName } else { $null })
     scheduledTask = (-not $NoAutoStart -and -not $PrepareOnly)
@@ -429,10 +391,11 @@ $manifest | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding UT
     WatchdogSHA256 = $watchdogHash
     Backup = $backupPath
     WatchdogBackup = $watchdogBackupPath
+    StartupMode = $manifest.startupMode
     AutoStart = (-not $NoAutoStart -and -not $PrepareOnly)
-    StartupApprovedRun = (-not $NoAutoStart -and -not $PrepareOnly)
-    StartupShortcut = $(if (-not $NoAutoStart -and -not $PrepareOnly) { $startupShortcutPath } else { $null })
-    StartupShortcutApproved = (-not $NoAutoStart -and -not $PrepareOnly)
+    StartupApprovedRun = $false
+    StartupShortcut = $null
+    StartupShortcutApproved = $false
     RetiredScheduledTask = $false
     WatchdogScheduledTask = $(if (-not $NoAutoStart -and -not $PrepareOnly) { $watchdogScheduledTaskName } else { $null })
     ScheduledTask = (-not $NoAutoStart -and -not $PrepareOnly)

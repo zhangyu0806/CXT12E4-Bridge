@@ -10,54 +10,28 @@ Set-StrictMode -Version 2.0
 
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 
-function Get-WatchdogArgumentString {
-    param([string]$BridgeExecutable)
-
-    '--watchdog "{0}"' -f $BridgeExecutable
-}
-
-function Test-StartupApprovedEnabled {
-    param(
-        [ValidateSet('Run', 'StartupFolder')]
-        [string]$SubKey,
-        [string]$ValueName
-    )
-
-    $path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\$SubKey"
-    $value = (Get-ItemProperty -LiteralPath $path -Name $ValueName -ErrorAction Stop).$ValueName
-    if (-not ($value -is [byte[]]) -or $value.Length -lt 1 -or $value[0] -ne 0x02) {
-        $hex = if ($value -is [byte[]]) { ($value | ForEach-Object { $_.ToString('X2') }) -join ' ' } else { [string]$value }
-        throw "StartupApproved entry '$SubKey/$ValueName' is not enabled: $hex"
-    }
-
-    $true
-}
-
-function Get-ShortcutInfo {
-    param([string]$ShortcutPath)
-
-    $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($ShortcutPath)
-    [pscustomobject]@{
-        TargetPath = $shortcut.TargetPath
-        Arguments = $shortcut.Arguments
-        WorkingDirectory = $shortcut.WorkingDirectory
-    }
+function Test-CurrentBridgeAccount {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
+    $current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if ($Name -eq $current) { return $true }
+    try { return ([Security.Principal.NTAccount]::new($Name).Translate([Security.Principal.SecurityIdentifier]).Value -eq $current) }
+    catch { return $false }
 }
 
 if ([string]::IsNullOrWhiteSpace($InstallDirectory)) {
     $InstallDirectory = Join-Path $repositoryRoot 'outputs\home-runtime'
 }
 
+$InstallDirectory = [IO.Path]::GetFullPath($InstallDirectory)
 $executable = Join-Path $InstallDirectory 'Cxt12E4Bridge.exe'
 $watchdog = Join-Path $InstallDirectory 'Cxt12E4Watchdog.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runValueName = 'Cxt12E4Bridge'
-$expectedRunCommand = '"{0}" --watchdog "{1}"' -f $watchdog, $executable
 $startupFolder = [Environment]::GetFolderPath('Startup')
 $startupShortcutName = 'Cxt12E4BridgeWatchdog.lnk'
 $startupShortcutPath = Join-Path $startupFolder $startupShortcutName
-$expectedWatchdogArguments = Get-WatchdogArgumentString -BridgeExecutable $executable
+$expectedWatchdogArguments = '--watchdog "{0}" --scheduled' -f $executable
 $retiredScheduledTaskName = 'Cxt12E4Bridge'
 $watchdogScheduledTaskName = 'Cxt12E4BridgeWatchdog'
 
@@ -73,53 +47,42 @@ if ($selfTestProcess.ExitCode -ne 0) {
     throw "Installed Bridge self-test failed with exit code $($selfTestProcess.ExitCode)."
 }
 
-$actualRunCommand = $null
-$shortcutInfo = $null
-$watchdogTask = $null
 if (-not $SkipAutoStartCheck) {
-    $actualRunCommand = (Get-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction Stop).$runValueName
-    if ($actualRunCommand -ne $expectedRunCommand) {
-        throw "Startup entry mismatch. Expected '$expectedRunCommand', found '$actualRunCommand'."
+    if ((Get-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction SilentlyContinue) -or
+        (Test-Path -LiteralPath $startupShortcutPath) -or
+        (Get-ScheduledTask -TaskPath '\' -TaskName $retiredScheduledTaskName -ErrorAction SilentlyContinue)) {
+        throw 'Competing Bridge startup entry detected. Update this installation.'
     }
-    Test-StartupApprovedEnabled -SubKey 'Run' -ValueName $runValueName | Out-Null
-
-    if (-not (Test-Path -LiteralPath $startupShortcutPath -PathType Leaf)) {
-        throw "Startup shortcut is missing: $startupShortcutPath"
+    $task = Get-ScheduledTask -TaskPath '\' -TaskName $watchdogScheduledTaskName -ErrorAction Stop
+    if (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ne $watchdog -or
+        $task.Actions[0].Arguments -ne $expectedWatchdogArguments -or
+        $task.Actions[0].WorkingDirectory -ne (Split-Path -Parent $watchdog)) {
+        throw 'Watchdog scheduled task action mismatch.'
     }
-    $shortcutInfo = Get-ShortcutInfo -ShortcutPath $startupShortcutPath
-    if ($shortcutInfo.TargetPath -ne $watchdog) {
-        throw "Startup shortcut target mismatch. Expected '$watchdog', found '$($shortcutInfo.TargetPath)'."
+    $logon = @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' })
+    $timer = @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskTimeTrigger' })
+    if (@($task.Triggers).Count -ne 2 -or $logon.Count -ne 1 -or $timer.Count -ne 1 -or
+        !$logon[0].Enabled -or !$timer[0].Enabled -or $timer[0].EndBoundary -or $logon[0].EndBoundary -or
+        $timer[0].Repetition.Interval -ne 'PT1M' -or $timer[0].Repetition.Duration -or
+        !(Test-CurrentBridgeAccount $logon[0].UserId) -or !(Test-CurrentBridgeAccount $task.Principal.UserId) -or
+        $task.Principal.LogonType -ne 'Interactive' -or $task.Principal.RunLevel -ne 'Limited') {
+        throw 'Expected one interactive logon and one indefinite minute trigger for the current user.'
     }
-    if ($shortcutInfo.Arguments -ne $expectedWatchdogArguments) {
-        throw "Startup shortcut arguments mismatch. Expected '$expectedWatchdogArguments', found '$($shortcutInfo.Arguments)'."
+    $s = $task.Settings
+    if (!$s.Enabled -or !$s.AllowDemandStart -or !$s.StartWhenAvailable -or $s.ExecutionTimeLimit -ne 'PT0S' -or
+        $s.MultipleInstances -ne 'IgnoreNew' -or $s.DisallowStartIfOnBatteries -or $s.StopIfGoingOnBatteries) {
+        throw 'Watchdog task settings are not suitable for continuous operation.'
     }
-    Test-StartupApprovedEnabled -SubKey 'StartupFolder' -ValueName $startupShortcutName | Out-Null
-
-    $retiredTask = Get-ScheduledTask -TaskName $retiredScheduledTaskName -ErrorAction SilentlyContinue
-    if ($retiredTask) {
-        throw "Retired scheduled task '$retiredScheduledTaskName' still exists; run the installer again to remove the direct Bridge Task Scheduler path."
-    }
-
-    $watchdogTask = Get-ScheduledTask -TaskName $watchdogScheduledTaskName -ErrorAction Stop
-    if ($watchdogTask.Actions.Count -lt 1) {
-        throw "Watchdog scheduled task '$watchdogScheduledTaskName' has no action."
-    }
-    $watchdogAction = $watchdogTask.Actions[0]
-    if ($watchdogAction.Execute -ne $watchdog) {
-        throw "Watchdog scheduled task executable mismatch. Expected '$watchdog', found '$($watchdogAction.Execute)'."
-    }
-    if ($watchdogAction.Arguments -ne $expectedWatchdogArguments) {
-        throw "Watchdog scheduled task arguments mismatch. Expected '$expectedWatchdogArguments', found '$($watchdogAction.Arguments)'."
-    }
+    if (!$SkipProcessCheck -and $task.State -ne 'Running') { throw 'Scheduled watchdog is not running.' }
 }
 
 $residentProcesses = @(
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.ExecutablePath -eq $executable -and ([string]$_.CommandLine).Contains('--run') }
+        Where-Object { $_.ExecutablePath -eq $executable -and $_.CommandLine -match '\s--run\s*$' }
 )
 $watchdogProcesses = @(
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.ExecutablePath -eq $watchdog -and ([string]$_.CommandLine).Contains('--watchdog') }
+        Where-Object { $_.ExecutablePath -eq $watchdog -and ([string]$_.CommandLine).EndsWith($expectedWatchdogArguments,[StringComparison]::OrdinalIgnoreCase) }
 )
 if (-not $SkipProcessCheck -and $residentProcesses.Count -ne 1) {
     throw "Expected exactly one installed Bridge resident process, found $($residentProcesses.Count)."
@@ -134,11 +97,9 @@ if (-not $SkipProcessCheck -and -not $SkipAutoStartCheck -and $watchdogProcesses
     SHA256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $executable).Hash
     WatchdogExecutable = $watchdog
     WatchdogSHA256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $watchdog).Hash
-    AutoStart = $(if ($SkipAutoStartCheck) { 'not checked' } else { $actualRunCommand })
-    StartupApprovedRun = $(if ($SkipAutoStartCheck) { 'not checked' } else { 'enabled' })
-    StartupShortcut = $(if ($SkipAutoStartCheck) { 'not checked' } else { $startupShortcutPath })
-    StartupShortcutApproved = $(if ($SkipAutoStartCheck) { 'not checked' } else { 'enabled' })
-    RetiredScheduledTask = $(if ($SkipAutoStartCheck) { 'not checked' } else { 'removed' })
+    StartupMode = $(if ($SkipAutoStartCheck) { 'not checked' } else { 'TaskScheduler' })
+    RecoveryInterval = $(if ($SkipAutoStartCheck) { 'not checked' } else { $timer[0].Repetition.Interval })
+    TaskState = $(if ($SkipAutoStartCheck) { 'not checked' } else { $task.State })
     WatchdogScheduledTask = $(if ($SkipAutoStartCheck) { 'not checked' } else { $watchdogScheduledTaskName })
     ProcessCount = $residentProcesses.Count
     ProcessIds = (@($residentProcesses | Select-Object -ExpandProperty ProcessId) -join ',')

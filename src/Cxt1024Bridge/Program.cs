@@ -53,6 +53,13 @@ namespace Cxt1024Bridge
                     Console.WriteLine(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(result));
                     return 0;
                 }
+                if (command == "--resume" || (args.Length == 0 && BridgeStartup.Managed(Application.ExecutablePath)))
+                    return BridgeStartup.Resume();
+                if (command == "--watchdog-arm")
+                {
+                    BridgeStartup.SetPaused(false);
+                    return 0;
+                }
                 if (command == "--run")
                 {
                     BridgeUi.Initialize();
@@ -166,7 +173,7 @@ namespace Cxt1024Bridge
             CodexAppServerThreadCatalog.PrepareStdioEncoding();
             NativeMethods.FreeConsole();
             bool created;
-            using (var mutex = new Mutex(true, "Local\\Cxt1024Bridge-5754-C401", out created))
+            using (var mutex = new Mutex(true, BridgeWatchdog.ResidentMutexName, out created))
             using (var exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\Cxt1024Bridge-Exit"))
             {
                 if (!created)
@@ -2590,7 +2597,9 @@ namespace Cxt1024Bridge
         private static void PrintHelp()
         {
             Console.WriteLine("CXT 12E4 Bridge");
-            Console.WriteLine("  --run                          run the tray bridge (default)");
+            Console.WriteLine("  --run                          run the tray bridge directly (unmanaged default)");
+            Console.WriteLine("  --resume                       resume the installed watchdog via Task Scheduler");
+            Console.WriteLine("  --watchdog-arm                 allow scheduled starts after maintenance");
             Console.WriteLine("  --exit                         gracefully stop the running bridge");
             Console.WriteLine("  --watchdog PATH                keep the installed bridge running");
             Console.WriteLine("  --watchdog-once PATH           start the bridge if missing, then exit");

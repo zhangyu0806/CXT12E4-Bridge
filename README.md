@@ -58,7 +58,9 @@ cd CXT12E4-Bridge
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install\windows-home\Install-Cxt12E4Bridge.ps1
 ```
 
-安装器从源码构建并自测，通过后备份旧版，安装用户级 Bridge 和 watchdog，设置当前用户登录启动并验证进程。默认运行目录是 `outputs\home-runtime`，安装后不要删除它；可用 `-InstallDirectory` 指定长期保留的目录。
+安装器从源码构建并自测，通过后备份旧版，安装 Bridge 和守护进程。默认运行目录是 `outputs\home-runtime`，安装后请保留该目录。也可用 `-InstallDirectory` 指定长期保留的目录。
+
+默认安装、更新和当前用户登录时，Windows 通过同一个计划任务 `Cxt12E4BridgeWatchdog` 启动守护进程，再由它启动 Bridge。升级会清理旧版的 Run 启动项和启动文件夹快捷方式。托盘退出后的恢复步骤见[登录启动与手动恢复](install/windows-home/README.md#登录启动与手动恢复)。
 
 需要已有 WSL 环境中的终端状态集成时，增加 `-InstallWslIntegrations`。该选项安装 CXT 集成，不安装 WSL、tmux 或 Agent 本体。
 

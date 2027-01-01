@@ -1,6 +1,6 @@
 # Windows 安装 CXT12E4 Bridge
 
-用 Orca 的电脑可在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 并重启 Bridge。L1、L2 和两组状态灯将使用 Orca，无需 WSL。详见 [Orca 映射和验证](../../README-CXT12E4.md#windows-可选的-orca-模式)。未指定时保留 Codex 和 tmux。
+用 Orca 的电脑可在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 并[重启 Bridge](#登录启动与手动恢复)。L1、L2 和两组状态灯将使用 Orca，无需 WSL。详见 [Orca 映射和验证](../../README-CXT12E4.md#windows-可选的-orca-模式)。未指定时保留 Codex 和 tmux。
 
 启用 Orca 后，右键 Bridge 托盘图标，选「分层按键设置 → [Orca Bot 排序…](../../README-CXT12E4.md#orca-bot-排序)」。按名称为各位置选择 Bot，点「保存并生效」，无需重启。12E4 Pro 使用前六位，22E4 Pro 使用全部八位。顺序只保存在本机，不随设备配置导出。
 
@@ -42,18 +42,40 @@ Windows 支持 USB 有线 12E4 Pro 原厂 v3.0.3（协议 3）。请勿使用普
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install\windows-home\Install-Cxt12E4Bridge.ps1
 ```
 
-安装器会依次执行：
+按默认选项安装时，安装器依次完成以下步骤。
 
-1. 从当前源码构建控制台版并运行无输入、无 HID 写入的 `--self-test`；
-2. 自测通过后构建窗口版；
-3. 停止旧 Bridge，并在覆盖前保留时间戳备份；
-4. 安装到仓库内被 Git 忽略的 `outputs\home-runtime\Cxt12E4Bridge.exe`；
-5. 安装同源构建出的 `Cxt12E4Watchdog.exe`，并写入三条当前用户登录启动链路：已批准的 `HKCU\...\Run`、启动文件夹快捷方式、以及新的 watchdog 登录计划任务；
-6. 移除旧的直启 Bridge Task Scheduler 路径，隐藏启动 Bridge 和 watchdog，并验证二者各有一个目标进程。
+1. 从当前源码构建控制台版并运行无输入、无 HID 写入的 `--self-test`。
+2. 自测通过后构建窗口版。
+3. 先停止旧守护进程，再停止 Bridge，覆盖旧文件前保留时间戳备份。
+4. 安装到仓库内被 Git 忽略的 `outputs\home-runtime\Cxt12E4Bridge.exe`。
+5. 安装同源构建的 `Cxt12E4Watchdog.exe`。升级时清理旧版 Bridge 的 Run 启动项、启动文件夹快捷方式和直接启动主程序的旧计划任务。
+6. 注册计划任务 `Cxt12E4BridgeWatchdog` 并立即运行，验证守护进程和 Bridge 主程序各有一个实例。
 
 安装不需要管理员权限，也不会刷写键盘固件。
 
-默认安装目录放在仓库 `outputs\home-runtime`，是为了让启动进程和当前安装进程看到同一份文件；如需安装到其他位置，可显式传入 `-InstallDirectory`。登录入口统一启动 watchdog，再由 watchdog 拉起和守护 Bridge。默认安装在仓库内，安装后请保留运行目录，不要删除整个源码目录。
+请保留默认运行目录 `outputs\home-runtime`。也可用 `-InstallDirectory` 指定其他长期保留的目录，更新和验证时请使用相同目录。
+
+## 登录启动与手动恢复
+
+默认安装、更新和登录时，Windows 任务计划程序都通过同一个任务 `Cxt12E4BridgeWatchdog` 启动守护进程。任务使用当前登录用户的交互会话和普通权限（`Limited`）。守护进程启动 Bridge，每 30 秒检查一次，发现主程序意外停止就重新启动它。计划任务还会每分钟触发一次，守护进程意外停止时可恢复运行。任务仍在运行时，Windows 忽略重复触发（`IgnoreNew`）。
+
+**托盘退出后如何恢复**　在托盘选「退出」会停止两个进程，并暂停本次登录期间的自动恢复。下次登录会自动启动。想立即恢复，直接双击安装目录中的 `Cxt12E4Bridge.exe` 即可。修改 Orca 模式等需要重启的设置后，也可先退出再双击。
+
+也可用 PowerShell 执行 `--resume`。以下命令适用于从仓库根目录恢复默认安装的 Bridge。若安装时指定了其他目录，请替换路径。
+
+```powershell
+& ".\outputs\home-runtime\Cxt12E4Bridge.exe" --resume
+```
+
+不要在临时 Agent、Orca 或终端会话里用 `Start-Process` 直接启动守护进程或常驻主程序，以免会话结束时连带停止它们。请使用上面的恢复入口，由 Windows 启动计划任务。
+
+**维护时停止进程**　`--exit` 只停止 Bridge，守护进程仍会重新启动它。需要停止两者时，先对已安装的程序执行 `--watchdog-exit`，等待守护进程退出，再执行 `--exit`。前一条命令和托盘退出一样会暂停自动恢复，直到下次登录或手动恢复。
+
+| 安装选项 | 对启动的影响 |
+| --- | --- |
+| `-NoStart` | 安装后暂不启动。保留登录任务时，下次登录或手动恢复后开始运行。 |
+| `-NoAutoStart` | 移除 Bridge 自动启动项，不安装登录任务。默认只运行主程序，无守护进程。可与 `-NoStart` 同用。 |
+| `-PrepareOnly` | 只准备文件，不停止现有 Bridge，不修改启动项，也不启动新实例。 |
 
 ## 同时安装 WSL/tmux Agent 状态集成
 
@@ -67,7 +89,7 @@ WSL 安装器会备份再更新用户目录中的 CXT 专用脚本、OpenCode �
 
 ## 打开说明
 
-托盘“使用说明（Windows / Mac）”打开 [Windows 在线手册](https://cxt12e4.11166666.xyz/index.html?device=xbox)，顶部可切换平台；“快捷键总表”打开 [新域名首页](https://cxt12e4.11166666.xyz/)。离线时可在浏览器直接打开源码中的 `docs/cxt12e4-manual/index.html`。快捷键总表是维护者的 Mac 配置参考，不会给 Windows 自动添加那些普通键盘映射。
+托盘「使用说明（Windows / Mac）」打开 Windows 手册，顶部可切换平台。「快捷键总表」打开 [Windows 快捷键](https://cxt12e4.11166666.xyz/shortcuts.html)，其中也有[登录启动和恢复步骤](https://cxt12e4.11166666.xyz/shortcuts.html#bridge-startup)。离线可在浏览器打开源码中的 `docs/cxt12e4-manual/index.html`。
 
 ## Codex 键 10 修复（2026-11-06）
 
@@ -104,13 +126,23 @@ tmux 会话仍使用完成确认：新完成亮绿，长按对应灯位切入确
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install\windows-home\Verify-Cxt12E4Bridge.ps1
 ```
 
-正常结果应包含 `Verified : True`、Bridge 进程 PID、watchdog 进程 PID、`StartupApprovedRun : enabled`、`StartupShortcutApproved : enabled`、`WatchdogScheduledTask : Cxt12E4BridgeWatchdog` 和已安装 EXE 的 SHA-256。运行日志仍在：
+默认安装且正在运行时，核对以下结果。使用自定义运行目录时，请给验证命令加上安装时使用的 `-InstallDirectory` 参数。
+
+| 字段 | 预期值 |
+| --- | --- |
+| `Verified` | `True` |
+| `StartupMode` | `TaskScheduler` |
+| `WatchdogScheduledTask` | `Cxt12E4BridgeWatchdog` |
+| `ProcessCount` | `1` |
+| `WatchdogProcessCount` | `1` |
+
+验证结果还会列出程序的 SHA-256 和进程 ID。运行日志保存在以下位置。
 
 ```text
 %LOCALAPPDATA%\Cxt1024Bridge\bridge.log
 ```
 
-watchdog 会每 30 秒确认 Bridge 常驻进程仍在；如果 Bridge 被系统或其他程序结束，它会自动重新拉起。登录启动有三条冗余入口，重复启动会被 watchdog 的单实例互斥锁挡住。
+有意使用 `-NoStart` 暂停运行时，验证可加 `-SkipProcessCheck`。使用 `-NoAutoStart` 时可加 `-SkipAutoStartCheck`。跳过的项目需另行确认。
 
 
 ## 只准备文件，不影响当前 Bridge
@@ -130,4 +162,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install\windows-home\Insta
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install\windows-home\Uninstall-Cxt12E4Bridge.ps1
 ```
 
-卸载只删除安装器管理的 EXE、watchdog、说明、`HKCU\...\Run` 启动项、StartupApproved 记录、启动文件夹快捷方式、新 watchdog 登录任务和旧直启 Bridge 计划任务；时间戳备份及运行日志会保留，避免误删诊断和恢复材料。
+卸载会移除安装器管理的程序、说明和 `Cxt12E4BridgeWatchdog` 计划任务，同时清理本项目旧版的 Run 启动项、StartupApproved 记录、启动文件夹快捷方式和旧计划任务。带时间戳的备份及运行日志会保留。

@@ -55,6 +55,12 @@ node tests/controller-manuals.test.js outputs/windows-default-profiles.json outp
 
 涉及物理按键、旋钮、灯光、手柄或焦点切换的改动，还要记录使用的设备、固件、应用版本和实际复现步骤。没有对应设备或系统时，如实列出尚未验证的部分，不把编译通过当成实机验收。
 
+修改 Windows 启动、退出或守护逻辑时，在交互式 Windows 用户会话中运行以下检查。脚本会创建独立的临时计划任务，使用模拟主程序验证主程序丢失、两个进程同时丢失、主动退出和手动恢复，最后清理临时任务和文件。已有的 Bridge 和键盘无需退出。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\windows-watchdog-recovery.ps1
+```
+
 ## 文档与配置边界
 
 - 快捷键、键盘 / 手柄映射、数字快启、窗口布局或相关设置每次变更，都要在同一任务中同步可公开的配置源码 / 示例、受影响的说明和检查。包括外部 Karabiner、Hammerspoon、Ghostty、tmux 配置；不能只改本机后留下旧手册。以实际配置为准，保留 Windows / Mac 与 12E4 / 手柄 / 快捷键的分层。

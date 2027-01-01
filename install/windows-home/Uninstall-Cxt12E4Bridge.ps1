@@ -42,8 +42,11 @@ if (Test-Path -LiteralPath $startupShortcutPath -PathType Leaf) {
 }
 Remove-StartupApprovedEntry -SubKey 'StartupFolder' -ValueName $startupShortcutName
 if (Get-Command Unregister-ScheduledTask -ErrorAction SilentlyContinue) {
-    Unregister-ScheduledTask -TaskName $retiredScheduledTaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $watchdogScheduledTaskName -Confirm:$false -ErrorAction SilentlyContinue
+    foreach ($task in @($watchdogScheduledTaskName,$retiredScheduledTaskName)) {
+        if (Get-ScheduledTask -TaskPath '\' -TaskName $task -ErrorAction SilentlyContinue) {
+            Unregister-ScheduledTask -TaskPath '\' -TaskName $task -Confirm:$false -ErrorAction Stop
+        }
+    }
 }
 
 if (Test-Path -LiteralPath $watchdog -PathType Leaf) {

@@ -9,6 +9,7 @@ namespace Cxt1024Bridge
 {
     internal static class BridgeWatchdog
     {
+        internal const string ResidentMutexName = "Local\\Cxt1024Bridge-5754-C401";
         private const string WatchdogMutexName = "Local\\Cxt1024Bridge-Watchdog-5754-C401";
         private const string WatchdogExitEventName = "Local\\Cxt1024Bridge-Watchdog-Exit";
         private const int WatchdogIntervalMilliseconds = 30000;
@@ -38,6 +39,7 @@ namespace Cxt1024Bridge
                     return 4;
                 }
 
+                if (args.Length > 2 && args[2] == "--scheduled" && BridgeStartup.Paused()) return 0;
                 Logger.Info("Bridge watchdog started. target=" + bridgeExecutable);
                 do
                 {
@@ -61,6 +63,12 @@ namespace Cxt1024Bridge
 
         internal static int ExitRunningWatchdog()
         {
+            BridgeStartup.SetPaused(true);
+            return SignalStop();
+        }
+
+        private static int SignalStop()
+        {
             try
             {
                 using (EventWaitHandle exitEvent = EventWaitHandle.OpenExisting(WatchdogExitEventName))
@@ -77,6 +85,16 @@ namespace Cxt1024Bridge
 
         internal static bool StopForUserExit()
         {
+            // Mark before looking for the mutex: a scheduled start can race
+            // tray quit even when the old supervisor has already died.
+            BridgeStartup.SetPaused(true);
+            bool stopped = false;
+            try { return stopped = WaitForStop(); }
+            finally { if (!stopped) BridgeStartup.SetPaused(false); }
+        }
+
+        private static bool WaitForStop()
+        {
             Mutex watchdog;
             try
             {
@@ -92,7 +110,7 @@ namespace Cxt1024Bridge
                 // Keep the resident alive until the supervisor has actually
                 // stopped. A signal alone can race an in-flight health check
                 // and allow it to restart the resident during teardown.
-                ExitRunningWatchdog();
+                SignalStop();
                 bool acquired = false;
                 try
                 {
@@ -112,7 +130,7 @@ namespace Cxt1024Bridge
 
         private static void EnsureBridgeRunning(string bridgeExecutable)
         {
-            if (IsResidentBridgeRunning(bridgeExecutable))
+            if (IsResidentBridgeRunning())
                 return;
 
             var startInfo = new ProcessStartInfo(bridgeExecutable, "--run");
@@ -129,36 +147,15 @@ namespace Cxt1024Bridge
             Logger.Info("Bridge watchdog started resident Bridge. pid=" + pid + " target=" + bridgeExecutable);
         }
 
-        private static bool IsResidentBridgeRunning(string bridgeExecutable)
+        private static bool IsResidentBridgeRunning()
         {
-            string expected = Path.GetFullPath(bridgeExecutable);
-            int currentProcessId = Process.GetCurrentProcess().Id;
-            string[] processNames = { "Cxt12E4Bridge", "Cxt1024Bridge" };
-            foreach (string processName in processNames)
+            // Only --run holds this session-local mutex. A health check, a
+            // settings command or a Bridge on another desktop cannot mask a loss.
+            try
             {
-                Process[] processes = Process.GetProcessesByName(processName);
-                foreach (Process process in processes)
-                {
-                    try
-                    {
-                        if (process.Id == currentProcessId)
-                            continue;
-                        string actual = process.MainModule == null ? null : process.MainModule.FileName;
-                        if (!string.IsNullOrWhiteSpace(actual) &&
-                            string.Equals(Path.GetFullPath(actual), expected, StringComparison.OrdinalIgnoreCase))
-                            return true;
-                    }
-                    catch
-                    {
-                    }
-                    finally
-                    {
-                        process.Dispose();
-                    }
-                }
+                using (Mutex.OpenExisting(ResidentMutexName)) return true;
             }
-
-            return false;
+            catch (WaitHandleCannotBeOpenedException) { return false; }
         }
     }
 }

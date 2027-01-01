@@ -2,7 +2,7 @@
 
 ## Windows 可选的 Orca 模式
 
-将 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 内容设为 `orca`，然后重启 Bridge。启用后 L1 跟随 Orca，Bridge 停止读取独立 Codex 任务和 WSL tmux 会话。改为 `tmux` 并重启可恢复这两组原有映射。此设置只影响当前用户。
+将 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 内容设为 `orca`，然后[重启 Bridge](#运行方式)。启用后 L1 跟随 Orca，Bridge 停止读取独立 Codex 任务和 WSL tmux 会话。改为 `tmux` 并重启可恢复这两组原有映射。此设置只影响当前用户。
 
 **22E4 Pro** 右侧数字 1–9 和 0 分别对应 Orca 普通对话 01–09 和 10。左两列按行从上到下显示 Bot 01–08 的主对话状态。NUM 白灯工作模式下，在任意应用层长按数字或左侧除 FN 外的键 650 毫秒可切回正在运行的 Orca 并聚焦对话。空位亮白灯，长按无动作。
 
@@ -82,13 +82,13 @@ Bot 灯跟随已有主对话的状态，按键只打开相应主对话，不会�
 
 ## 运行方式
 
-- 主程序名为 `Cxt12E4Bridge.exe`；构建时同时生成兼容旧工具的 `Cxt1024Bridge.exe`。安装器管理当前用户的登录启动，细节见 [Windows 安装说明](install/windows-home/README.md)。
-- 托盘“使用说明（Windows / Mac）”打开新域名的 Windows 手册；“快捷键总表”打开 [个人快捷键参考](https://cxt12e4.11166666.xyz/)。离线可在浏览器打开 `docs/cxt12e4-manual/index.html`。
+- 主程序名为 `Cxt12E4Bridge.exe`，构建时同时生成兼容旧工具的 `Cxt1024Bridge.exe`。安装、更新和当前用户登录时，默认都由计划任务 `Cxt12E4BridgeWatchdog` 启动守护进程。它会启动 Bridge，之后每 30 秒检查一次。Windows 也按分钟检查守护进程，任务运行时会忽略重复启动。托盘「退出」会让两个进程保持停止，直至下次登录。要立即恢复，双击安装目录中的 `Cxt12E4Bridge.exe`，或参考[登录启动与手动恢复](install/windows-home/README.md#登录启动与手动恢复)。
+- 托盘「使用说明（Windows / Mac）」打开 Windows 手册，「快捷键总表」打开 [Windows 快捷键](https://cxt12e4.11166666.xyz/shortcuts.html)。离线可在浏览器打开 `docs/cxt12e4-manual/index.html`。
 - 托盘菜单可查看当前层、临时手选 L1–L8、恢复自动切层、做只读键盘备份和打开日志。用户界面只显示 L1–L8；浏览器和未匹配应用统一进入 L8“通用 / 浏览器”，整层只有一套固定绑定，没有浏览器子配置；只有硬件协议内部继续使用索引0以兼容现有八层固件。层图标使用颜色铺满画布的方形底和最大化单个数字，不再使用留白较多的小圆图标；亮色背景自动用黑字，暗色背景自动用白字。
 - 日志为了不中断旧版运行记录，仍保存在：`%LOCALAPPDATA%\Cxt1024Bridge\bridge.log`
 - KBT 不参与切层，也不需要运行。八个硬件层写入完全相同的私有触发码，逻辑层全部由 Bridge 管理。
 - Bridge 现在优先通过官方 Codex App Server 的稳定 `stdio` JSONL 接口调用 `thread/list` 获取任务目录；接口不可用时自动回退到原有只读本地目录，30秒后重试，不影响按键和灯光。
-- 新电脑不能只插键盘：从本次安装包或 `main` 分支取得源码后，运行 `install\windows-home\Install-Cxt12E4Bridge.ps1`。安装器会先本机编译和自测，再备份旧版、安装到仓库内被 Git 忽略的 `outputs\home-runtime`，并设置三条当前用户登录启动链路：已批准的 `HKCU\...\Run`、启动文件夹 `Cxt12E4BridgeWatchdog.lnk`、以及新的 `Cxt12E4BridgeWatchdog` 登录计划任务。三条链路都只启动 `Cxt12E4Watchdog.exe --watchdog`，watchdog 每 30 秒守护 Bridge；Bridge 被系统或其他程序结束后会自动重新启动。旧的直启 Bridge 计划任务 `Cxt12E4Bridge` 会被移除，避免 Task Scheduler 启动出半初始化进程。使用 tmux/OpenCode/Claude Code/Grok 时增加 `-InstallWslIntegrations`。源码安装器会在本机重新编译；下载包可以附带构建产物和验证清单，但不含凭据或当前电脑的私人配置，也不会刷固件。
+- 新电脑请先从安装包或 `main` 分支取得源码，运行 `install\windows-home\Install-Cxt12E4Bridge.ps1`。安装器先在本机编译和自测，再备份旧版，默认安装到 `outputs\home-runtime`。升级会清理旧版 Bridge 的 Run 启动项、启动文件夹快捷方式和直接启动主程序的计划任务。需要 WSL 中的 tmux 或 Agent 集成时增加 `-InstallWslIntegrations`。安装包不含凭据或私人配置，安装器不会刷固件。
 
 ## Windows 四个设备的分层设置
 
@@ -238,7 +238,7 @@ Codex 键 1、2、3、5、6、7 在 L1 短按打开任务。tmux 键 9、10、11
 - 旋钮按压在松开旋钮、私有右Ctrl标记也释放后执行一次，按住不重复。旋转动作超过250ms仍未开始会过期，避免停止转动后继续回放旧动作。窗口进度标题更新不再取消650ms长按；真正换窗口或手动换层仍取消。
 - 普通按键先按下、随后操作旋钮时，普通键抬起仍按原身份处理；但期间若出现自动重复make，也可能因同码身份歧义而取消。当前硬件协议无法区分全部同码重叠；检测到歧义就取消，全部松开后重试。不要同时按住旋钮与其他CXT键或主键盘右Ctrl。私有右Ctrl未从系统吞掉，Listary双Ctrl开关仍须单独关闭。
 - Codex键11在调用原生浏览器入口前验证原输入窗口上下文，已切换窗口则取消；启动失败不回退到模拟输入或外部浏览器。Obsidian命令面板的多步输入仍逐阶段验证原窗口和目标焦点，失焦即停止，不向其他输入框补发文字/Enter。Notion全宽只操作触发窗口的菜单。
-- Codex 等待与完成确认限定当前轮次；整轮夹在两次轮询之间也会显示完成。通过 Bridge 成功打开完成任务后转白，确认记录跨 Bridge 重启保留；下一轮完成重新亮绿。托盘“退出”会先停止watchdog；部署工具的`--exit`仍只退出resident，保留重启语义。
+- Codex 等待与完成确认限定当前轮次。整轮夹在两次轮询之间也会显示完成。通过 Bridge 成功打开完成任务后转白，确认记录跨 Bridge 重启保留。下一轮完成重新亮绿。维护时单独使用 `--exit` 只停止主程序，守护进程会再次启动它。要停下两者，请先执行 `--watchdog-exit`，等守护进程退出再执行 `--exit`。
 
 ## L2 终端 / tmux
 

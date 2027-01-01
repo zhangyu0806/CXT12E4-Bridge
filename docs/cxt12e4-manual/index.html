@@ -259,6 +259,7 @@
         <div class="eyebrow">Personal Control Surface</div>
         <h1><span class="regular-only">12E4</span><span class="pro12-only">12E4 Pro</span><span class="xbox-only">Xbox 手柄</span><br>Windows 八层功能手册</h1>
         <p class="lead">四种设备共用当前应用层，按键设置各自独立。这里展示 Codex / tmux 模式的默认映射。使用 Orca 时，L1 为对话，L2 为导航，实际动作请在「分层按键设置」中查看。</p>
+        <p>Windows 登录后自动运行 Bridge。托盘退出后，双击安装目录中的 <code>Cxt12E4Bridge.exe</code> 即可恢复。<a href="shortcuts.html#bridge-startup">查看启动与恢复步骤</a></p>
         <p class="pro12-only"><strong>原厂 USB v3.0.3</strong>　CXT Hub 第 0 层使用 F13–F24，7 号全局静态灯效使用 <code>CXT Bridge</code>。<a href="#pro12-setup">查看四个旋钮的配置</a>。请勿刷普通版固件。</p>
         <p class="regular-only"><strong>普通版</strong>　逐键灯光使用本项目的 QMK 固件，支持层号双呼吸。按键映射和 12E4 Pro 分别保存。</p>
         <p class="regular-only"><strong>Orca 模式</strong>　键 1、2、3、5、6、7 和键 9、10、11、12、8、4 分两组显示对话 01–06。每组都可长按 650 毫秒切回对话。L1、L2 默认短按从上到下依次打开 7、8、9、左栏 / 4、5、6、右栏 / 1、2、3、10。</p>
@@ -387,13 +388,13 @@
         <div class="detail-body"><ul>
           <li>托盘“使用说明（Windows / Mac）”打开此域名下的 Windows 手册，可从顶部切换到 Mac；“快捷键总表”打开 <a href="shortcuts.html">Windows 快捷键</a>。下载源码中的 <code>docs/cxt12e4-manual/index.html</code> 也可直接在浏览器离线打开。顶部先选系统，再选 12E4、手柄或快捷键；Mac 的个人多屏配置单独放在 Mac 下。</li>
           <li>Bridge 根据前台进程自动选择专用层；L5“3D建模 / Blender”只精确匹配 <code>blender.exe</code>。浏览器和未匹配应用统一进入 L8“通用 / 浏览器”，全层固定绑定，没有浏览器子配置。用户只看到L1–L8，内部索引0和手册 <code>?layer=0</code> 仍兼容显示L8。</li>
-          <li>新电脑不能只插键盘：从 <a href="https://github.com/zhangyu0806/CXT12E4-Bridge">项目仓库</a>取得默认 main 分支源码后运行 <code>install\windows-home\Install-Cxt12E4Bridge.ps1</code>。安装器先本机编译和自测，再备份旧版、安装用户级 Bridge、设置开机启动并验证唯一进程；使用tmux与Agent状态灯时增加 <code>-InstallWslIntegrations</code>。它不刷固件，也不携带凭据或当前电脑的私人配置。</li>
+          <li>从 <a href="https://github.com/zhangyu0806/CXT12E4-Bridge">项目仓库</a>取得 main 分支源码，在 PowerShell 运行 <code style="overflow-wrap:anywhere">.\install\windows-home\Install-Cxt12E4Bridge.ps1</code>。默认安装、更新和登录时都通过同一个计划任务启动守护进程，由它启动 Bridge。使用 WSL 中的 tmux 与 Agent 状态灯时可加 <code>-InstallWslIntegrations</code>。安装器不刷固件，也不携带凭据或私人配置。</li>
           <li>Windows Terminal 自动进入 L2，但程序无法判断当前标签是否真的在运行 tmux；必要时可手动切层。</li>
           <li>键12组合用于打开或切换 Windows 任务栏应用；应用成为前台窗口后，Bridge 会自然切到对应层。</li>
           <li>托盘菜单可按 L1–L8 顺序直接手选；手选层保持到前台窗口发生变化，再恢复自动判断。tmux 模式下长按键 12 可打开会话 04。</li>
           <li>L1–L8 中，任务灯键1、2、3、5、6、7按住650ms切换并聚焦 ChatGPT任务1–6；Bridge 会在深链接前激活 ChatGPT，之后复核实际前台窗口并重试，避免只闪任务栏却仍停在tmux。session灯键9、10、11、12、8、4按住650ms切换最活跃tmux客户端到当前存在的session 01–06，并优先把最近使用的Windows Terminal窗口拉到前台。session不存在时不切换、不抢焦点。短按只执行当前层功能；组合键优先取消长按。</li>
           <li>旋钮按压松开后执行一次；窗口进度标题更新不再取消650ms长按。快速旋转过期的旧动作不回放；请独立操作旋钮，检测到与其他键同码重叠时会取消，全部松开后重试。私有右Ctrl标记仍经过系统，Listary的双Ctrl开关仍需单独关闭。</li>
-          <li>托盘“退出”会同时停止watchdog，不再自动拉起；KBT不参与自动切层，也不需要后台运行。</li>
+          <li>托盘「退出」会停止守护进程和 Bridge，并暂停自动恢复，直至下次登录或手动恢复。KBT 不参与自动切层，无需后台运行。</li>
         </ul></div>
       </details>
       <details>

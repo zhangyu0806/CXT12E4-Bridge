@@ -34,7 +34,7 @@ Orca 模式下，22 个键默认亮白灯，空位与已读、空闲的白光一
    **从旧版升级**　先备份。退出 Bridge，在 CXT Hub 硬件第 0 层只改 K4 逆时针和顺时针，按压保持右 Ctrl + F23。两个方向都保存后退出 Hub 并启动新版。执行 `-CheckOnly` 时应看到 `K4: joystick JS_21/JS_22`。旧的右 Ctrl + F13 / F15 组合仍能通过旧布局检查，但快速转动时可能触发缩放。安装器不会自动改写硬件。回退到旧 Bridge 前需先恢复这两个旧组合。
 
 4. 在「灯效管理 → 自定义方案」检查 7 号槽可专用。已有其他方案时请先备份移走。选择静态，名称精确输入 `CXT 22E4 Bridge`，保存并设为全局灯效，取消各层单独覆盖。此示例的方案和全局亮度都为 255/255，可以按需调低。退出 CXT Hub。
-5. 解压 Windows 专用 ZIP，在包根目录打开 PowerShell。先运行 `.\Install-22E4-Pro.ps1 -CheckOnly`。通过后执行 `.\Install-22E4-Pro.ps1`。若从仓库检出，入口为 `.\install\windows-home\Install-22E4-Pro.ps1`。使用 Windows 的 .NET Framework 4 编译器本地构建。自动启动和可选的 WSL 状态上报见 [Windows 安装说明](README.md)。已安装旧版时沿用原安装目录，防止出现两份启动项。
+5. 解压 Windows 专用 ZIP，在包根目录打开 PowerShell。先运行 `.\Install-22E4-Pro.ps1 -CheckOnly`。通过后执行 `.\Install-22E4-Pro.ps1`。若从仓库检出，入口为 `.\install\windows-home\Install-22E4-Pro.ps1`。使用 Windows 的 .NET Framework 4 编译器本地构建。升级时请沿用原安装目录。默认安装、更新和登录后均由计划任务 `Cxt12E4BridgeWatchdog` 启动守护进程。托盘退出后可双击安装目录中的 `Cxt12E4Bridge.exe` 恢复，详见[登录启动与手动恢复](README.md#登录启动与手动恢复)。可选的 WSL 状态上报见 [Windows 安装说明](README.md)。
 6. 启动后 NUM 亮白灯。按 NUM，确认变为紫灯。依次按 1、PRT、2、SCR、3、FN、0，应该输入 `1+2-3.0`。再次按 NUM 返回工作模式，白灯恢复。Bridge 重启或拔插后默认回到工作模式。
 
 ## K4 浏览器滚动
