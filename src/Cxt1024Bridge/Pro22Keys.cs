@@ -170,8 +170,8 @@ namespace Cxt1024Bridge
                     {
                         case 3: _fire("composer", 0); break;
                         case 4: _fire("sideChat", 0); break;
-                        case 5: _fire("sidebarStep", -1); break;
-                        case 6: _fire("sidebarStep", 1); break;
+                        case 5: _fire("codexHistory", -1); break;
+                        case 6: _fire("codexHistory", 1); break;
                         case 7: _fire("taskList", 0); break;
                     }
                 }
@@ -240,7 +240,11 @@ namespace Cxt1024Bridge
                 else if (kind == "sideChat")
                     _chatGpt.OpenSideChat(InputContextGuard(window, generation));
                 else if (kind == "composer") _chatGpt.FocusComposer();
-                else if (kind == "sidebarStep") _chatGpt.StepSidebar(value > 0, InputContextGuard(window, generation));
+                else if (kind == "codexHistory")
+                {
+                    var current = InputContextGuard(window, generation);
+                    _chatGpt.NavigateHistory(window, value > 0, () => WindowsControllerClock.Now <= deadline && current());
+                }
                 else if (kind == "taskList")
                 {
                     var handler = ProfileChooserRequested;

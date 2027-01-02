@@ -9,7 +9,8 @@ Windows 安装默认采用 `tmux`（Codex 和终端）。在 `%LOCALAPPDATA%\Cxt
 选择 `orca+codex` 后，Orca 使用下文的 L1。独立 Codex / ChatGPT 桌面窗口自动使用 [L2 Codex](https://cxt12e4.11166666.xyz/22e4.html?source=orca%2Bcodex&layer=2)。两边都打开时，NUM 白灯下按 **FN + ＊** 可在两个窗口间切换。没有目标窗口时保持原状，不启动应用。
 
 - 短按 1–9 打开对应 Codex 任务，双击或长按 650 毫秒聚焦任务。短按 0 新建聊天，长按 0 和 FN + 0 在 L2 无动作。数字 1–9 显示任务状态，空位和 0 亮白灯。
-- ＊ 和 ／ 控制左右侧栏。PRT 截图，SCR 直接粘贴，END 聚焦输入框，PGD 打开侧边聊天。HOM、PGU 切换上一个、下一个侧栏任务，ALT 打开 Codex 任务列表。四个旋钮沿用 Codex L1。
+- 短按 HOM 沿 Codex 访问记录后退，PGU 前进，到头停住。长按这两个键仍分别打开 Orca Bot 05、06。四个旋钮沿用 Codex L1，旋转 K2 按侧栏顺序切换相邻任务。
+- ＊ 和 ／ 控制左右侧栏。PRT 截图，SCR 直接粘贴，END 聚焦输入框，PGD 打开侧边聊天，ALT 打开 Codex 任务列表。
 - 左侧仍显示 Orca Bot 状态，长按前七键打开 Bot 01–07，FN + ／ 打开 Bot 08。任务栏组合、NUM 以及 L3–L8 保持 `orca` 模式的动作。
 
 ### 单用 Orca

@@ -349,8 +349,8 @@ namespace Cxt1024Bridge
 
                 int[] left = { 1, 2, 6, 7, 11, 12, 16 };
                 string[] labels = { "PRT · PixPin 截图", "SCR · 直接粘贴", "END · 聚焦输入框", "PGD · 侧边聊天",
-                    "HOM · 上一个侧栏任务", "PGU · 下一个侧栏任务", "ALT · Codex 任务列表" };
-                string[] taps = { "left1", "left2", "composer0", "sideChat0", "sidebarStep-1", "sidebarStep1", "taskList0" };
+                    "HOM · 历史后退", "PGU · 历史前进", "ALT · Codex 任务列表" };
+                string[] taps = { "left1", "left2", "composer0", "sideChat0", "codexHistory-1", "codexHistory1", "taskList0" };
                 var profile = WindowsLayerProfiles.Defaults("pro22", 2);
                 for (int i = 0; i < left.Length; i++)
                 {
@@ -360,6 +360,19 @@ namespace Cxt1024Bridge
                         "dual L2 tap " + labels[i]);
                     Check(Press22(2, left[i], 650) == "orca" + (OrcaSlots.FirstBot + i), "dual Bot hold " + i);
                 }
+                var frame = new System.Windows.Rect(-1200, 80, 1000, 760);
+                var back = new System.Windows.Rect(-1150, 86, 32, 32);
+                var next = new System.Windows.Rect(-1112, 86, 32, 32);
+                Check(ChatGptAutomation.IsHistoryPair(frame, back, next, "前进") &&
+                    ChatGptAutomation.IsHistoryPair(frame, back, next, "Forward") &&
+                    !ChatGptAutomation.IsHistoryPair(frame, back, next, "下一个任务") &&
+                    !ChatGptAutomation.IsHistoryPair(frame, next, back, "前进") &&
+                    !ChatGptAutomation.IsHistoryPair(frame, back, System.Windows.Rect.Empty, "Forward"),
+                    "Codex back and forward must be paired in the title bar");
+                back.Offset(0, 180); next.Offset(0, 180);
+                Check(!ChatGptAutomation.IsHistoryPair(frame, back, next, "前进"), "ignore embedded history controls");
+                Check(Press22(2, 11, 80, numeric: true) == "num1number11" &&
+                    Press22(2, 12, 80, numeric: true) == "num1number12", "NUM retains parentheses");
                 Check(Pro22Keys.ClipboardShortcut(2, 2, "ChatGPT").Modifiers == DesktopShortcutModifiers.Control &&
                     Pro22Keys.ClipboardShortcut(2, 2, "PixPin") == null, "dual L2 plain paste");
                 int[] digits = { 21, 18, 19, 20, 13, 14, 15, 8, 9, 10 };

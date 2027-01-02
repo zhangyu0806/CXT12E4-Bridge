@@ -36,7 +36,7 @@ namespace Cxt1024Bridge
         private static readonly string[] WorkspaceEncoders = { "左侧标签","标签列表","右侧标签","返回","全局搜索","前进",
             "光标前移一词","聚焦输入框","光标后移一词","加速向上滚动","滚到底部","加速向下滚动" };
         private static readonly string[] LeftCodex = { "PixPin 截图","直接粘贴","分叉任务","侧边聊天","右栏 ChatGPT","右侧分栏","左侧栏" };
-        private static readonly string[] LeftDualCodex = { "PixPin 截图","直接粘贴","聚焦输入框","侧边聊天","上一个侧栏任务","下一个侧栏任务","Codex 任务列表" };
+        private static readonly string[] LeftDualCodex = { "PixPin 截图","直接粘贴","聚焦输入框","侧边聊天","历史后退","历史前进","Codex 任务列表" };
         private static readonly string[] RightCodex = { "任务 7","任务 8","任务 9","左侧栏","任务 4","任务 5","任务 6","右侧分栏","任务 1","任务 2","任务 3","新建聊天" };
         private static readonly string[] Buttons = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb", "l3", "r3" };
         private static readonly string[] ButtonTitles = { "A", "B", "X", "Y", "十字键 ↑", "十字键 ↓", "十字键 ←", "十字键 →", "LB 左肩键", "RB 右肩键", "L3 左摇杆按下", "R3 右摇杆按下" };

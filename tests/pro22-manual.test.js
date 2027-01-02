@@ -162,7 +162,10 @@ for(let n=1;n<=8;n++) {
   assert.deepEqual(sessions.slice(0,-1).map(ix=>work[ix].name),
     ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>short[key]));
   assert.deepEqual([5,6,10,11,15].map(i=>work[i].name),
-    ['聚焦输入框','侧边聊天','上一个侧栏任务','下一个侧栏任务','Codex 任务列表']);
+    ['聚焦输入框','侧边聊天','历史后退','历史前进','Codex 任务列表']);
+  assert.match(work[10].info,/访问记录.*后退/);
+  assert.match(work[11].info,/访问记录.*前进/);
+  assert.deepEqual([mix.enc[1][1],mix.enc[1][3]],['上一个相邻任务','下一个相邻任务']);
   for (const i of sessions) {
     assert.equal(work[i].hold,base.keys[0][i].hold);
     assert.equal(work[i].lamp,base.keys[0][i].lamp);

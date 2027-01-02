@@ -210,7 +210,7 @@
         "foreground": ["Codex", "ChatGPT"],
         "shortPress": {
           "PRT": "PixPin 截图", "SCR": "直接粘贴", "END": "聚焦输入框", "PGD": "侧边聊天",
-          "HOM": "上一个侧栏任务", "PGU": "下一个侧栏任务", "ALT": "Codex 任务列表",
+          "HOM": "历史后退", "PGU": "历史前进", "ALT": "Codex 任务列表",
           "*": "左侧栏", "/": "右侧分栏", "0": "新建聊天"
         },
         "digits1to9": { "tap": "打开 Codex 任务", "doubleTap": "聚焦任务", "hold": "聚焦任务" },

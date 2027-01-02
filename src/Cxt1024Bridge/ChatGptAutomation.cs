@@ -844,14 +844,37 @@ namespace Cxt1024Bridge
                 className.IndexOf("group/sidebar-trigger", StringComparison.Ordinal) >= 0;
         }
 
-        internal bool NavigateBack()
+        // History belongs to the Codex title bar. A conversation, settings
+        // pane or embedded browser may expose its own Back button.
+        internal static bool IsHistoryPair(System.Windows.Rect frame, System.Windows.Rect back,
+            System.Windows.Rect next, string nextName)
         {
-            return InvokeButton(GetRoot(), "Back", "后退");
+            if (nextName != "前进" && !string.Equals(nextName, "Forward", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(nextName, "Go forward", StringComparison.OrdinalIgnoreCase)) return false;
+            return frame.Contains(back) && frame.Contains(next) && back.Height > 0 && next.Height > 0 &&
+                back.Top - frame.Top <= back.Height && next.Left >= back.Right &&
+                next.Left - back.Right <= back.Width && Math.Abs(next.Top - back.Top) < back.Height / 2;
         }
 
-        internal bool NavigateForward()
+        internal bool NavigateHistory(IntPtr window, bool forward, Func<bool> current)
         {
-            return InvokeButton(GetRoot(), "Forward", "前进");
+            if (!current()) return false;
+            try
+            {
+                var root = GetRoot(window);
+                var back = FindButton(root, "返回", "后退", "Back", "Go back", "Go Back");
+                if (back == null) return false;
+                var next = TreeWalker.ControlViewWalker.GetNextSibling(back);
+                if (next == null || next.Current.ControlType != ControlType.Button || SafeOffscreen(next) ||
+                    !IsHistoryPair(SafeBounds(root), SafeBounds(back), SafeBounds(next), SafeName(next))) return false;
+                var target = forward ? next : back;
+                if (!SafeEnabled(target) || !current() || !Invoke(target)) return false;
+                Interlocked.Increment(ref _workspaceRequest);
+                ClearReasoningSelectionMemory();
+                _conversationScrollContainer = null;
+                return true;
+            }
+            catch (ElementNotAvailableException) { return false; }
         }
 
         internal bool NavigateAdjacentSidebarTask(bool forward)

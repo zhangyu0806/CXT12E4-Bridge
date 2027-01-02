@@ -203,8 +203,8 @@ function keyInfo(i,profile,num) {
       [name,info]=[
         ['聚焦输入框','聚焦当前 Codex 任务的输入框。'],
         ['侧边聊天','在当前任务旁打开侧边聊天，保留主对话。'],
-        ['上一个侧栏任务','切到 Codex 侧栏中的上一个任务。'],
-        ['下一个侧栏任务','切到 Codex 侧栏中的下一个任务。'],
+        ['历史后退','沿 Codex 访问记录后退一步。到最早一条时停住。'],
+        ['历史前进','沿 Codex 访问记录前进一步。到最新一条时停住。'],
         ['Codex 任务列表','打开 Codex 任务列表，查看任务编号。']
       ][s-3];
     } else if(orcaMode && !num && (l===1 || l===2) && s>=3 && s<=7) {
@@ -311,7 +311,7 @@ if(orcaMode){
     else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
     else if(item.textContent.startsWith('Codex 层短按')) item.textContent=
       '两层都可用 ＊ 和 ／ 开关左右侧栏。L1 短按 END 新建对话，PGD 拆分标签页，ALT 打开对话列表。HOM 向左、PGU 向右切相邻可见标签，K2 按编号切换对话。'+
-      (dual?'L2 短按 END 聚焦输入框，PGD 打开侧边聊天，HOM、PGU 切换上一个、下一个侧栏任务，ALT 打开 Codex 任务列表。':
+      (dual?'L2 短按 HOM 沿 Codex 访问记录后退，PGU 前进。旋转 K2 按侧栏顺序切换相邻任务。END 聚焦输入框，PGD 打开侧边聊天，ALT 打开 Codex 任务列表。':
       'L2 短按 END 到对话顶部，PGD 到底部，ALT 打开模型菜单。HOM、PGU 仍切换相邻标签。首尾不循环，无法确定当前标签栏或选中的标签时不切换。');
     else if(item.textContent.startsWith('Codex 工作模式')) item.textContent='工作模式下短按 PRT 调用 PixPin 截图。'+
       (dual?'L1、L2 短按 SCR 均在当前焦点粘贴，不自动发送。':'L1 短按 SCR 在当前焦点粘贴，不自动发送。L2 短按 SCR 使用 PixPin 贴图。');
