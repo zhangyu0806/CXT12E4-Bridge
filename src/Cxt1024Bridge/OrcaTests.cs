@@ -439,7 +439,8 @@ namespace Cxt1024Bridge
                     string output = "";
                     var keys = new Pro22Keys((kind, index) => output += kind + index);
                     keys.Update(left, 0, 1); keys.Update(0, 80, 1);
-                    Check(output == (n < 3 ? "left" + n : n < 8 ? "orcaLeft" + n : ""), "original left tap " + n);
+                    string expected = n < 3 ? "left" + n : n == 3 ? "orcaNew0" : n < 8 ? "orcaLeft" + n : "";
+                    Check(output == expected, "Orca L1 left tap " + n);
                     output = "";
                     keys.Update(left, 100, 0); keys.Update(0, 750, 0);
                     Check(output == (n == 8 ? "" : "orca" + (firstBot+n-1)), "left work hold " + n);
@@ -448,6 +449,27 @@ namespace Cxt1024Bridge
                     keys.Update(left, 900, 7); keys.Update(0, 1550, 7);
                     Check(output == (n == 8 ? "num1" : "num1orca" + (firstBot+n-1)), "left NUM hold " + n);
                 }
+                const int end = 1 << 6;
+                string endControl = Pro22Keys.ControlId(6);
+                Check(endControl == "left.3" && Pro22Keys.Character(6) == "=", "END control and NUM label");
+                for (int layer = 0; layer < 8; layer++)
+                {
+                    string action = WindowsLayerProfiles.Defaults("pro22", layer)[endControl];
+                    Check(action == endControl && WindowsLayerProfiles.Title(action, "pro22", endControl, layer) ==
+                        (layer == 1 ? "END · 新建对话" : "END · End"), "END profile " + layer);
+                    string output = "";
+                    var keys = new Pro22Keys((kind, index) => output += kind + index);
+                    keys.Update(end, 0, layer); keys.Update(0, 649, layer);
+                    Check(output == (layer == 1 ? "orcaNew0" : "left3"), "END tap " + layer);
+                    output = "";
+                    keys.Update(end, 700, layer); keys.Update(end, 1350, layer); keys.Update(0, 1400, layer);
+                    Check(output == "orca" + (firstBot + 2), "END hold opens only Bot 03 " + layer);
+                    output = "";
+                    keys.Update(num, 1500, layer); keys.Update(0, 1550, layer);
+                    keys.Update(end, 1600, layer); keys.Update(0, 1700, layer);
+                    Check(output == "num1number6", "NUM END types equals " + layer);
+                }
+                Console.WriteLine("PASS: 22E4 Orca END starts a new chat only on L1, preserving Bot 03, NUM and navigation.");
                 for (int layer = 0; layer < 8; layer++)
                 {
                     string output = "";

@@ -75,7 +75,6 @@ namespace Cxt1024Bridge
             if (Orca == null || window != OrcaDesktop.Window() || NativeMethods.GetForegroundWindow() != window) return;
             switch (key)
             {
-                case 3: OrcaDesktop.BranchLast(window); break;
                 case 4: OrcaDesktop.SplitChat(window); break;
                 case 5: OrcaChooser(window, generation); break;
                 case 6: OrcaDesktop.Command(window, "切换右侧边栏", "Toggle right sidebar"); break;

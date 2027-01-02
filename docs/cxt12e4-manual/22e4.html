@@ -183,8 +183,8 @@ function keyInfo(i,profile,num) {
     if(!num && l===1 && s===6) {name='右分栏';info='Ctrl + Shift + B · 显示或隐藏右侧分栏，与 ／ 相同。';}
     if(!num && l===1 && s===7) {name='左侧栏';info='Ctrl + Shift + S · 显示或隐藏左侧任务栏，与 ＊ 相同。';}
     if(orcaMode && !num && l===1 && s>=3 && s<=7) {
-      name=['创建分支','拆分标签页','对话列表','右侧栏','左侧栏'][s-3];
-      info=['从当前对话中可见的最后一条回复创建分支。','优先向右拆分当前标签页，仅提供向下拆分时向下。','查看 Orca 对话编号。','切换右侧栏。','切换左侧栏。'][s-3];
+      name=['新建对话','拆分标签页','对话列表','右侧栏','左侧栏'][s-3];
+      info=['与 FN + 0 相同。新版从新标签页菜单选择当前智能体，新建对话。','优先向右拆分当前标签页，仅提供向下拆分时向下。','查看 Orca 对话编号。','切换右侧栏。','切换左侧栏。'][s-3];
     }
     badge=sessionLabel+' 0'+s;
     hold=(orcaMode?'长按 650 毫秒打开 ':'长按 650 毫秒切入并确认 ')+badge;
@@ -264,7 +264,7 @@ if(orcaMode){
     else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。';
     else if(item.textContent.startsWith('单独长按 FN')) item.textContent='FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话，新版从新标签页菜单选择当前智能体。';
     else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
-    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 从回复创建分支，PGD 拆分标签页（优先向右，仅有向下时向下），HOM 查看对话列表，PGU 或 ／ 切换右侧栏，ALT 或 ＊ 切换左侧栏。';
+    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 新建对话，与 FN + 0 相同。PGD 拆分标签页（优先向右，仅有向下时向下），HOM 查看对话列表，PGU 或 ／ 切换右侧栏，ALT 或 ＊ 切换左侧栏。';
     else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='普通对话和 Bot 分开编号。L1 或 L2 短按数字切入。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。侧栏没有对话行时，可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。';
     else if(item.textContent.startsWith('Codex 运行')) item.textContent='22 个键默认亮白灯，空位、空闲和已读都为白色。蓝色运行、黄色等待、绿色新完成或未读、红色错误。连续 40 分钟无键鼠输入时自动熄灭全部灯光，再次操作键盘或鼠标后恢复白色背光和当前对话状态。';
     else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 和 10 个普通对话的状态。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';

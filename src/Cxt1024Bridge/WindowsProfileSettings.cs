@@ -201,7 +201,7 @@ namespace Cxt1024Bridge
                 }
                 _notice.Text = _device == "pro22"
                     ? "22E4 Pro · 可改 19 个短按键和 4 个旋钮。NUM、FN 组合、长按和硬件回车固定。\r\n" +
-                        (SessionSource.Orca ? "数字 1–9、0 对应对话 01–10，左侧长按打开 Bot 01–07。FN 显示 Bot 08，FN + ／ 打开，FN + 0 在 Orca 层新建对话。"
+                        (SessionSource.Orca ? "数字 1–9、0 对应对话 01–10，左侧长按打开 Bot 01–07。FN 显示 Bot 08，FN + ／ 打开。L1 默认短按 END 新建对话，L1、L2 也可用 FN + 0。"
                         : "数字长按切到 Codex，左侧长按切到 tmux。")
                     : _device == "pro12"
                     ? (SessionSource.Orca

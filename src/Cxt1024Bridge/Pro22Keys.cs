@@ -145,7 +145,8 @@ namespace Cxt1024Bridge
             {
                 if (SessionSource.Orca && layer == 1 && Session[i] >= 3)
                 {
-                    if (i != Fn) _fire("orcaLeft", Session[i]);
+                    if (Session[i] == 3) _fire("orcaNew", 0); // END shares FN + 0.
+                    else if (i != Fn) _fire("orcaLeft", Session[i]);
                 }
                 else if (layer == 1 && i == 6) _fire("codex", 4);
                 else if (layer == 1 && i == 7) _fire("sideChat", 0);

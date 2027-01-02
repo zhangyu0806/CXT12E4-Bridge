@@ -10,18 +10,6 @@ namespace Cxt1024Bridge
         private static readonly string[] EffortNames = { "推理强度", "Reasoning effort", "Thinking effort", "思考强度" };
         private static readonly string[] FastNames = { "Fast", "快速" };
 
-        internal static void BranchLast(IntPtr window)
-        {
-            if (NativeMethods.GetForegroundWindow() != window || window != Window()) return;
-            var region = K4Scroll.OrcaConversation(window);
-            if (region == null) return;
-            var buttons = region.FindAll(TreeScope.Descendants,
-                Named(ControlType.Button, "从此回复创建分支", "Branch from this response", "Branch from this reply"));
-            if (buttons.Count == 0) return;
-            var last = buttons[buttons.Count - 1];
-            if (!last.Current.IsOffscreen) Invoke(last, window);
-        }
-
         // Only the model button is a direct child of the native composer with
         // a provider suffix. Do not scan buttons inside messages or settings.
         internal static string Provider(string label)

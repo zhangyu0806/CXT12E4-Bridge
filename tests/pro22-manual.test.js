@@ -62,6 +62,8 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     'JSON.stringify({keys:[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num))),enc:layer.enc})',
     {URLSearchParams,location:{search:'?source=orca&layer='+layer}}));
   assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
+  assert.equal(orcaKeys[5].name,layer===1?'新建对话':'End');
+  assert.equal(orcaNum[5].name,'=');
   sessions.forEach((ix,q)=>{
     if(q===7) assert.equal(orcaKeys[ix].hold,'');
     else assert(orcaKeys[ix].hold.endsWith('Bot 0'+(q+1)));
@@ -85,6 +87,7 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     assert.deepEqual(enc.map(([,ccw,press,cw])=>[ccw,cw,press]),
       [mapping.K1,mapping.K2,orca.sharedL1L2.K3,orca.sharedL1L2.K4]);
     if(layer===1) {
+      assert.match(orcaKeys[5].info,/FN \+ 0/);
       assert.equal(orcaKeys[10].name,'对话列表');
       assert.deepEqual(sessions.slice(0,-1).map(ix=>orcaKeys[ix].name),
         ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>mapping.shortPress[key]));
