@@ -258,20 +258,21 @@
       <div>
         <div class="eyebrow">Personal Control Surface</div>
         <h1><span class="regular-only">12E4</span><span class="pro12-only">12E4 Pro</span><span class="xbox-only">Xbox 手柄</span><br>Windows 八层功能手册</h1>
-        <p class="lead">四种设备共用当前应用层，按键设置各自独立。这里展示 Codex / tmux 模式的默认映射。使用 Orca 时，L1 为对话。22E4 Pro 的 <a href="22e4.html?source=orca&amp;layer=2">L2 工作区</a>可用 FN + ＊ 切入，其他设备的 L2 仍为导航。实际动作请在「分层按键设置」中查看。</p>
+        <p class="lead">四种设备共用当前应用层，按键设置各自独立。这里展示 Codex / tmux 模式的默认映射。选用 <code>orca</code> 时，L1 为对话。22E4 Pro 的 <a href="22e4.html?source=orca&amp;layer=2">L2 工作区</a>可用 FN + ＊ 切入，其他设备的 L2 仍为导航。实际动作请在「分层按键设置」中查看。</p>
+        <p class="quick-note"><strong>双应用模式</strong>　按<a href="shortcuts.html#devices">设置说明</a>选用 <code>orca+codex</code> 后，Orca 自动进入 L1，独立 Codex / ChatGPT 桌面窗口自动进入 L2。两款 12E4 的短按和旋钮、Xbox 按键在 L2 沿用下方 Codex L1 动作。键盘长按仍切回 Orca。12E4 Pro 显示 6 个 Codex 任务灯，其余键亮白灯。Xbox 在 L2 短按 Menu 查看 Codex 任务列表。<a href="22e4.html?source=orca%2Bcodex&amp;layer=2">查看 22E4 Pro 的双应用 L2</a></p>
         <p>Windows 登录后自动运行 Bridge。托盘退出后，双击安装目录中的 <code>Cxt12E4Bridge.exe</code> 即可恢复。<a href="shortcuts.html#bridge-startup">查看启动与恢复步骤</a></p>
         <p class="pro12-only"><strong>原厂 USB v3.0.3</strong>　CXT Hub 第 0 层使用 F13–F24，7 号全局静态灯效使用 <code>CXT Bridge</code>。<a href="#pro12-setup">查看四个旋钮的配置</a>。请勿刷普通版固件。</p>
         <p class="regular-only"><strong>普通版</strong>　逐键灯光使用本项目的 QMK 固件，支持层号双呼吸。按键映射和 12E4 Pro 分别保存。</p>
-        <p class="regular-only"><strong>Orca 模式</strong>　键 1、2、3、5、6、7 和键 9、10、11、12、8、4 分两组显示对话 01–06。每组都可长按 650 毫秒切回对话。L1、L2 默认短按从上到下依次打开 7、8、9、左栏 / 4、5、6、右栏 / 1、2、3、10。</p>
-        <p class="pro12-only"><strong>Orca 模式</strong>　左两列显示 Bot 主对话，右两列显示普通对话。L1、L2 默认短按打开，任意层单独长按 650 毫秒切回 Orca。空位为白灯，按下无动作。</p>
+        <p class="regular-only"><strong>单用 Orca</strong>　键 1、2、3、5、6、7 和键 9、10、11、12、8、4 分两组显示对话 01–06。每组都可长按 650 毫秒切回对话。L1、L2 默认短按从上到下依次打开 7、8、9、左栏 / 4、5、6、右栏 / 1、2、3、10。</p>
+        <p class="pro12-only"><strong>单用 Orca</strong>　左两列显示 Bot 主对话，右两列显示普通对话。L1、L2 默认短按打开，任意层单独长按 650 毫秒切回 Orca。空位为白灯，按下无动作。</p>
         <div class="chord pro12-only" id="orca12Layout" style="grid-template-columns:repeat(4,minmax(0,1fr))">
           <span><b>Bot 01</b></span><span><b>Bot 02</b></span><span>对话 01</span><span>对话 02</span>
           <span><b>Bot 03</b></span><span><b>Bot 04</b></span><span>对话 03</span><span>对话 04</span>
           <span><b>Bot 05</b></span><span><b>Bot 06</b></span><span>对话 05</span><span>对话 06</span>
         </div>
         <p class="pro12-only">在 12E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，按名称选择左侧六个位置的 Bot，再点「保存并生效」。这六个位置与 22E4 Pro 共用，右侧对话顺序不变。</p>
-        <p class="keyboard-only"><strong>Orca 旋钮</strong>　L1 转动 K1 调推理、K2 切普通对话，按下分别选最高档和高档。Claude 等模型需有可操作的推理滑块。手动切入 L2 后 K1 切对话，K2 后退或前进。两层的 K3 先聚焦输入框再按词移动。K4 在唯一可见的对话区滚动，单格约移动可见高度的 2%，快速同向连转最高 10 倍，按下滚到底部。<a href="22e4.html?source=orca&amp;layer=1#knobs">查看三款键盘共用的 L1 旋钮预设</a></p>
-        <p class="xbox-only"><strong>Orca 模式</strong>　短按 Menu 打开对话列表，L3 打开 Xbox 设置。L1 和 L2 用 LB / RB 切普通对话，RT + L3 聚焦输入框。L1 用 RT + ↑ / ↓ 调高或调低当前模型支持的推理强度，RT + LB / RB 切对话。L2 用 RT + LB / RB 后退或前进。</p>
+        <p class="keyboard-only"><strong>单用 Orca 的旋钮</strong>　L1 转动 K1 调推理、K2 切普通对话，按下分别选最高档和高档。Claude 等模型需有可操作的推理滑块。手动切入 L2 后 K1 切对话，K2 后退或前进。两层的 K3 先聚焦输入框再按词移动。K4 在唯一可见的对话区滚动，单格约移动可见高度的 2%，快速同向连转最高 10 倍，按下滚到底部。<a href="22e4.html?source=orca&amp;layer=1#knobs">查看三款键盘共用的 L1 旋钮预设</a></p>
+        <p class="xbox-only"><strong>单用 Orca</strong>　短按 Menu 打开对话列表，L3 打开 Xbox 设置。L1 和 L2 用 LB / RB 切普通对话，RT + L3 聚焦输入框。L1 用 RT + ↑ / ↓ 调高或调低当前模型支持的推理强度，RT + LB / RB 切对话。L2 用 RT + LB / RB 后退或前进。</p>
         <p class="quick-note">Orca 左栏显示「工作区」时，Bridge 可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。</p>
         <div class="hero-tags">
           <span class="tag">自动随前台应用切层</span>

@@ -201,16 +201,19 @@ namespace Cxt1024Bridge
                 }
                 _notice.Text = _device == "pro22"
                     ? "22E4 Pro · 可改 19 个短按键和 4 个旋钮。NUM、FN 组合、长按和硬件回车固定。\r\n" +
-                        (SessionSource.Orca ? "FN + ＊ 切换 L1 对话和 L2 工作区。数字短按在 L1 按对话编号、L2 按标签位置打开。左侧长按切 Bot，FN + ／ 打开 Bot 08，FN + 0 新建对话。"
+                        (SessionSource.Dual ? "FN + ＊ 切换已打开的 Orca 和 Codex。L1 数字打开 Orca 对话，L2 数字 1–9 打开 Codex 任务，0 新建聊天。左侧长按切 Bot。"
+                        : SessionSource.Orca ? "FN + ＊ 切换 L1 对话和 L2 工作区。数字短按在 L1 按对话编号、L2 按标签位置打开。左侧长按切 Bot，FN + ／ 打开 Bot 08，FN + 0 新建对话。"
                         : "数字长按切到 Codex，左侧长按切到 tmux。")
                     : _device == "pro12"
-                    ? (SessionSource.Orca
+                    ? (SessionSource.Dual ? "12E4 Pro · L1 左两列是 Bot，右两列是对话。L2 短按执行 Codex 操作。\r\n任意层长按 650 毫秒切回 Orca。键 12 可搭配其他键切换任务栏应用。"
+                        : SessionSource.Orca
                         ? "12E4 Pro · 左两列是 Bot，右两列是对话。两边分别按行编号，上排 01、02，中排 03、04，下排 05、06。\r\nL1、L2 默认短按打开，任意层长按 650 毫秒切回 Orca。键 12 仍可搭配其他键切换任务栏应用。"
                         : "12E4 Pro · 本项目适配原厂 USB v3.0.3。用 CXT Hub 配置第 0 层和 7 号静态灯效 CXT Bridge。\r\n短按和旋钮可改，长按和 K12 组合固定。请勿刷普通版固件。")
                     : _device == "keyboard"
                     ? "12E4 · 普通版逐键状态灯需要本项目的 QMK 固件。这里的修改只保存到 Bridge。\r\n短按和旋钮可改，长按和 K12 组合固定。"
                     : "Xbox · 左列是基础动作，右列是 RT 组合。L3 打开设置，LT 精细移动，长按 Menu 暂停或恢复。\r\n" +
-                        (SessionSource.Orca ? "短按 Menu 打开 Orca 对话列表。Orca 层默认用 RT + L3 聚焦输入框。"
+                        (SessionSource.Dual ? "短按 Menu 在 L2 打开 Codex 任务列表，在其他层打开 Orca 对话列表。"
+                        : SessionSource.Orca ? "短按 Menu 打开 Orca 对话列表。Orca 层默认用 RT + L3 聚焦输入框。"
                         : "短按 Menu 选择任务或会话。终端层 RT + X 进入 copy-mode，RT + Y 暂存或恢复输入。");
             }
             finally { _mapping.ResumeLayout(); _loading = false; }

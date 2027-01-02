@@ -1,6 +1,8 @@
 # CXT12E4 Bridge
 
-Windows 用户可按[Orca 模式说明](README-CXT12E4.md#windows-可选的-orca-模式)将 L1、L2 和两款 Pro 的状态灯切换到 Orca。右键托盘图标 → 分层按键设置 → [Orca Bot 排序…](https://cxt12e4.11166666.xyz/shortcuts.html#orca-bot-order) 可调整左侧 Bot 的顺序。12E4 Pro 使用前 6 位，22E4 Pro 使用全部 8 位。未启用 Orca 时仍使用 Codex 和 tmux。
+Windows 默认采用 Codex 和 tmux。也可以在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 或 `orca+codex`，重启 Bridge 后使用 [Orca 或双应用模式](README-CXT12E4.md#windows-可选的-orca-模式)。两种模式均不读取 WSL tmux。
+
+右键托盘图标 → 分层按键设置 → [Orca Bot 排序…](https://cxt12e4.11166666.xyz/shortcuts.html#orca-bot-order) 可调整左侧 Bot 的顺序。12E4 Pro 使用前 6 位，22E4 Pro 使用全部 8 位。
 
 支持 CXT 12E4、Windows 版 12E4 Pro、22E4 Pro 和 Xbox 手柄。按前台应用切换八层动作，用状态灯显示 Codex 任务与 tmux 会话进度。
 
@@ -16,11 +18,13 @@ Windows 可在托盘的「输入法与主键盘」启用按窗口切换中英文
 
 [独立手册](https://cxt12e4.11166666.xyz/22e4.html) · [键帽和硬件配置](install/windows-home/22E4-Pro.md) · [专用 Windows 包](https://github.com/zhangyu0806/CXT12E4-Bridge/releases/tag/22e4-pro-windows-2026.12.28.2)
 
-启用 [Orca 模式](README-CXT12E4.md#windows-可选的-orca-模式)后，Orca 前台自动进入 L1。工作模式下短按 END 新建对话，也可以按 FN + 0。短按同一排的 HOM 向左、PGU 向右，按屏幕顺序切换相邻标签，同名标签也能切。短按 ALT 打开对话列表。＊ 和 ／ 分别开关左、右侧栏。数字键和 K2 按编号切换对话。普通文件夹或被筛选隐藏的对话可通过「跳转到…」定位已打开的唯一标签页。
+在 `orca` 和 `orca+codex` 中，Orca 前台自动进入 L1。工作模式下短按 END 新建对话，也可以按 FN + 0。短按同一排的 HOM 向左、PGU 向右，按屏幕顺序切换相邻标签，同名标签也能切。短按 ALT 打开对话列表。＊ 和 ／ 分别开关左、右侧栏。数字键和 K2 按编号切换对话。普通文件夹或被筛选隐藏的对话可通过「跳转到…」定位已打开的唯一标签页。
 
 在 L1 旋转 K1 调节推理强度，按下 K1、K2 分别选择最高档和高档。Claude 等模型需提供可识别的推理滑块，预设只使用当前模型支持的选项。L1 和 L2 都可用 K4 滚动对话，慢转微调，快速同向连转最多加速到 10 倍，按下直达底部。详见[旋钮和对话切换](README-CXT12E4.md#orca-旋钮和对话切换)。
 
-在 Orca 窗口中按 **FN + ＊** 进入 [L2 工作区](https://cxt12e4.11166666.xyz/22e4.html?source=orca&layer=2)。短按 1–9、0 按从左到右的顺序切到第 1–10 个可见标签，当前标签亮青灯。转动 K1 切相邻标签，按下可打开标签列表。长按数字仍按全局编号打开对话。再按 FN + ＊ 回到自动 L1，离开窗口也会恢复自动切层。
+**双应用模式 `orca+codex`** 自动把独立 Codex / ChatGPT 桌面窗口映射到 [L2 Codex](https://cxt12e4.11166666.xyz/22e4.html?source=orca%2Bcodex&layer=2)。NUM 白灯时按 FN + ＊ 在两个已运行的窗口间切换，缺少目标窗口时不启动应用。L2 短按 1–9 打开任务，双击或长按聚焦，短按 0 新建任务。ALT 查看任务列表，左侧长按仍打开 Orca Bot。
+
+**单用 Orca 时**，在 Orca 窗口中按 FN + ＊ 进入 [L2 工作区](https://cxt12e4.11166666.xyz/22e4.html?source=orca&layer=2)。短按 1–9、0 按从左到右的顺序切到第 1–10 个可见标签，当前标签亮青灯。转动 K1 切相邻标签，按下可打开标签列表。长按数字仍按全局编号打开对话。再按 FN + ＊ 回到自动 L1，离开窗口也会恢复自动切层。
 
 22E4 Pro 在 L8 使用 K4 滚动 Dia 网页时，请把鼠标停在网页内容上。顺时针向下，逆时针向上，连转加速，按下刷新。22E4 Pro 新配置用手柄按钮 22、23（JS_21、JS_22）表示逆时针和顺时针，旋转不再发右 Ctrl。旧配置用户需要在 CXT Hub 改这两个方向，按下保持右 Ctrl + F23。Bridge 核对 Ctrl 和鼠标位置后发送 Windows 原生滚轮事件。K3 仍控制缩放。
 
@@ -135,6 +139,14 @@ python3 -m unittest discover -s src/Cxt12E4Mac -p 'test_*.py'
 ```sh
 node tests/manual-navigation.test.js
 node tests/layer-profile-manual.test.js
+```
+
+用 Windows 控制台构建导出两组配置，可核对 22E4 Pro 键位图和双应用模式。导出不读取个人设置。
+
+```powershell
+.\outputs\Cxt12E4Bridge.exe --dump-default-profiles | Set-Content -Encoding UTF8 outputs/windows-default-profiles.json
+.\outputs\Cxt12E4Bridge.exe --dump-default-profiles orca+codex | Set-Content -Encoding UTF8 outputs/windows-dual-profiles.json
+node tests/pro22-manual.test.js outputs/windows-default-profiles.json outputs/windows-dual-profiles.json
 ```
 
 控制器映射检查还需当前构建的两端默认配置导出，命令见 [贡献说明](CONTRIBUTING.md)。Windows 原生 CI 会构建、自测并验证安装准备流程；[交叉构建](install/windows-home/BUILDING-CROSS.md) 和 .NET 8 可移植测试是补充，不能替代 Windows 运行验证。自动检查也不等于实体键盘、蓝牙手柄或目标应用的操作已通过。

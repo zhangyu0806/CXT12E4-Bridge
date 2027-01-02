@@ -31,6 +31,12 @@ namespace Cxt1024Bridge
                 }
                 if (command == "--dump-default-profiles")
                 {
+                    // Export a portable example without loading the user's settings.
+                    if (args.Length > 1)
+                    {
+                        if (args.Length != 2 || Array.IndexOf(new[] { "tmux", "orca", "orca+codex" }, args[1]) < 0) return 2;
+                        SessionSource.Select(args[1]);
+                    }
                     var result = new List<object>();
                     foreach (int layer in new[] { 1, 2, 3, 4, 5, 6, 7, 0 })
                     {
@@ -2605,7 +2611,7 @@ namespace Cxt1024Bridge
             Console.WriteLine("  --watchdog-once PATH           start the bridge if missing, then exit");
             Console.WriteLine("  --watchdog-exit                gracefully stop the running watchdog");
             Console.WriteLine("  --status                       show the foreground auto-layer decision");
-            Console.WriteLine("  --dump-default-profiles        export both devices' eight default layers; no input/HID writes");
+            Console.WriteLine("  --dump-default-profiles [tmux|orca|orca+codex]  export all devices' eight layers; no input/HID writes");
             Console.WriteLine("  --chatgpt-probe [--out PATH]  inspect task slots without invoking the UI");
             Console.WriteLine("  --codex-model-controls [inspect|controls|models|k1|k2|up|down]  scoped inspection or explicit live encoder action");
             Console.WriteLine("  --chatgpt-status-probe        read task states without UI/HID writes");

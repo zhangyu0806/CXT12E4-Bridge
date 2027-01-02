@@ -21,13 +21,13 @@ namespace Cxt1024Bridge
             int number, gesture;
             if (device == "pro22" && parts.Length == 2 && int.TryParse(parts[1], out number) &&
                 ((parts[0] == "left" && number >= 1 && number <= 7) ||
-                 (parts[0] == "button" && layer == 1 && !SessionSource.Orca && number >= 1 && number <= 12)))
+                 (parts[0] == "button" && SessionSource.IsCodex(layer) && number >= 1 && number <= 12)))
             {
                 int key = Array.IndexOf(parts[0] == "left" ? Pro22Keys.Session : Pro22Keys.Legacy, number);
                 Pro22Keys.DefaultTap(key, layer, (kind, value) => Pro22Action(kind, value, layer, window, generation));
                 return;
             }
-            if (SessionSource.Orca && (layer == 1 || layer == 2) && parts.Length == 2 &&
+            if (IsOrcaLayer(layer) && parts.Length == 2 &&
                 parts[0] == "button" && int.TryParse(parts[1], out number))
             {
                 int slot = OrcaKeySlot(device, number, false);
@@ -55,6 +55,7 @@ namespace Cxt1024Bridge
             {
                 if (WindowsControllerClock.Now - received > 0.5) return;
                 if (!PrepareDesktopShortcut(layer, window, generation, received + 0.5)) return;
+                if (!CodexWindowCurrent(layer, window)) return;
                 if (parts.Length == 2 && parts[0] == "button" &&
                     int.TryParse(parts[1], out number) && number >= 1 && number <= 12)
                 {
@@ -94,16 +95,17 @@ namespace Cxt1024Bridge
                 }
                 if (id == "navigation.previous" || id == "navigation.next")
                 {
-                    if ((layer == 1 || layer == 2) && SessionSource.Orca)
+                    if (IsOrcaLayer(layer))
                     {
                         if (Orca != null && window == OrcaDesktop.Window() && !Orca.Step(id == "navigation.next", window)) OrcaUnavailable();
                         return;
                     }
                     NavigateProfile(layer, id == "navigation.next"); return;
                 }
-                if (id == "codex.composer" && layer == 1)
+                if (id == "codex.composer")
                 {
-                    if (SessionSource.Orca) OrcaDesktop.FocusEditor(window);
+                    if (layer != 1 && !SessionSource.IsCodex(layer)) return;
+                    if (IsOrcaLayer(layer)) OrcaDesktop.FocusEditor(window);
                     else _chatGpt.FocusComposer();
                     return;
                 }
@@ -154,9 +156,9 @@ namespace Cxt1024Bridge
 
         private void NavigateProfile(int layer, bool forward)
         {
+            if (SessionSource.IsCodex(layer)) { _chatGpt.NavigateAdjacentSidebarTask(forward); return; }
             switch (layer)
             {
-                case 1: _chatGpt.NavigateAdjacentSidebarTask(forward); break;
                 case 2: TmuxSessionClient.ExecuteActiveAction(forward ? TerminalTmuxAction.NextWindow : TerminalTmuxAction.PreviousWindow); break;
                 case 4: InputSender.Chord(forward ? Vk.Right : Vk.Left, Vk.LeftAlt); break;
                 case 3: InputSender.Chord(forward ? Vk.OemCloseBrackets : Vk.OemOpenBrackets, Vk.LeftControl); break;

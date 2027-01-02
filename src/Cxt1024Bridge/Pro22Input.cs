@@ -158,7 +158,8 @@ namespace Cxt1024Bridge
                         Attached = true;
                         Logger.Info(joystickK4 ? "22E4 Pro K4 input: JS_21/JS_22 (no Ctrl marker)." :
                             "22E4 Pro K4 input: legacy RightCtrl+F13/F15.");
-                        Logger.Info(SessionSource.Orca ? "22E4 Pro USB input active. Orca digits 1-9,0 = chats 01-10; left = bots 01-08. FN modifier only, FN + / = bot 08. Mode: work." :
+                        Logger.Info(SessionSource.Dual ? "22E4 Pro USB input active. L1 Orca, L2 Codex. FN + * switches apps. Mode: work." :
+                            SessionSource.Orca ? "22E4 Pro USB input active. Orca digits 1-9,0 = chats 01-10; left = bots 01-08. FN modifier only, FN + / = bot 08. Mode: work." :
                             "22E4 Pro USB input active. Nine Codex tasks, eight tmux sessions. Mode: work.");
                         while (!_quit.WaitOne(0))
                         {

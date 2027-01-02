@@ -93,6 +93,64 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: 22E4 Orca L2 tab positions, selection, coalescing, NUM, idle and pulse.");
         }
 
+        private static void VerifyDualLights()
+        {
+            var banks = new LightingController.TaskBanks();
+            var bots = new AiTaskState[8];
+            var online = new bool[8];
+            Check(banks.ForLayer(2) == banks.Codex && banks.Passport == banks.Codex, "tmux retains Codex bank");
+            SessionSource.ForTest(true, true);
+            try
+            {
+                int reads = 0;
+                var sampler = new LightingController.TabLightSampler();
+                Check(sampler.Sample(2, true, 0, delegate { reads++; return null; }) == null && reads == 0,
+                    "dual L2 never polls Orca tabs");
+                banks.SetOrca(new[] {
+                    new TerminalSessionStatusSlot { Slot = 1, Present = true, State = AiTaskState.Thinking },
+                    new TerminalSessionStatusSlot { Slot = 10, Present = true, State = AiTaskState.Completed },
+                    new TerminalSessionStatusSlot { Slot = OrcaSlots.FirstBot, Present = true, State = AiTaskState.Error }
+                }, bots, online);
+                var chat = banks.Chats;
+                Check(!banks.Passport.Present.Any(x => x), "Orca startup cannot populate Codex");
+                var digits = new[] { 18, 19, 20, 13, 14, 15, 8, 9, 10, 21 };
+                var green = new byte[] { 85, 255, 255 };
+                var white = new byte[] { 0, 0, 255 };
+                int[] smallTasks = { 1, 2, 3, 5, 6, 7 };
+                for (int n = 1; n <= 10; ++n)
+                {
+                    banks.SetCodex(new[] { new ChatGptTaskStatusSlot {
+                        Slot = n, State = AiTaskState.Completed, ThreadId = "test" } });
+                    var codex = banks.ForLayer(2);
+                    Check(banks.Passport == codex && codex != chat && codex.Present.Count(p => p) == (n == 10 ? 0 : 1),
+                        "dual Codex and Passport stop at task nine");
+                    for (int layer = 0; layer <= 7; ++layer)
+                        if (layer != 2) Check(banks.ForLayer(layer) == chat, "Orca survives Codex updates " + layer);
+                    var frame = ProLighting.Colors22(codex.States, codex.Present, bots, online, true, new int[10]);
+                    for (int i = 0; i < digits.Length; ++i)
+                        Check(frame.Skip(3 * ProLighting.Led22(digits[i])).Take(3).SequenceEqual(
+                            i < 9 && n == i + 1 ? green : white), "22E4 Codex slot " + n + "/" + i);
+                    Check(frame.Skip(3 * ProLighting.Led22(1)).Take(3).SequenceEqual(new byte[] { 0, 255, 255 }) &&
+                        frame.Skip(3 * ProLighting.Led22(Pro22Keys.Num)).Take(3).SequenceEqual(new byte[] { 200, 255, 255 }),
+                        "dual L2 preserves Bot and NUM");
+                    var small = ProLighting.Colors(codex.States, codex.Present, bots, online, 2);
+                    for (int k = 1; k <= 12; ++k)
+                        Check(small.Skip(3 * ((k - 1) ^ 3)).Take(3).SequenceEqual(
+                            n <= 6 && k == smallTasks[n - 1] ? green : white), "12E4 Pro Codex slot " + n + "/" + k);
+                }
+                Check(chat.States[0] == AiTaskState.Thinking && chat.States[9] == AiTaskState.Completed &&
+                    chat.ThreadIds.All(id => id == null), "Orca long-press bank has no Codex identities");
+                banks.SetCodex(new[] { new ChatGptTaskStatusSlot { Slot = 1, ThreadId = "test", State = AiTaskState.WaitingForInput } });
+                banks.SetOrca(null, bots, online);
+                Check(banks.Passport.ThreadIds[0] == "test" && banks.ForLayer(2).States[0] == AiTaskState.WaitingForInput &&
+                    !banks.ForLayer(1).Present.Any(p => p) && !online.Any(p => p), "Orca disconnect preserves Codex");
+                SessionSource.ForTest(true);
+                Check(banks.ForLayer(2) == banks.Chats && banks.Passport == banks.Chats, "original Orca mode still uses chat bank");
+            }
+            finally { SessionSource.ForTest(false); }
+            Console.WriteLine("PASS: Dual Orca / Codex lighting, 9+8 and 6-key layouts, independent status and ID banks.");
+        }
+
         // Mirrors the Pro's wire format, including the device-generated trailer.
         private sealed class Device
         {
@@ -305,6 +363,7 @@ namespace Cxt1024Bridge
             large.WrongFirmware = true;
             Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }), "stock v2.0.3 only");
             VerifyTabLights();
+            VerifyDualLights();
             Console.WriteLine("PASS: 12E4 and 22E4 Pro lighting, both banks, readback and write guards.");
             Console.WriteLine("PASS: 22E4 original eight colors, 40 double pulses, active mode recovery and preset isolation.");
         }

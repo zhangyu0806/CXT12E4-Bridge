@@ -45,7 +45,7 @@ namespace Cxt1024Bridge
             _layers = new LayerManager();
             _lighting = new LightingController();
             _dispatcher = new ActionDispatcher();
-            if (!SessionSource.Orca)
+            if (SessionSource.CodexEnabled)
             {
                 _threadCatalog = new HybridChatGptThreadCatalog();
                 _taskSlots = new ChatGptTaskSlotRegistry(_threadCatalog.ReadRecent);
@@ -131,7 +131,12 @@ namespace Cxt1024Bridge
                 {
                     PostContextUi(window, generation, deadline, delegate
                     {
-                        if (window == OrcaDesktop.Window() && window == NativeMethods.GetForegroundWindow())
+                        if (SessionSource.Dual)
+                        {
+                            if (!SwitchChatApplication(layer, window, generation, deadline))
+                                ShowBalloon("Orca / Codex", "请先打开 Orca 和独立 Codex 窗口。", ToolTipIcon.Info);
+                        }
+                        else if (window == OrcaDesktop.Window() && window == NativeMethods.GetForegroundWindow())
                             ActionEngine.ToggleOrcaLayer(_layers, layer, window, generation);
                     });
                 };
@@ -147,11 +152,14 @@ namespace Cxt1024Bridge
                     ShowBalloon("Orca", "未能确认推理设置。请检查当前模型是否支持调档，或查看模型菜单中的提示。", ToolTipIcon.Info);
                 };
             }
-            else
+            if (SessionSource.CodexEnabled)
             {
                 _statusMonitor = new ChatGptSixSlotStatusMonitor(_taskSlots, CacheTaskStates,
                     Path.Combine(Path.GetDirectoryName(Logger.LogPath), "codex-completion-ack.json"));
                 _actions.TaskSlotOpened += _statusMonitor.AcknowledgeOpenedTask;
+            }
+            if (!SessionSource.Orca)
+            {
                 _terminalStatusMonitor = new TerminalSixSessionStatusMonitor(CacheTerminalStates);
                 _actions.TerminalSessionOpened += _terminalStatusMonitor.AcknowledgeSession;
             }
@@ -161,6 +169,20 @@ namespace Cxt1024Bridge
             _pro22 = new Pro22Input(_layers, _actions, _lighting);
             _controller.Start();
             Logger.Info("Bridge started. " + initial);
+        }
+
+        private bool SwitchChatApplication(int layer, IntPtr window, long generation, double deadline)
+        {
+            if (!SessionSource.Dual || (layer != 1 && layer != 2)) return false;
+            IntPtr orca = OrcaDesktop.Window(), codex = ChatGptAutomation.FindWindow();
+            IntPtr target = layer == 1 ? codex : orca;
+            if (target == IntPtr.Zero || window != (layer == 1 ? orca : codex) ||
+                _layers.CurrentLayer != layer || WindowsControllerClock.Now > deadline ||
+                !ActionEngine.IsForegroundContextCurrent(window, generation,
+                    NativeMethods.GetForegroundWindow(), _layers.ContextGeneration)) return false;
+            if (!ForegroundWindowActivator.Activate(target)) return false;
+            ObserveDeviceForeground(IntPtr.Zero);
+            return true;
         }
 
         private void LayersChanged(object sender, LayerChangedEventArgs args)

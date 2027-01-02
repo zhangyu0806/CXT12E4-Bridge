@@ -13,7 +13,7 @@ namespace Cxt1024Bridge
 
         internal static bool IsWorkspaceDial(string device, int layer, int encoder)
         {
-            return SessionSource.Orca && device == "pro22" && layer == 2 && encoder == 1;
+            return IsOrcaLayer(layer) && device == "pro22" && layer == 2 && encoder == 1;
         }
 
         private void QueueWorkspaceTab(int slot, IntPtr window, long generation, double received)

@@ -47,6 +47,8 @@ a{color:var(--blue);text-underline-offset:3px}button{font:inherit;cursor:pointer
 .detail h3{font-size:24px;margin-bottom:8px}.detail h4{margin:15px 0 2px;font-size:12px;color:var(--blue)}
 .detail p{font-size:14px;overflow-wrap:anywhere}
 .note{font-size:13px;color:var(--muted);margin-top:12px}
+.platform-nav.sources{grid-template-columns:0.75fr 1.25fr 1.2fr}
+.platform-nav.sources a{padding-inline:3px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid2 .card{margin:0}
 ul,ol{margin:10px 0 0;padding-left:20px}li+li{margin-top:6px}
 table{width:100%;text-align:left;border-collapse:collapse;margin-top:12px;table-layout:fixed;font-size:14px}
@@ -67,11 +69,12 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <nav class="manual-selector" aria-label="手册导航">
 <div class="manual-choice-row"><span class="manual-choice-label">系统</span><div class="platform-nav"><a href="22e4.html" aria-current="true">Windows</a><a href="mac/index.html">Mac</a></div></div>
 <div class="manual-choice-row"><span class="manual-choice-label">内容</span><div class="section-nav windows-devices"><a href="22e4.html" aria-current="true">22E4 Pro</a><a id="pro12" href="index.html?device=pro12">12E4 Pro</a><a id="legacy" href="index.html?device=keyboard">12E4</a><a id="xbox" href="index.html?device=xbox">Xbox</a><a href="shortcuts.html">快捷键</a></div></div>
-<div class="manual-choice-row"><span class="manual-choice-label">配置</span><div class="platform-nav"><a id="orcaLink" href="?source=orca&amp;layer=1">Orca</a><a id="legacyLink" href="?source=tmux&amp;layer=1">Codex / tmux</a></div></div>
+<div class="manual-choice-row"><span class="manual-choice-label">配置</span><div class="platform-nav sources"><a id="orcaLink" href="?source=orca&amp;layer=1">Orca</a><a id="dualLink" href="?source=orca%2Bcodex&amp;layer=2">Orca + Codex</a><a id="legacyLink" href="?source=tmux&amp;layer=1">Codex / tmux</a></div></div>
 </nav>
 </header>
 <div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看会话，数字 1–9 看 Codex。NUM 白灯为工作模式，紫灯为数字模式。空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
 <p class="mapping-note" id="orcaNote" hidden>Orca 前台自动进入 L1，短按 ALT 查看对话编号。在 Orca 窗口工作模式下按 FN + ＊ 切到 L2 工作区，再按一次回到自动 L1。离开该窗口恢复自动切层。也可以从 Bridge 托盘手动选层。连续 40 分钟无键鼠输入时全部熄灯，再次操作即恢复。切换网页预览不会改变本机设置。<br>在 22E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，为左侧八个位置选择 Bot，再点「保存并生效」。前六位与 12E4 Pro 共用。</p>
+<p class="mapping-note" id="dualNote" hidden>Orca 在前台时自动用 L1，独立的 Codex 或 ChatGPT 桌面窗口用 L2。工作模式下按 FN + ＊ 在已运行的两个窗口间切换。找不到目标窗口时保持原状，不会启动应用。此模式不读取 WSL tmux。网页预览不会改变本机设置。</p>
 <nav class="layers" id="layers" aria-label="应用层"></nav>
 <section class="card">
 <div class="titleline"><h2 id="layerTitle">L1 · Codex</h2><div class="mode" aria-label="模式预览"><button id="work">工作模式</button><button id="num">NUM 数字模式</button></div></div>
@@ -132,7 +135,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <p class="note">4K 主屏按至少两倍显示。两款 12E4 按键及部分旋钮发送相同报码，多键盘同接时可在「分层按键设置」里指定按键优先级。两台 Pro 同接时灯光保护会暂停写入。配置硬件时只接目标设备。</p>
 </section>
 <details class="card"><summary>安装、亮度与排查</summary>
-<p id="orcaSetup" hidden>使用支持 Orca 的 Windows Bridge 版本。将 <code style="overflow-wrap:anywhere">%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt</code> 的内容设为 <code>orca</code> 并重启 Bridge。要恢复 Codex 和 tmux，改为 <code>tmux</code> 并重启。此页面仅展示键位。<br>运行 <code>Cxt12E4Bridge.exe --orca-probe</code> 可只读检查编号。<code>workspaceEligible</code> 表示可尝试按 Git 工作区切换，<code>jumpEligible</code> 表示可尝试跳转到已打开的标签页，<code>active</code> 表示识别到活动标签。</p>
+<p id="orcaSetup">在 <code style="overflow-wrap:anywhere">%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt</code> 中只写一个模式名，重启 Bridge 后生效。安装默认值为 <code>tmux</code>（Codex 和 tmux）。<code>orca</code> 使用 Orca 对话和工作区。<code>orca+codex</code> 使用 Orca 对话和独立 Codex 任务。两种 Orca 配置都不读取 WSL tmux。<br>运行 <code>Cxt12E4Bridge.exe --orca-probe</code> 可只读检查编号。<code>workspaceEligible</code> 表示可尝试按 Git 工作区切换，<code>jumpEligible</code> 表示可尝试跳转到已打开的标签页，<code>active</code> 表示识别到活动标签。</p>
 <p><strong>K1 的 Ultra 完整访问确认</strong>　将 <code>%LOCALAPPDATA%\Cxt1024Bridge\22e4-pro-k1-ultra.txt</code> 保存为 UTF-8 文本，内容为 <code>use-full-access</code>。启用后按下 K1 时，Bridge 只在原前台 Codex 窗口新弹出的 Ultra 确认框中选择一次“使用完整访问权限”。其他权限请求仍需本人处理。删除文件后，下次按键恢复手动确认。已授予的权限需在 Codex 中调整。</p>
 <ol><li>只接 USB 22E4 Pro，核对 <code>5754:22E4</code> 和原厂 v2.0.3。先在 CXT Hub 备份。无需刷机。</li>
 <li>按<a href="https://github.com/zhangyu0806/CXT12E4-Bridge/blob/main/install/windows-home/22E4-Pro.md">22E4 Pro 配置说明</a>设置基础层和旋钮。空白键是硬件 Enter，八层相同。</li>
@@ -157,42 +160,54 @@ const samples = ['','运行','完成未读','已查看或空闲','无任务或�
 const tmux = ['','已查看或空闲','运行','完成未读','无任务或会话','等待操作','已查看或空闲','已查看或空闲','无任务或会话'];
 const get = id => document.getElementById(id);
 const param = new URLSearchParams(location.search);
-const orcaMode=param.get('source')!=='tmux', sessionLabel=orcaMode?'Bot':'tmux';
+const source=param.get('source'), dual=source==='orca+codex';
+const orcaMode=source!=='tmux', sessionLabel=orcaMode?'Bot':'tmux';
+const layerToggle=dual?'FN + ＊ 切换已运行的 Orca 和 Codex / ChatGPT 窗口':'FN + ＊ 切换 L1 对话和 L2 工作区';
 const tabPalette={'当前标签':'#00ffff','其他标签':'#ffffff','空位熄灯':'#151c24'};
 const previewTabs=6;
 let activeTab=3;
 if(orcaMode){
   palette['无任务或会话']='#ffffff';
   const p=profiles.find(p=>p.n===1), nav=profiles.find(p=>p.n===2);
+  const codexDials=p.enc;
   p.name='Orca 对话';
-  nav.name='Orca 工作区';
+  nav.name=dual?'Codex':'Orca 工作区';
   samples.push('等待操作','运行','已查看或空闲','完成未读','无任务或会话','已查看或空闲','运行','无任务或会话','完成未读');
   const right=[7,8,9,'切换侧边栏',4,5,6,'切换右侧边栏',1,2,3,10];
   p.keys=right.map(x=>
     typeof x==='number'?['Orca 对话 '+x,'打开编号 '+String(x).padStart(2,'0')+' 的 Orca 聊天。350 毫秒内双击同一键，核对目标后聚焦输入框。']:[x,x]);
-  nav.keys=right.map(x=>typeof x==='number'?
+  nav.keys=dual?[]:right.map(x=>typeof x==='number'?
     ['标签 '+x,'按从左到右的顺序切到当前标签栏中第 '+x+' 个可见标签。同名也能切，空位无动作。']:[x,x]);
-  nav.enc=[['K1 · 左上','左侧标签','标签列表','右侧标签'],['K2 · 右上','返回','全局搜索','前进'],
+  const workspaceDials=[['K1 · 左上','左侧标签','标签列表','右侧标签'],['K2 · 右上','返回','全局搜索','前进'],
     ['K3 · 中间','聚焦后向左移一词','聚焦输入框','聚焦后向右移一词'],['K4 · 下方','加速向上滚动','滚到对话底部','加速向下滚动']];
-  p.enc=[['K1 · 左上','降低推理强度','最高推理（支持时 Fast）','提高推理强度'],['K2 · 右上','上一个对话','高推理（支持时标准速度）','下一个对话'],...nav.enc.slice(2)];
+  p.enc=[['K1 · 左上','降低推理强度','最高推理（支持时 Fast）','提高推理强度'],['K2 · 右上','上一个对话','高推理（支持时标准速度）','下一个对话'],...workspaceDials.slice(2)];
+  nav.enc=dual?codexDials:workspaceDials;
 }
 let layer = profiles.find(p=>p.n===Number(param.get('layer'))) || profiles[0];
 let numeric = param.get('mode')==='num', selected=18;
 function keyInfo(i,profile,num) {
-  const s=left[i],d=Number(caps[i]),l=profile.n;
+  const s=left[i],d=Number(caps[i]),l=profile.n, codex=dual && l===2;
   let name, info, hold='', chord='', lamp='定位白灯', badge='';
   if(i===22) return {name:'回车',info:'右下角空白键固定发送 Enter，八层及数字模式相同。',lamp,badge:'硬件直出',hold,chord};
   if(i===3) return {name:num?'回工作模式':'切数字模式',info:'单击切换，保持前台应用层和两组状态灯，不改变系统 Num Lock。',lamp:num?'数字模式':'工作模式',badge:'模式切换',hold,chord};
   if(s) {
     name=num?calc[s]:short[s];info=num?(s===4?'Tab 跳到下一格':s===7?'删除前一个字符':'输入 '+calc[s]):nav[s];
     if(!num && l===1 && s===1) info='Ctrl + Alt + C · 调用 PixPin 截图';
-    if(!num && l===1 && s===2) {name='直接粘贴';info='Ctrl + V · 在当前焦点粘贴，不切换焦点，不发送。';}
+    if(!num && (l===1 || codex) && s===2) {name='直接粘贴';info='Ctrl + V · 在当前焦点粘贴，不切换焦点，不发送。';}
     if(!num && l===1 && s===3) {name='分叉任务';info='从最新回复分叉。新版需显示回复的“更多操作”菜单按钮，无法确认目标时不执行。';}
     if(!num && l===1 && s===4) {name='侧边聊天';info='Ctrl + Alt + S · 在当前任务旁打开侧边聊天，保留主对话。';}
     if(!num && l===1 && s===5) {name='右栏 ChatGPT';info='在右侧分栏打开 ChatGPT 网页，左边保留当前任务。';}
     if(!num && l===1 && s===6) {name='右分栏';info='Ctrl + Shift + B · 显示或隐藏右侧分栏，与 ／ 相同。';}
     if(!num && l===1 && s===7) {name='左侧栏';info='Ctrl + Shift + S · 显示或隐藏左侧任务栏，与 ＊ 相同。';}
-    if(orcaMode && !num && (l===1 || l===2) && s>=3 && s<=7) {
+    if(codex && !num && s>=3 && s<=7) {
+      [name,info]=[
+        ['聚焦输入框','聚焦当前 Codex 任务的输入框。'],
+        ['侧边聊天','在当前任务旁打开侧边聊天，保留主对话。'],
+        ['上一个侧栏任务','切到 Codex 侧栏中的上一个任务。'],
+        ['下一个侧栏任务','切到 Codex 侧栏中的下一个任务。'],
+        ['Codex 任务列表','打开 Codex 任务列表，查看任务编号。']
+      ][s-3];
+    } else if(orcaMode && !num && (l===1 || l===2) && s>=3 && s<=7) {
       const actions=[
         l===1?['新建对话','与 FN + 0 相同。新版从新标签页菜单选择当前智能体，新建对话。']:['对话顶部','滚到当前对话顶部。'],
         l===1?['拆分标签页','优先向右拆分当前标签页，仅提供向下拆分时向下。']:['对话底部','滚到当前对话底部。'],
@@ -209,31 +224,32 @@ function keyInfo(i,profile,num) {
     if(orcaMode && s===8) {
       hold='';
       info=num?'短按输入小数点，长按无动作。':'显示 Bot 08 的状态。单独按 FN 无动作，按住时可随时搭配其他键。';
-      if(!num) chord=(l===1 || l===2 ? 'FN + ＊ 切换 L1 对话和 L2 工作区。' : '')+'FN + ／ 打开 Bot 08';
+      if(!num) chord=(l===1 || l===2 ? layerToggle+'。' : '')+'FN + ／ 打开 Bot 08';
     } else if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
   } else {
-    if(orcaMode && !num && i===4 && (l===1 || l===2)) chord='FN + ＊ 切换 L1 对话和 L2 工作区';
+    if(orcaMode && !num && i===4 && (l===1 || l===2)) chord=layerToggle;
     if(orcaMode && !num && i===5) chord='FN + ／ 打开 Bot 08';
-    if (d>0 || (orcaMode && d===0)) {
+    if (d>0 || (orcaMode && !codex && d===0)) {
       const slot=d===0?10:d;
       const chat='Orca '+String(slot).padStart(2,'0');
-      badge=orcaMode?chat:'Codex '+d;
+      badge=orcaMode && !codex?chat:'Codex '+d;
       lamp=samples[slot];
-      if(orcaMode && l===2) {
+      if(orcaMode && !codex && l===2) {
         lamp=slot>previewTabs?'空位熄灯':slot===activeTab?'当前标签':'其他标签';
         badge=lamp;
       }
       if (!num) {
-        hold='长按 650 毫秒打开并聚焦 '+(orcaMode?chat:'Codex 任务 '+d);
+        hold='长按 650 毫秒打开并聚焦 '+(orcaMode && !codex?chat:'Codex 任务 '+d);
         if(d>0) chord='FN + '+d+' 切到任务栏第 '+d+' 位';
         else if(l===1 || l===2) chord='FN + 0 新建 Orca 对话';
       }
     }
     if(num){name='输入 '+caps[i];info='直接输入 '+(i===4?'*':i===5?'/':caps[i])+'，不改变任务已读状态。';}
-    else if(orcaMode && (l===1 || l===2)) [name,info]=profile.keys[legacy[i]-1];
-    else if(l===1 && d>0){name='任务 '+d;info='打开 Codex 任务 '+d+'，350 毫秒内双击聚焦。';}
-    else if(l===1){
-      [name,info]=i===4?['左侧栏','显示或隐藏左侧任务栏']:i===5?['右分栏','显示或隐藏右侧分栏']:['新建聊天','新建独立聊天'];
+    else if(codex && d===0) {name='新建聊天';info='在 Codex 中新建任务。长按和 FN + 0 均无动作。';}
+    else if(orcaMode && !codex && (l===1 || l===2)) [name,info]=profile.keys[legacy[i]-1];
+    else if((l===1 || codex) && d>0){name='任务 '+d;info='打开 Codex 任务 '+d+'，350 毫秒内双击聚焦。';}
+    else if(l===1 || codex){
+      [name,info]=i===4?['左侧栏','显示或隐藏左侧任务栏']:i===5?[codex?'右侧分栏':'右分栏','显示或隐藏右侧分栏']:['新建聊天','新建独立聊天'];
     }
     else [name,info]=profile.keys[legacy[i]-1];
   }
@@ -241,17 +257,17 @@ function keyInfo(i,profile,num) {
 }
 function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(tabPalette[state]||palette[state]||'#ffffff')+'"></i>';}
 function render(){
-  const workspace=orcaMode && layer.n===2;
+  const workspace=orcaMode && !dual && layer.n===2;
   get('tabPreview').hidden=!workspace;
   const colors=workspace?{...tabPalette,...palette}:palette;
   get('legend').innerHTML=Object.keys(colors).map(label=>'<span>'+led(label)+label+'</span>').join('');
   get('layerTitle').textContent='L'+layer.n+' · '+layer.name;
   get('dialLayer').textContent=get('layerTitle').textContent;
   get('browserDials').hidden=layer.n!==8;
-  get('codexDials').hidden=orcaMode || layer.n!==1;
+  get('codexDials').hidden=dual?layer.n!==2:orcaMode || layer.n!==1;
   get('orcaDials').hidden=!orcaMode || layer.n!==1;
-  get('orcaNav').hidden=!orcaMode || layer.n!==2;
-  get('orcaChatArea').hidden=!orcaMode || layer.n>2;
+  get('orcaNav').hidden=!workspace;
+  get('orcaChatArea').hidden=!(workspace || (orcaMode && layer.n===1));
   get('legacy').href='index.html?device=keyboard&layer='+layer.n;
   get('pro12').href='index.html?device=pro12&layer='+layer.n;
   get('xbox').href='index.html?device=xbox&layer='+layer.n;
@@ -280,24 +296,34 @@ function update(){
   if(numeric)target.searchParams.set('mode','num');else target.searchParams.delete('mode');
   if(location.protocol!=='file:')history.replaceState(null,'',target.href);
 }
-get(orcaMode?'orcaLink':'legacyLink').setAttribute('aria-current','true');
+get(dual?'dualLink':orcaMode?'orcaLink':'legacyLink').setAttribute('aria-current','true');
 if(orcaMode){
-  get('orcaNote').hidden=false;
-  get('orcaSetup').hidden=false;
-  document.querySelector('.head p').textContent='右侧 1–9、0 在 L1 显示对话 01–10，在 L2 显示可见标签 1–10。左侧两列按行显示 Bot 01–08，按 FN + ／ 打开 Bot 08。NUM 白灯为工作模式，紫灯为数字模式。';
-  document.querySelector('details.card p:not(#orcaSetup)').hidden=true;
+  get(dual?'dualNote':'orcaNote').hidden=false;
+  document.querySelector('.head p').textContent=dual?
+    'L1 数字 1–9、0 对应 Orca 对话 01–10。L2 数字 1–9 对应 Codex 任务，0 新建聊天。左侧两列保持 Bot 01–08。NUM 白灯为工作模式，紫灯为数字模式。':'右侧 1–9、0 在 L1 显示对话 01–10，在 L2 显示可见标签 1–10。左侧两列按行显示 Bot 01–08，按 FN + ／ 打开 Bot 08。NUM 白灯为工作模式，紫灯为数字模式。';
+  document.querySelector('details.card p:not(#orcaSetup)').hidden=!dual;
   for(const item of document.querySelectorAll('li')){
     if(item.textContent.startsWith('tmux 按会话名')) item.textContent='左侧两列显示 Bot 01–08 的主对话状态。工作和数字模式均可长按 650 毫秒打开 Bot 01–07 的已有主对话。FN 单独长按无动作。';
-    else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。前台为 Orca 时，FN + ＊ 切换 L1 对话和 L2 工作区。';
-    else if(item.textContent.startsWith('单独长按 FN')) item.textContent='FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话，新版从新标签页菜单选择当前智能体。';
+    else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。L1、L2 中用 '+layerToggle+'。';
+    else if(item.textContent.startsWith('单独长按 FN')) item.textContent=dual?
+      'FN + ／ 打开 Orca Bot 08。FN + 0 只在 L1 新建 Orca 对话，L2 直接短按 0 新建 Codex 任务。':
+      'FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话，新版从新标签页菜单选择当前智能体。';
     else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
-    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 新建对话，与 FN + 0 相同。PGD 拆分标签页（优先向右，仅有向下时向下），ALT 打开对话列表，K2 按编号切换对话。L2 短按 END 到对话顶部，PGD 到底部，ALT 打开模型菜单。两层都可用 ＊ 和 ／ 开关左右侧栏，HOM 向左、PGU 向右切相邻可见标签。首尾不循环，无法确定当前标签栏或选中的标签时不切换。';
-    else if(item.textContent.startsWith('Codex 工作模式')) item.textContent='工作模式下短按 PRT 调用 PixPin 截图。L1 短按 SCR 在当前焦点粘贴，不自动发送。L2 短按 SCR 使用 PixPin 贴图。';
+    else if(item.textContent.startsWith('Codex 层短按')) item.textContent=
+      '两层都可用 ＊ 和 ／ 开关左右侧栏。L1 短按 END 新建对话，PGD 拆分标签页，ALT 打开对话列表。HOM 向左、PGU 向右切相邻可见标签，K2 按编号切换对话。'+
+      (dual?'L2 短按 END 聚焦输入框，PGD 打开侧边聊天，HOM、PGU 切换上一个、下一个侧栏任务，ALT 打开 Codex 任务列表。':
+      'L2 短按 END 到对话顶部，PGD 到底部，ALT 打开模型菜单。HOM、PGU 仍切换相邻标签。首尾不循环，无法确定当前标签栏或选中的标签时不切换。');
+    else if(item.textContent.startsWith('Codex 工作模式')) item.textContent='工作模式下短按 PRT 调用 PixPin 截图。'+
+      (dual?'L1、L2 短按 SCR 均在当前焦点粘贴，不自动发送。':'L1 短按 SCR 在当前焦点粘贴，不自动发送。L2 短按 SCR 使用 PixPin 贴图。');
     else if(item.textContent.startsWith('启用层号提示后')) item.textContent='启用层号提示后，对应当前层的数字约每 1.5 秒连闪两下，再恢复底色。数字模式同样提示层号。';
-    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='L1 短按数字切换普通对话。L2 短按 1–9、0 按从左到右的顺序切到第 1–10 个可见标签，空位无动作。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。侧栏没有对话行时，可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。';
-    else if(item.textContent.startsWith('Codex 运行')) item.textContent='普通对话和 Bot 灯用蓝色表示运行、黄色表示等待、绿色表示新完成或未读、红色表示错误，空位、空闲和已读均为白色。L2 数字灯显示可见标签，当前为青色、其他为白色、空位熄灭。启用层号提示时，数字 2 仍会双闪。';
-    else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 的状态。数字灯在 L1 显示普通对话状态，在 L2 显示可见标签。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
-    else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端','粉色 · Orca 工作区');
+    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='L1 短按数字切换普通对话。'+
+      (dual?'L2 短按 1–9 打开 Codex 任务，双击或长按聚焦该任务。长按 0 无动作。其他层工作模式长按数字仍切到 Orca 对话。':
+      'L2 短按 1–9、0 按从左到右的顺序切到第 1–10 个可见标签，空位无动作。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。')+
+      'Orca 侧栏没有对话行时，可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。';
+    else if(item.textContent.startsWith('Codex 运行')) item.textContent='对话和 Bot 灯用蓝色表示运行、黄色表示等待、绿色表示新完成或未读、红色表示错误，空位、空闲和已读均为白色。'+
+      (dual?'L2 的 1–9 显示 Codex 任务状态，空位和 0 为白色。':'L2 数字灯显示可见标签，当前为青色、其他为白色、空位熄灭。')+'启用层号提示时，数字 2 仍会双闪。';
+    else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 的状态。数字灯在 L1 显示普通对话状态，在 L2 显示'+(dual?'Codex 任务':'可见标签')+'。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
+    else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端',dual?'粉色 · Codex':'粉色 · Orca 工作区');
     else if(item.textContent.includes('tmux')||item.textContent.includes('粉色 · 终端')) item.textContent=item.textContent.replaceAll('tmux','Orca').replace('粉色 · 终端','粉色 · Orca');
   }
 }
@@ -313,7 +339,7 @@ for(let i=1;i<=22;i++){
     selected=i;
     if(i===3) numeric=!numeric;
     const digit=Number(caps[i]);
-    if(orcaMode && layer.n===2 && !numeric && digit>0 && digit<=previewTabs) activeTab=digit;
+    if(orcaMode && !dual && layer.n===2 && !numeric && digit>0 && digit<=previewTabs) activeTab=digit;
     update();
   };
   get('board').append(b);

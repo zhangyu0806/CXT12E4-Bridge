@@ -1669,13 +1669,36 @@ namespace Cxt1024Bridge
             return AiTaskState.Idle;
         }
 
-        private static IntPtr FindWindow()
+        internal static bool IsDesktopWindow(IntPtr window)
+        {
+            string executable;
+            return TryGetCodexExecutable(window, out executable);
+        }
+
+        internal static IntPtr FindWindow()
         {
             // The foreground packaged window is both cheaper to identify and
             // unambiguous when several Codex windows exist.
             IntPtr foreground = NativeMethods.GetForegroundWindow();
-            string executable;
-            if (TryGetCodexExecutable(foreground, out executable)) return foreground;
+            if (IsDesktopWindow(foreground)) return foreground;
+            if (SessionSource.Dual)
+            {
+                // Only activate an existing packaged desktop app, never a CLI
+                // window or a different process with a similar name.
+                IntPtr target = IntPtr.Zero;
+                foreach (string name in new[] { "ChatGPT", "Codex" })
+                    foreach (Process process in Process.GetProcessesByName(name))
+                    using (process)
+                    {
+                        IntPtr window;
+                        try { window = process.MainWindowHandle; }
+                        catch (InvalidOperationException) { continue; }
+                        if (!IsDesktopWindow(window)) continue;
+                        if (target != IntPtr.Zero && target != window) return IntPtr.Zero;
+                        target = window;
+                    }
+                return target;
+            }
             Process[] processes = Process.GetProcessesByName("ChatGPT");
             try
             {

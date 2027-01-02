@@ -36,6 +36,7 @@ namespace Cxt1024Bridge
         private static readonly string[] WorkspaceEncoders = { "左侧标签","标签列表","右侧标签","返回","全局搜索","前进",
             "光标前移一词","聚焦输入框","光标后移一词","加速向上滚动","滚到底部","加速向下滚动" };
         private static readonly string[] LeftCodex = { "PixPin 截图","直接粘贴","分叉任务","侧边聊天","右栏 ChatGPT","右侧分栏","左侧栏" };
+        private static readonly string[] LeftDualCodex = { "PixPin 截图","直接粘贴","聚焦输入框","侧边聊天","上一个侧栏任务","下一个侧栏任务","Codex 任务列表" };
         private static readonly string[] RightCodex = { "任务 7","任务 8","任务 9","左侧栏","任务 4","任务 5","任务 6","右侧分栏","任务 1","任务 2","任务 3","新建聊天" };
         private static readonly string[] Buttons = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb", "l3", "r3" };
         private static readonly string[] ButtonTitles = { "A", "B", "X", "Y", "十字键 ↑", "十字键 ↓", "十字键 ←", "十字键 →", "LB 左肩键", "RB 右肩键", "L3 左摇杆按下", "R3 右摇杆按下" };
@@ -61,7 +62,13 @@ namespace Cxt1024Bridge
             new[] { "目录后退", "上级目录", "目录前进", "左面板焦点", "交换面板", "右面板焦点", "上一个标签", "锁定标签", "下一个标签", "列表向上滚动", "快速查看", "列表向下滚动" },
             new[] { "光标前移一词", "行首", "光标后移一词", "向左选择一词", "全选", "向右选择一词", "缩小", "恢复 100%", "放大", "内容向上滚动", "跳到底部", "内容向下滚动" }
         };
-        internal static string LayerName(int layer) { CheckLayer(layer); return "L" + (layer == 0 ? 8 : layer) + " · " + (SessionSource.Orca && layer == 1 ? "Orca 对话" : SessionSource.Orca && layer == 2 ? "Orca 导航" : LayerNames[layer]); }
+        internal static string LayerName(int layer)
+        {
+            CheckLayer(layer);
+            string name = SessionSource.Dual && layer == 2 ? "Codex" :
+                ActionEngine.IsOrcaLayer(layer) ? (layer == 1 ? "Orca 对话" : "Orca 导航") : LayerNames[layer];
+            return "L" + (layer == 0 ? 8 : layer) + " · " + name;
+        }
         internal static List<ProfileControl> Controls(string device)
         {
             CheckDevice(device);
@@ -96,10 +103,10 @@ namespace Cxt1024Bridge
             m["rt.lb"] = "encoder.1.0"; m["rt.rb"] = "encoder.1.2";
             m["rt.up"] = "key.pageup"; m["rt.down"] = "key.pagedown"; m["rt.left"] = "key.home"; m["rt.right"] = "key.end";
             foreach (string d in new[] { "up", "down", "left", "right" }) m[d] = "key." + d;
-            switch (layer)
+            switch (SessionSource.IsCodex(layer) ? 1 : layer)
             {
                 case 1:
-                    if (SessionSource.Orca)
+                    if (ActionEngine.IsOrcaLayer(layer))
                     {
                         m["rt.l3"] = "encoder.3.1"; m["rt.up"] = "encoder.1.2"; m["rt.down"] = "encoder.1.0";
                         m["rt.left"] = "button.4"; m["rt.right"] = "button.8"; m["rt.lb"] = "encoder.2.0"; m["rt.rb"] = "encoder.2.2"; break;
@@ -151,12 +158,13 @@ namespace Cxt1024Bridge
             string[] keys = { "enter", "escape", "up", "down", "left", "right", "pageup", "pagedown", "home", "end", "tab", "space" };
             string[] titles = { "回车", "Esc", "↑", "↓", "←", "→", "Page Up", "Page Down", "Home", "End", "Tab", "空格" };
             for (int i = 0; i < keys.Length; i++) Add(result, "key." + keys[i], titles[i]);
-            bool orca = (layer == 1 || layer == 2) && SessionSource.Orca;
-            bool terminal = layer == 2 && !orca;
+            bool orca = ActionEngine.IsOrcaLayer(layer);
+            bool codex = SessionSource.IsCodex(layer);
+            bool terminal = layer == 2 && !SessionSource.Orca;
             Add(result, "edit.copy", terminal ? "终端复制 · Ctrl+Shift+C" : "复制 · Ctrl+C"); Add(result, "edit.paste", terminal ? "终端粘贴 · Ctrl+Shift+V" : "粘贴 · Ctrl+V");
             if (!terminal) { Add(result, "edit.undo", "撤销 · Ctrl+Z"); Add(result, "edit.redo", "重做（按当前应用）"); }
             Add(result, "navigation.previous", "本层：上一个 / 后退"); Add(result, "navigation.next", "本层：下一个 / 前进");
-            if (layer == 1) Add(result, "codex.composer", "聚焦聊天输入框");
+            if (layer == 1 || codex) Add(result, "codex.composer", "聚焦聊天输入框");
             if (layer == 6) Add(result, "files.open", "打开 Total Commander 所选项目");
             if (terminal)
             {
@@ -165,12 +173,13 @@ namespace Cxt1024Bridge
             }
             bool workspace = device == "pro22" && orca && layer == 2;
             var buttons = workspace ? WorkspaceButtons : orca ? ActionEngine.OrcaButtons :
-                device == "pro22" && layer == 1 ? RightCodex : ButtonLabels[layer];
+                device == "pro22" && codex ? RightCodex : ButtonLabels[codex ? 1 : layer];
             var encoders = workspace ? WorkspaceEncoders : orca ?
-                (layer == 1 ? ActionEngine.OrcaMainEncoders : ActionEngine.OrcaEncoders) : EncoderLabels[layer];
+                (layer == 1 ? ActionEngine.OrcaMainEncoders : ActionEngine.OrcaEncoders) : EncoderLabels[codex ? 1 : layer];
             if (device == "pro22")
             {
-                var labels = workspace ? WorkspaceLeft : layer != 1 ? LeftNavigation : orca ? LeftOrca : LeftCodex;
+                var labels = workspace ? WorkspaceLeft : orca ? LeftOrca :
+                    codex ? (SessionSource.Dual ? LeftDualCodex : LeftCodex) : LeftNavigation;
                 for (int i = 0; i < LeftKeys.Length; i++) Add(result, "left." + (i+1), LeftKeys[i] + " · " + labels[i]);
             }
             for (int i = 1; i <= 12; i++) Add(result, "button." + i,
@@ -187,11 +196,11 @@ namespace Cxt1024Bridge
         internal static bool ValidAction(string device, string control, int layer, string action)
         {
             int unused;
-            // Keep existing overrides readable when opting in. Legacy tmux actions
-            // are inert in Orca mode and are not offered for new mappings.
+            // Retain saved L2 actions when switching sources. Inactive actions
+            // are neither executed nor offered for new bindings.
             return Choices(device, control, layer).Exists(c => c.Id == action) ||
-                (SessionSource.Orca && layer == 2 && control != "leftstick" && control != "rightstick" &&
-                ActionEngine.TryControllerTmuxAction(action, out unused));
+                (layer == 2 && control != "leftstick" && control != "rightstick" &&
+                (action == "codex.composer" || (SessionSource.Orca && ActionEngine.TryControllerTmuxAction(action, out unused))));
         }
         private static void Add(List<ProfileChoice> target, string id, string title) { target.Add(new ProfileChoice(id, title)); }
         private static void CheckDevice(string device) { if (Array.IndexOf(Devices, device) < 0) throw new ArgumentException("未知设备：" + device); }

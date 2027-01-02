@@ -201,6 +201,31 @@
       "Enter"
     ]
   ],
+  "defaultSessionSource": "tmux",
+  "orca+codex": {
+    "sessionSource": "orca+codex",
+    "layers": {
+      "1": "orca.layers.1",
+      "2": {
+        "foreground": ["Codex", "ChatGPT"],
+        "shortPress": {
+          "PRT": "PixPin 截图", "SCR": "直接粘贴", "END": "聚焦输入框", "PGD": "侧边聊天",
+          "HOM": "上一个侧栏任务", "PGU": "下一个侧栏任务", "ALT": "Codex 任务列表",
+          "*": "左侧栏", "/": "右侧分栏", "0": "新建聊天"
+        },
+        "digits1to9": { "tap": "打开 Codex 任务", "doubleTap": "聚焦任务", "hold": "聚焦任务" },
+        "zeroHold": null,
+        "FN+0": null,
+        "encoders": "Codex L1",
+        "digitLights": { "1-9": "Codex 任务状态", "empty": "白色", "0": "白色" }
+      }
+    },
+    "sharedL1L2": {
+      "FN+*": "切换已运行的 Orca 和 Codex / ChatGPT 窗口",
+      "FN+/": "打开 Bot 08",
+      "leftHold": "Orca Bot 01–07"
+    }
+  },
   "orca": {
     "sessionSource": "orca",
     "digits": ["1","2","3","4","5","6","7","8","9","0"],

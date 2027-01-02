@@ -90,7 +90,7 @@ namespace Cxt1024Bridge
             chooser.Click += delegate { ShowControllerChooser(SessionSource.Orca); };
             var questions = new ToolStripMenuItem("忽略此提问…");
             questions.Click += delegate { ShowQuestionManager(); };
-            questions.Visible = !SessionSource.Orca;
+            questions.Visible = SessionSource.CodexEnabled;
             var pause = new ToolStripMenuItem("暂停 / 恢复 Xbox"); pause.Click += delegate { _controller.Toggle(); };
             var appPause = new ToolStripMenuItem("在当前应用暂停 / 恢复 Xbox"); appPause.Click += delegate { ToggleProcessPause(); };
             var guide = new ToolStripMenuItem("使用说明（Windows / Mac）");
@@ -100,7 +100,7 @@ namespace Cxt1024Bridge
                 string page = device == "pro22" ? "22e4.html" : "index.html";
                 string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, page);
                 string url = File.Exists(local) ? new Uri(local).AbsoluteUri : "https://cxt12e4.11166666.xyz/" + page;
-                url += (device == "pro22" ? "?source=" + (SessionSource.Orca ? "orca" : "tmux") : "?device=" + device)
+                url += (device == "pro22" ? "?source=" + Uri.EscapeDataString(SessionSource.Name.ToLowerInvariant()) : "?device=" + device)
                     + "&layer=" + BridgeDefinitions.GetLayer(_layers.CurrentLayer).Number;
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             };
@@ -296,8 +296,9 @@ namespace Cxt1024Bridge
             }
             else lock (_chooserCacheGate) { tasks = new List<WindowsChooserRecord>(_chooserTasks); sessions = new List<WindowsChooserRecord>(_chooserSessions); }
             _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.SetPanelVisible(true);
+            bool codexOnly = SessionSource.Dual && _layers.CurrentLayer == 2 && !showOrca;
             var panel = new WindowsControllerChooser(tasks, sessions, showOrca ? 2 : _layers.CurrentLayer,
-                strip == null ? -1 : strip.Active);
+                strip == null ? -1 : strip.Active, codexOnly);
             _chooser = panel;
             if (strip != null) System.Threading.Interlocked.Exchange(ref _workspacePanel, panel.Handle);
             panel.FormClosed += delegate
@@ -326,12 +327,13 @@ namespace Cxt1024Bridge
                                 _layers.ContextGeneration == generation))
                                 ShowBalloon("标签已变化", "请按 K1 重新选择标签。", ToolTipIcon.Info);
                         }
-                        else if (_orca != null)
+                        else if (_orca != null && !codexOnly)
                         {
                             if (!_orca.Open(record.Id, returnWindow)) _actions.OrcaUnavailable();
                         }
                         else if (record.Kind == "task")
                         {
+                            if (codexOnly && !ActionEngine.CodexWindowCurrent(2, returnWindow)) return;
                             if (_chatGpt.OpenThreadDeepLink(new ChatGptThreadSlot { Id = record.Id, Title = record.Title }, true))
                                 _statusMonitor.AcknowledgeOpenedTask(new ChatGptTaskStatusSlot
                                 { ThreadId = record.Id, State = record.State, CompletionRevision = record.CompletionRevision });
@@ -353,7 +355,7 @@ namespace Cxt1024Bridge
             panel.Show();
             // Windows may give the list local focus while leaving Orca in
             // the foreground. K1 must then target the list, never a tab behind it.
-            if (strip != null && !panel.IsDisposed && NativeMethods.GetForegroundWindow() == returnWindow)
+            if ((strip != null || codexOnly) && !panel.IsDisposed && NativeMethods.GetForegroundWindow() == returnWindow)
             {
                 if (!ForegroundWindowActivator.Activate(panel.Handle)) panel.Close();
             }
@@ -363,7 +365,8 @@ namespace Cxt1024Bridge
             var records = new List<WindowsChooserRecord>();
             foreach (ChatGptTaskStatusSlot state in states)
                 if (state != null && !string.IsNullOrEmpty(state.ThreadId)) records.Add(new WindowsChooserRecord
-                    { Kind = "task", Id = state.ThreadId, Title = state.Title ?? "未命名任务", State = state.State,
+                    { Kind = "task", Id = state.ThreadId, Title = (SessionSource.Dual ? state.Slot.ToString("00") + "    " : "") +
+                        (state.Title ?? "未命名任务"), State = state.State,
                         CompletionRevision = state.CompletionRevision });
             lock (_chooserCacheGate) _chooserTasks = records;
             _lighting.SetTaskStates(states);

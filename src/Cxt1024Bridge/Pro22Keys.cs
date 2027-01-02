@@ -44,7 +44,12 @@ namespace Cxt1024Bridge
                 if (now - _at[i] >= Hold && (slot != 0 || (!Numeric && digit > 0)))
                 {
                     _used[i] = true;
-                    if (SessionSource.Orca)
+                    if (SessionSource.Dual && layer == 2 && slot == 0)
+                    {
+                        // A hold on 0 consumes the tap without creating a new task.
+                        if (Digit[i] > 0) _fire("focus", Digit[i]);
+                    }
+                    else if (SessionSource.Orca)
                         _fire("orca", slot != 0 ? OrcaSlots.FirstBot + slot - 1 : digit);
                     else
                         _fire(slot != 0 ? "tmux" : "focus", slot != 0 ? slot : digit);
@@ -82,11 +87,8 @@ namespace Cxt1024Bridge
                         if (Digit[i] > 0) _fire("taskbar", Digit[i]);
                         else if (i == 1 || i == 2) _fire("taskbar", 9 + i);
                         else if (SessionSource.Orca && i == Divide) _fire("orca", OrcaSlots.FirstBot + OrcaSlots.BotCount - 1);
-                        else if (ActionEngine.IsOrcaLayer(layer))
-                        {
-                            if (i == Multiply) _fire("orcaLayer", 0);
-                            else if (Digit[i] == 0) _fire("orcaNew", 0);
-                        }
+                        else if (i == Multiply && CanSwitchLayer(layer)) _fire("orcaLayer", 0);
+                        else if (Digit[i] == 0 && ActionEngine.IsOrcaLayer(layer)) _fire("orcaNew", 0);
                     }
                     continue;
                 }
@@ -110,6 +112,16 @@ namespace Cxt1024Bridge
             return SessionSource.Orca && Digit[i] == 0 ? OrcaSlots.DigitCount : Digit[i];
         }
 
+        internal static bool CanSwitchLayer(int layer)
+        {
+            return SessionSource.Orca && (layer == 1 || layer == 2);
+        }
+
+        internal static bool PlainPaste(int layer)
+        {
+            return layer == 1 || SessionSource.IsCodex(layer);
+        }
+
         internal static string Character(int i)
         {
             if (Session[i] > 0) return Calculator[Session[i]];
@@ -124,8 +136,8 @@ namespace Cxt1024Bridge
             if (slot != 2) return null;
             // PixPin can take foreground during capture. Never stack a pin on the overlay.
             if (string.Equals(process, "PixPin", StringComparison.OrdinalIgnoreCase)) return null;
-            return layer == 1 ? new DesktopShortcut(Vk.V, ctrl, false, "Paste at current focus")
-                              : new DesktopShortcut(Vk.V, ctrlAlt, false, "PixPin pin");
+            return PlainPaste(layer) ? new DesktopShortcut(Vk.V, ctrl, false, "Paste at current focus")
+                                     : new DesktopShortcut(Vk.V, ctrlAlt, false, "PixPin pin");
         }
 
         private void Tap(int i, int layer)
@@ -152,6 +164,17 @@ namespace Cxt1024Bridge
                     else if (Session[i] == 3) _fire("orcaNew", 0); // END shares FN + 0.
                     else _fire("orcaLeft", Session[i]);
                 }
+                else if (SessionSource.Dual && layer == 2 && Session[i] >= 3)
+                {
+                    switch (Session[i])
+                    {
+                        case 3: _fire("composer", 0); break;
+                        case 4: _fire("sideChat", 0); break;
+                        case 5: _fire("sidebarStep", -1); break;
+                        case 6: _fire("sidebarStep", 1); break;
+                        case 7: _fire("taskList", 0); break;
+                    }
+                }
                 else if (layer == 1 && i == 6) _fire("codex", 4);
                 else if (layer == 1 && i == 7) _fire("sideChat", 0);
                 else if (layer == 1 && i == 11) _fire("codex", 11);
@@ -160,7 +183,7 @@ namespace Cxt1024Bridge
                 else if (i != Fn) _fire("left", Session[i]);
                 return;
             }
-            if (layer != 1 || SessionSource.Orca) _fire("mapped", Legacy[i]);
+            if (!SessionSource.IsCodex(layer)) _fire("mapped", Legacy[i]);
             else if (Digit[i] > 0) _fire("task", Digit[i]);
             else _fire("codex", i == 4 ? 9 : i == 5 ? 10 : 12);
         }
@@ -174,7 +197,7 @@ namespace Cxt1024Bridge
         internal static bool ToggleOrcaLayer(LayerManager layers, int layer, IntPtr window, long generation)
         {
             var foreground = layers.CurrentForeground;
-            if (!IsOrcaLayer(layer) || layer != layers.CurrentLayer || foreground == null ||
+            if (SessionSource.Dual || !IsOrcaLayer(layer) || layer != layers.CurrentLayer || foreground == null ||
                 window == IntPtr.Zero || foreground.AutomaticLayer != 1 ||
                 !IsForegroundContextCurrent(window, generation, foreground.Window, layers.ContextGeneration)) return false;
             if (layer == 1) layers.SetManualLayer(2);
@@ -202,11 +225,12 @@ namespace Cxt1024Bridge
             if (kind == "orcaLayer")
             {
                 var handler = OrcaLayerRequested;
-                if (handler != null && IsOrcaLayer(layer)) handler(layer, window, generation, deadline);
+                if (handler != null && Pro22Keys.CanSwitchLayer(layer)) handler(layer, window, generation, deadline);
                 return;
             }
             EnqueueForContext(window, generation, delegate
             {
+                if (!CodexWindowCurrent(layer, window)) return;
                 if (kind == "orcaNew") OrcaDesktop.NewChat(window, InputContextGuard(window, generation));
                 else if (kind == "orcaLeft") OrcaLeft(value, window, generation, deadline);
                 else if (kind == "orcaWorkspace") OrcaWorkspaceLeft(value, window, generation, deadline);
@@ -215,6 +239,13 @@ namespace Cxt1024Bridge
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));
                 else if (kind == "sideChat")
                     _chatGpt.OpenSideChat(InputContextGuard(window, generation));
+                else if (kind == "composer") _chatGpt.FocusComposer();
+                else if (kind == "sidebarStep") _chatGpt.StepSidebar(value > 0, InputContextGuard(window, generation));
+                else if (kind == "taskList")
+                {
+                    var handler = ProfileChooserRequested;
+                    if (handler != null) handler(window, generation, deadline);
+                }
                 else if (kind == "left")
                 {
                     switch (value)
@@ -222,7 +253,7 @@ namespace Cxt1024Bridge
                         case 1:
                         case 2:
                             // Do not turn plain paste into a global hotkey if a modifier is held.
-                            if (value == 2 && layer == 1 && (!InputSender.WaitForKeyRelease(Vk.Alt, 80) ||
+                            if (value == 2 && Pro22Keys.PlainPaste(layer) && (!InputSender.WaitForKeyRelease(Vk.Alt, 80) ||
                                 !InputSender.WaitForKeyRelease(Vk.Shift, 0))) return;
                             ExecuteDesktopShortcut(layer, Pro22Keys.ClipboardShortcut(layer, value,
                                 ForegroundResolver.Capture().ProcessName), window, generation, deadline);

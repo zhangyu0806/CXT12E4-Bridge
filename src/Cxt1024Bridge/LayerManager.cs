@@ -69,7 +69,7 @@ namespace Cxt1024Bridge
                     !string.Equals(previous.Title, foreground.Title, StringComparison.Ordinal))
                     _contentGeneration++;
                 _foreground = foreground;
-                if (foreground.AutomaticLayer == 2 && foreground.Window != IntPtr.Zero)
+                if (!SessionSource.Orca && foreground.AutomaticLayer == 2 && foreground.Window != IntPtr.Zero)
                     _lastTerminalWindow = foreground.Window;
 
                 bool manualEnded = _manual && windowChanged && foreground.Window != _manualAnchor;

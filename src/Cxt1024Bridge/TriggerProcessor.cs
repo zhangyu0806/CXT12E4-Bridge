@@ -383,9 +383,9 @@ namespace Cxt1024Bridge
 
         internal static int EncoderMinimumInterval(int layer, int encoder)
         {
-            if (!SessionSource.Orca && layer == 1 && encoder == 1)
+            if (SessionSource.IsCodex(layer) && encoder == 1)
                 return 650;
-            if (!SessionSource.Orca && layer == 1 && encoder == 2)
+            if (SessionSource.IsCodex(layer) && encoder == 2)
                 return 300;
             return 35;
         }

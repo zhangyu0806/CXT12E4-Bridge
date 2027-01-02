@@ -25,16 +25,24 @@ namespace Cxt1024Bridge
             _exchange = exchange;
         }
 
-        internal static byte[] Colors(AiTaskState[] tasks, bool[] present, AiTaskState[] terminals, bool[] online)
+        internal static byte[] Colors(AiTaskState[] tasks, bool[] present, AiTaskState[] terminals, bool[] online,
+            int layer = 1)
         {
             var colors = new byte[36];
             for (int key = 1; key <= 12; key++)
             {
+                // Each four-key row is wired right to left, including the middle row.
+                int pos = 3 * ((key - 1) ^ 3);
+                if (SessionSource.Dual && layer == 2)
+                {
+                    // Codex uses keys 1–3 and 5–7 on this layout.
+                    int index = ActionEngine.TaskSlotForKey(key) - 1;
+                    SetColor(colors, pos, index >= 0 && present[index] ? tasks[index] : AiTaskState.Idle);
+                    continue;
+                }
                 bool task = SessionSource.Orca ? !WindowsLayerProfiles.Pro12IsBot(key) : ActionEngine.TaskSlotForKey(key) > 0;
                 int slot = (SessionSource.Orca ? WindowsLayerProfiles.Pro12Number(key) :
                     task ? ActionEngine.TaskSlotForKey(key) : ActionEngine.TerminalSessionSlotForKey(key)) - 1;
-                // Each four-key row is wired right to left, including the middle row.
-                int pos = 3 * ((key - 1) ^ 3);
                 if (!(task ? present[slot] : online[slot]))
                 {
                     if (SessionSource.Orca) SetColor(colors, pos, AiTaskState.Idle);
@@ -67,7 +75,7 @@ namespace Cxt1024Bridge
                 }
                 int session = key <= 21 ? Pro22Keys.Session[key] : 0;
                 int digit = key <= 21 ? Pro22Keys.DigitSlot(key) : -1;
-                if (digit > 0 && tabs != null && SessionSource.Orca)
+                if (digit > 0 && tabs != null && SessionSource.Orca && !SessionSource.Dual)
                 {
                     int tab = tabs[digit - 1];
                     if (tab == 1) SetColor(colors, pos, AiTaskState.Idle);
@@ -79,7 +87,8 @@ namespace Cxt1024Bridge
                     continue; // Missing positions stay dark even when the global chat is busy.
                 }
                 if (session > 0 && online[session-1]) SetColor(colors, pos, terminals[session-1]);
-                else if (digit > 0 && present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
+                // Physical zero is slot 10 in Orca, but Codex has only nine task slots.
+                else if (digit > 0 && digit <= present.Length && present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
                 // White backlight does not make an empty slot actionable.
                 else if (SessionSource.Orca || (session == 0 && digit <= 0)) SetColor(colors, pos, AiTaskState.Idle);
             }
@@ -226,7 +235,7 @@ namespace Cxt1024Bridge
             byte[] target = (byte[])normal.Clone();
             PulseName.CopyTo(target, 0);
             // Keep a selected second tab cyan through both L2 flashes.
-            if (!(SessionSource.Orca && layer == 2 && normal[pos] == SelectedTabHue && normal[pos + 1] == 255))
+            if (!(SessionSource.Orca && !SessionSource.Dual && layer == 2 && normal[pos] == SelectedTabHue && normal[pos + 1] == 255))
             {
                 BridgeDefinitions.RgbToQmkHsv(definition.Red, definition.Green, definition.Blue,
                     out target[pos], out target[pos + 1]);
@@ -364,6 +373,7 @@ namespace Cxt1024Bridge
             _nextAttempt = now + 500;
             if (syncDue) _nextCheck = now + 15000;
             Report(idle ? "idle preview" : !SessionSource.Orca ? "Codex and tmux status lights active" :
+                SessionSource.Dual && layer == 2 ? (device.Is22Config ? "9 Codex tasks / 8 Orca bots" : "6 Codex tasks") :
                 device.Is22Config && layer == 2 ? "Orca tab lights active: 8 bots / 10 tab positions" :
                 device.Is22Config ? "Orca status lights active: 8 bots / 10 chats" : "Orca status lights active: 6 bots / 6 chats");
             if (changed) Logger.Info(_model + " LED colors updated and verified.");

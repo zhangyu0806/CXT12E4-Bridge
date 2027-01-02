@@ -94,7 +94,7 @@ namespace Cxt1024Bridge
 
         internal void Button(int layer, int key, bool longPress, IntPtr expectedForeground, long expectedGeneration)
         {
-            if (!longPress && (Profiles != null || (SessionSource.Orca && KeyboardModels.Buttons == "pro12" && (layer == 1 || layer == 2))))
+            if (!longPress && (Profiles != null || (IsOrcaLayer(layer) && KeyboardModels.Buttons == "pro12")))
             {
                 string device = KeyboardModels.Buttons;
                 string control = "button." + key;
@@ -143,7 +143,7 @@ namespace Cxt1024Bridge
             // of focus. Presses, named actions and all other encoders keep the
             // existing foreground/context guards.
             if (encoder == 4 && gesture != EncoderGesture.Press && device == "pro22" && Pro22Input.Attached &&
-                !IsOrcaLayer(layer))
+                !IsOrcaLayer(layer) && !(SessionSource.Dual && layer == 2))
             {
                 IntPtr dia = K4Scroll.DiaAtPointer();
                 if (dia != IntPtr.Zero)
@@ -167,7 +167,13 @@ namespace Cxt1024Bridge
 
         internal static bool IsOrcaLayer(int layer)
         {
-            return SessionSource.Orca && (layer == 1 || layer == 2);
+            return SessionSource.Orca && (layer == 1 || (layer == 2 && !SessionSource.Dual));
+        }
+
+        internal static bool CodexWindowCurrent(int layer, IntPtr window)
+        {
+            return !SessionSource.Dual || layer != 2 || (window != IntPtr.Zero &&
+                window == NativeMethods.GetForegroundWindow() && ChatGptAutomation.IsDesktopWindow(window));
         }
 
         internal static bool BatchOrcaTurn(int layer, int encoder, EncoderGesture gesture)
@@ -230,7 +236,7 @@ namespace Cxt1024Bridge
                 });
                 return;
             }
-            if (layer == 1 && !SessionSource.Orca && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
+            if (SessionSource.IsCodex(layer) && (encoder == 1 || (encoder == 2 && gesture == EncoderGesture.Press)))
             {
                 long content = _layers.ContentGeneration;
                 bool pro22 = Pro22Input.Attached;
@@ -239,27 +245,28 @@ namespace Cxt1024Bridge
                 Func<bool> windowGuard = InputContextGuard(expectedForeground, expectedGeneration);
                 Func<bool> guard = delegate { return windowGuard() && _layers.ContentGeneration == content &&
                     Pro22Input.Attached == pro22; };
-                Logger.Info(string.Format(CultureInfo.InvariantCulture, "L1 K{0} {1} model intent", encoder, gesture));
+                Logger.Info(string.Format(CultureInfo.InvariantCulture, "L{0} K{1} {2} model intent", layer, encoder, gesture));
                 if (gesture != EncoderGesture.Press)
                     _dispatcher.EnqueueReasoning(expectedForeground, expectedGeneration, content,
                         gesture == EncoderGesture.Clockwise, delegate(ReasoningAdjustment adjustment)
                         {
-                            if (!fresh() || !guard() || !CanRunQueuedModelTurn(received, Environment.TickCount, taskAnchor))
+                            if (!fresh() || !guard() || !CodexWindowCurrent(layer, expectedForeground) ||
+                                !CanRunQueuedModelTurn(received, Environment.TickCount, taskAnchor))
                             {
                                 Logger.Info("Queued model turn cancelled: stale context or no unchanged task anchor.");
                                 return;
                             }
                             if (!_chatGpt.RunModelAction(guard, delegate { return _chatGpt.AdjustReasoning(adjustment); }))
-                                Logger.Warn("L1 reasoning batch cancelled or failed verification.");
+                                Logger.Warn("Codex reasoning batch cancelled or failed verification.");
                         });
                 else
                     _dispatcher.Enqueue(delegate
                     {
-                        if (!fresh()) return;
+                        if (!fresh() || !CodexWindowCurrent(layer, expectedForeground)) return;
                         if (!_chatGpt.RunModelAction(guard, delegate
                         {
                             return encoder == 1 ? _chatGpt.SetReasoningUltraAndFast(k1Press: true) : _chatGpt.SetReasoningHighAndStandard();
-                        })) Logger.Warn("L1 model preset cancelled or failed verification.");
+                        })) Logger.Warn("Codex model preset cancelled or failed verification.");
                     });
                 return;
             }
@@ -335,14 +342,16 @@ namespace Cxt1024Bridge
                 Logger.Info("L" + layer + " K4 Orca scroll " + (sent ? "sent " : "skipped ") + delta / 120 + " units");
                 return;
             }
-            if (layer == 1 && !SessionSource.Orca && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
+            if (!CodexWindowCurrent(layer, expectedForeground)) return;
+            if (SessionSource.IsCodex(layer) && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))
                 return;
             if (layer == 0 && Pro22Input.Attached && K4Scroll.TryBrowser(delta, current))
                 return;
             // Terminal TUIs need individual notches. Check every notch as the
             // next encoder marker can arrive even within a single burst.
-            int count = layer == 2 ? StandardWheelEventCount(delta) : 1;
-            int amount = layer == 2 ? Math.Sign(delta) * 120 : delta;
+            bool terminal = layer == 2 && !SessionSource.Orca;
+            int count = terminal ? StandardWheelEventCount(delta) : 1;
+            int amount = terminal ? Math.Sign(delta) * 120 : delta;
             for (int i = 0; i < count; i++)
             {
                 if (!current() || K4Scroll.ControlDown()) return;
@@ -416,6 +425,12 @@ namespace Cxt1024Bridge
 
         private void ExecuteButton(int layer, int key, bool longPress, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
         {
+            if (SessionSource.IsCodex(layer))
+            {
+                if (CodexWindowCurrent(layer, expectedForeground))
+                    ChatGptButton(key, expectedForeground, InputContextGuard(expectedForeground, expectedGeneration));
+                return;
+            }
             if (layer == 0 || layer == 5)
             {
                 ExecuteDesktopShortcut(layer, DesktopLayerShortcuts.ForKey(layer, key), expectedForeground, expectedGeneration, deadline);
@@ -424,11 +439,8 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
-                    if (SessionSource.Orca) OrcaButton(key, expectedForeground, expectedGeneration);
-                    else ChatGptButton(key, expectedForeground, InputContextGuard(expectedForeground, expectedGeneration));
-                    break;
                 case 2:
-                    if (SessionSource.Orca) OrcaButton(key, expectedForeground, expectedGeneration);
+                    if (IsOrcaLayer(layer)) OrcaButton(key, expectedForeground, expectedGeneration);
                     else TerminalButton(key);
                     break;
                 case 3:
@@ -451,6 +463,14 @@ namespace Cxt1024Bridge
             // Decoder waits for physical release; guard against another marker
             // or the main keyboard's RightCtrl pressed before execution.
             if (!PrepareDesktopShortcut(layer, expectedForeground, expectedGeneration, deadline)) return;
+            if (SessionSource.IsCodex(layer))
+            {
+                if (!CodexWindowCurrent(layer, expectedForeground)) return;
+                if (encoder == 2 && Pro22Input.Attached && gesture != EncoderGesture.Press)
+                    _chatGpt.StepSidebar(gesture == EncoderGesture.Clockwise, InputContextGuard(expectedForeground, expectedGeneration));
+                else ChatGptEncoder(encoder, gesture);
+                return;
+            }
             if (layer == 0 || layer == 5)
             {
                 ExecuteDesktopShortcut(layer, DesktopLayerShortcuts.ForEncoder(layer, encoder, gesture), expectedForeground, expectedGeneration, deadline);
@@ -459,18 +479,7 @@ namespace Cxt1024Bridge
             switch (layer)
             {
                 case 1:
-                    if (SessionSource.Orca)
-                    {
-                        OrcaMainEncoder(encoder, gesture, expectedForeground, expectedGeneration, steps);
-                        break;
-                    }
-                    if (encoder == 2 && Pro22Input.Attached && gesture != EncoderGesture.Press)
-                    {
-                        bool forward = gesture == EncoderGesture.Clockwise;
-                        _chatGpt.StepSidebar(forward, InputContextGuard(expectedForeground, expectedGeneration));
-                        break;
-                    }
-                    ChatGptEncoder(encoder, gesture);
+                    OrcaMainEncoder(encoder, gesture, expectedForeground, expectedGeneration, steps);
                     break;
                 case 2:
                     if (SessionSource.Orca) OrcaEncoder(encoder, gesture, expectedForeground, expectedGeneration, steps);

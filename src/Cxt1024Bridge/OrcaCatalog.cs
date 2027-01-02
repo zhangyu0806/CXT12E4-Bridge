@@ -12,13 +12,22 @@ namespace Cxt1024Bridge
     internal static class SessionSource
     {
         internal static bool Orca { get; private set; }
-        internal static string Name { get { return Orca ? "Orca" : "tmux"; } }
+        internal static bool Dual { get; private set; }
+        internal static bool CodexEnabled { get { return !Orca || Dual; } }
+        internal static bool IsCodex(int layer) { return Dual ? layer == 2 : !Orca && layer == 1; }
+        internal static string Name { get { return Dual ? "orca+codex" : Orca ? "Orca" : "tmux"; } }
+        internal static void Select(string value)
+        {
+            string source = (value ?? "").Trim();
+            Dual = source.Equals("orca+codex", StringComparison.OrdinalIgnoreCase);
+            Orca = Dual || source.Equals("orca", StringComparison.OrdinalIgnoreCase);
+        }
         internal static void Load()
         {
             string path = Path.Combine(Path.GetDirectoryName(Logger.LogPath), "session-source.txt");
-            Orca = File.Exists(path) && File.ReadAllText(path).Trim().Equals("orca", StringComparison.OrdinalIgnoreCase);
+            Select(File.Exists(path) ? File.ReadAllText(path) : "");
         }
-        internal static void ForTest(bool orca) { Orca = orca; }
+        internal static void ForTest(bool orca, bool dual = false) { Select(dual ? "orca+codex" : orca ? "orca" : "tmux"); }
     }
 
     internal sealed class OrcaChat

@@ -1,4 +1,5 @@
-// Run with the current Windows --dump-default-profiles JSON. --refresh rebuilds the embedded offline table.
+// Pass the Windows default export, then optionally the --dump-default-profiles orca+codex export.
+// --refresh rebuilds the embedded offline table.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const dir = path.resolve(__dirname,'../docs/cxt12e4-manual');
@@ -25,7 +26,7 @@ const {profiles,keys,legacy} = JSON.parse(vm.runInNewContext(js.split('function 
   {URLSearchParams,location:{search:'?source=tmux'}}));
 assert.deepEqual(profiles,expected);
 assert.deepEqual(legacy.filter(Boolean),[4,8,1,2,3,5,6,7,9,10,11,12]);
-const target=process.argv[2];
+const [target,dualTarget]=process.argv.slice(2).filter(arg=>arg!=='--refresh');
 assert(target && !target.startsWith('-'),'Supply the fresh Windows --dump-default-profiles export as first argument.');
 const exported=JSON.parse(fs.readFileSync(target,'utf8').replace(/^\ufeff/,''));
 assert.match(page, /id="windows-settings"[\s\S]+?分层按键设置[\s\S]+?<strong>22E4 Pro<\/strong>[\s\S]+?<strong>12E4 Pro<\/strong>[\s\S]+?<strong>12E4<\/strong>[\s\S]+?<strong>Xbox<\/strong>/);
@@ -129,6 +130,82 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
   assert.equal(orcaKeys[20].badge,layer===2?'空位熄灯':'Orca 10');
   assert.equal(orcaKeys[20].chord,layer<=2?'FN + 0 '+orca.sharedL1L2['FN+0']:'');
 }
+// Dual mode keeps the original Orca actions except for the switch chord
+// and the standalone Codex layer. Compare all 22 positions and both modes.
+const dual=reference['orca+codex'];
+assert.equal(reference.defaultSessionSource,'tmux');
+assert.equal(dual.sessionSource,'orca+codex');
+assert(page.includes('?source=orca%2Bcodex&amp;layer=2'));
+function preview(source,n) {
+  return JSON.parse(vm.runInNewContext(js.split('function led(')[0]+
+    'JSON.stringify({name:layer.name,enc:layer.enc,keys:[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num)))})',
+    {URLSearchParams,location:{search:'?source='+encodeURIComponent(source)+'&layer='+n}}));
+}
+for(let n=1;n<=8;n++) {
+  const mix=preview(dual.sessionSource,n), base=preview('orca',n);
+  const [work,num]=mix.keys;
+  const toggle='FN + ＊ '+dual.sharedL1L2['FN+*'];
+  if(n<=2){
+    assert.equal(work[3].chord,toggle);
+    assert.equal(work[4].chord,'FN + ／ '+dual.sharedL1L2['FN+/']);
+    assert.equal(work[16].chord,toggle+'。'+work[4].chord);
+    for(const i of [3,4,16]) assert.equal(num[i].chord,'');
+  }
+  if(n!==2){
+    if(n===1) for(const i of [3,16]) base.keys[0][i].chord=work[i].chord;
+    assert.deepEqual(mix,base);
+    continue;
+  }
+  assert.equal(mix.name,'Codex');
+  assert.deepEqual(mix.enc,expected[0].enc);
+  const short=dual.layers[2].shortPress;
+  assert.deepEqual(sessions.slice(0,-1).map(ix=>work[ix].name),
+    ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>short[key]));
+  assert.deepEqual([5,6,10,11,15].map(i=>work[i].name),
+    ['聚焦输入框','侧边聊天','上一个侧栏任务','下一个侧栏任务','Codex 任务列表']);
+  for (const i of sessions) {
+    assert.equal(work[i].hold,base.keys[0][i].hold);
+    assert.equal(work[i].lamp,base.keys[0][i].lamp);
+  }
+  assert.deepEqual(num,preview('orca',1).keys[1].map((item,i)=>({
+    ...item, badge:work[i].badge, lamp:i===2?'数字模式':work[i].lamp
+  })));
+  assert.deepEqual([3,4,20].map(i=>work[i].name),[short['*'],short['/'],short['0']]);
+  assert.equal(work[20].hold,'');
+  assert.equal(work[20].chord,'');
+  assert.equal(work[20].lamp,'定位白灯');
+  digits.forEach((i,q)=>{
+    assert.equal(work[i].name,'任务 '+(q+1));
+    assert.match(work[i].info,/双击聚焦/);
+    assert.equal(work[i].hold,'长按 650 毫秒打开并聚焦 Codex 任务 '+(q+1));
+    assert.equal(work[i].chord,'FN + '+(q+1)+' 切到任务栏第 '+(q+1)+' 位');
+    assert.equal(work[i].lamp,keys[0][0][i].lamp);
+  });
+}
+if(dualTarget) {
+  const mixed=JSON.parse(fs.readFileSync(dualTarget,'utf8').replace(/^\ufeff/,''));
+  const l2=mixed.find(p=>p.layer===2), view=preview(dual.sessionSource,2);
+  assert.equal(l2.name,'L2 · '+view.name);
+  const controls=l2.devices.find(d=>d.device==='pro22').controls;
+  const codex=exported.find(p=>p.layer===1).devices;
+  const defaults=codex.find(d=>d.device==='pro22').controls;
+  for (const id of ['pro12','keyboard','xbox']) {
+    assert.deepEqual(l2.devices.find(d=>d.device===id),codex.find(d=>d.device===id),id+' dual L2 vs Codex L1');
+  }
+  const encoders=table=>table.filter(c=>c.control.startsWith('encoder.'));
+  assert.deepEqual(encoders(controls),encoders(defaults));
+  const keyNames=vm.runInNewContext(js.split('function led(')[0]+'caps',
+    {URLSearchParams,location:{search:'?source=orca%2Bcodex&layer=2'}});
+  const buttons=controls.filter(c=>!c.control.startsWith('encoder.'));
+  assert.equal(buttons.length,19);
+  for (const {control,action,label,title} of buttons) {
+    const cap=label.split(' · ')[0], index=keyNames.indexOf(cap);
+    assert(index>0);
+    assert.equal(action,control);
+    assert.equal(title,cap+' · '+view.keys[0][index-1].name);
+  }
+  console.log('PASS: dual-mode 22E4 L2 preview matches all 19 short taps and 12 Codex dial actions.');
+}
 for (const [l,[work,num]] of keys.entries()){
   const layout=exported.find(x=>x.layer===l+1).devices.find(x=>x.device==='keyboard');
   assert.equal(layout.controls.length,24);
@@ -215,4 +292,4 @@ assert.deepEqual(palette.slice(1),pulse.colors);
 assert.deepEqual(pulse.colors,['#C000C8','#FF1464','#FF6000','#8000FF','#FFDC00','#00C8FF','#00FF00','#7088B8']);
 assert(page.includes('var(--pulse)') && page.includes('22.6667%'));
 assert(page.includes(pulse.name) && page.includes('layer-pulse'));
-console.log('PASS: 22E4 Pro, 8 Windows profiles, 352 key previews, 4 encoders/layer, mode and hold semantics.');
+console.log('PASS: 22E4 Pro, 8 Windows profiles, 3 sources, 1056 key previews, 4 encoders/layer, mode and hold semantics.');

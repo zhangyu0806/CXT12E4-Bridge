@@ -27,7 +27,7 @@ namespace Cxt1024Bridge
 
             internal int[] Sample(int layer, bool active, long now, Func<int[]> read)
             {
-                if (!SessionSource.Orca || layer != 2 || !active)
+                if (!SessionSource.Orca || SessionSource.Dual || layer != 2 || !active)
                 {
                     _last = _stable = null;
                     _nextRead = 0;
@@ -51,9 +51,59 @@ namespace Cxt1024Bridge
         private readonly Thread _worker;
         private int _layer;
         private bool _stopping;
-        private readonly AiTaskState[] _taskStates = new AiTaskState[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
-        private readonly bool[] _taskPresent = new bool[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
-        private readonly string[] _taskIds = new string[SessionSource.Orca ? OrcaSlots.DigitCount : 9];
+        // Each provider publishes a fresh immutable snapshot. Changing layers
+        // selects a bank without waiting for either monitor to poll again.
+        internal sealed class TaskBank
+        {
+            internal readonly AiTaskState[] States;
+            internal readonly bool[] Present;
+            internal readonly string[] ThreadIds;
+
+            internal TaskBank(int count)
+            {
+                States = new AiTaskState[count];
+                Present = new bool[count];
+                ThreadIds = new string[count];
+            }
+        }
+
+        internal sealed class TaskBanks
+        {
+            internal TaskBank Codex = new TaskBank(9);
+            internal TaskBank Chats = new TaskBank(OrcaSlots.DigitCount);
+
+            internal TaskBank ForLayer(int layer)
+            {
+                return SessionSource.Orca && !SessionSource.IsCodex(layer) ? Chats : Codex;
+            }
+
+            // The Passport mirror must never pair Orca statuses with Codex IDs.
+            internal TaskBank Passport { get { return SessionSource.CodexEnabled ? Codex : Chats; } }
+
+            internal void SetCodex(IList<ChatGptTaskStatusSlot> slots)
+            {
+                var bank = new TaskBank(9);
+                if (slots != null)
+                    foreach (var task in slots)
+                    {
+                        int index = task.Slot - 1;
+                        if (index < 0 || index >= bank.States.Length) continue;
+                        bank.States[index] = task.State;
+                        bank.Present[index] = true;
+                        bank.ThreadIds[index] = task.ThreadId;
+                    }
+                Codex = bank;
+            }
+
+            internal void SetOrca(IList<TerminalSessionStatusSlot> slots, AiTaskState[] bots, bool[] online)
+            {
+                var bank = new TaskBank(OrcaSlots.DigitCount);
+                MapOrca(slots, bank.States, bank.Present, bots, online);
+                Chats = bank;
+            }
+        }
+
+        private readonly TaskBanks _banks = new TaskBanks();
         private readonly AiTaskState[] _terminalStates = new AiTaskState[8];
         private readonly bool[] _terminalPresent = new bool[8];
         private volatile bool _numeric;
@@ -101,25 +151,7 @@ namespace Cxt1024Bridge
             lock (_gate)
             {
                 _tasksSampled = true;
-                for (int i = 0; i < _taskStates.Length; i++)
-                {
-                    _taskStates[i] = AiTaskState.Idle;
-                    _taskPresent[i] = false;
-                    _taskIds[i] = string.Empty;
-                }
-                if (slots != null)
-                {
-                    for (int i = 0; i < slots.Count; i++)
-                    {
-                        int index = slots[i].Slot - 1;
-                        if (index >= 0 && index < _taskStates.Length)
-                        {
-                            _taskStates[index] = slots[i].State;
-                            _taskPresent[index] = true;
-                            _taskIds[index] = slots[i].ThreadId;
-                        }
-                    }
-                }
+                _banks.SetCodex(slots);
             }
             _changed.Set();
         }
@@ -130,11 +162,7 @@ namespace Cxt1024Bridge
             {
                 if (SessionSource.Orca)
                 {
-                    // A single snapshot drives both banks. Never expose an Orca
-                    // session ID as a Codex thread through the Passport export.
-                    _tasksSampled = true;
-                    Array.Clear(_taskIds, 0, _taskIds.Length);
-                    MapOrca(slots, _taskStates, _taskPresent, _terminalStates, _terminalPresent);
+                    _banks.SetOrca(slots, _terminalStates, _terminalPresent);
                     _terminalsSampled = true;
                     _changed.Set();
                     return;
@@ -206,18 +234,16 @@ namespace Cxt1024Bridge
 
                 int layer;
                 bool sampled;
-                var taskStates = new AiTaskState[_taskStates.Length];
-                var taskPresent = new bool[_taskPresent.Length];
-                var taskIds = new string[_taskIds.Length];
+                TaskBank tasks, chats, passport;
                 var terminalStates = new AiTaskState[8];
                 var terminalPresent = new bool[8];
                 lock (_gate)
                 {
                     layer = _layer;
-                    sampled = _tasksSampled && _terminalsSampled;
-                    Array.Copy(_taskStates, taskStates, taskStates.Length);
-                    Array.Copy(_taskPresent, taskPresent, taskPresent.Length);
-                    Array.Copy(_taskIds, taskIds, taskIds.Length);
+                    tasks = _banks.ForLayer(layer);
+                    chats = _banks.Chats;
+                    passport = _banks.Passport;
+                    sampled = _terminalsSampled && (tasks == chats || _tasksSampled);
                     Array.Copy(_terminalStates, terminalStates, terminalStates.Length);
                     Array.Copy(_terminalPresent, terminalPresent, terminalPresent.Length);
                 }
@@ -225,8 +251,8 @@ namespace Cxt1024Bridge
                 try
                 {
                     // Preserve the existing Passport mirror, off the HID path.
-                    PassportStatusExport.Write(taskStates.Take(6).ToArray(), taskPresent.Take(6).ToArray(),
-                        terminalStates.Take(6).ToArray(), terminalPresent.Take(6).ToArray(), taskIds.Take(6).ToArray());
+                    PassportStatusExport.Write(passport.States.Take(6).ToArray(), passport.Present.Take(6).ToArray(),
+                        terminalStates.Take(6).ToArray(), terminalPresent.Take(6).ToArray(), passport.ThreadIds.Take(6).ToArray());
                     long cycleStarted = clock.ElapsedMilliseconds;
                     if (cycleStarted < retryAfter) continue;
                     bool idle = ShouldSuspendLightingForIdle();
@@ -244,9 +270,10 @@ namespace Cxt1024Bridge
                     }
                     if (SessionSource.Orca && device.IsCxt1024Raw)
                     {
-                        // Only the original QMK 12E4 keeps the two mirrored banks.
-                        terminalStates = taskStates;
-                        terminalPresent = taskPresent;
+                        // The original QMK 12E4's other six keys retain their
+                        // Orca long-press hints even when L2 shows Codex tasks.
+                        terminalStates = chats.States;
+                        terminalPresent = chats.Present;
                     }
                     if (device.IsCxt12E4Pro || device.Is22Config)
                     {
@@ -273,7 +300,7 @@ namespace Cxt1024Bridge
                                     retryAfter = cycleStarted + 1500;
                                     continue;
                                 }
-                                pro.Update(device, cycleStarted, ProLighting.Colors22(taskStates, taskPresent,
+                                pro.Update(device, cycleStarted, ProLighting.Colors22(tasks.States, tasks.Present,
                                     terminalStates, terminalPresent, _numeric, tabs), idle, layer, InterruptPulse);
                             }
                         }
@@ -284,8 +311,8 @@ namespace Cxt1024Bridge
                                 retryAfter = cycleStarted + 3000;
                                 continue;
                             }
-                            pro.Update(device, cycleStarted, ProLighting.Colors(taskStates, taskPresent,
-                                terminalStates, terminalPresent), idle, layer, InterruptPulse);
+                            pro.Update(device, cycleStarted, ProLighting.Colors(tasks.States, tasks.Present,
+                                terminalStates, terminalPresent, layer), idle, layer, InterruptPulse);
                         }
                         cachedDevice = device;
                         lastSuccess = 0;
@@ -320,8 +347,8 @@ namespace Cxt1024Bridge
                     using (var lighting = new Cxt12E4LightingProtocol(device))
                         lighting.SetState(
                             layer,
-                            taskStates.Take(6).ToArray(),
-                            taskPresent.Take(6).ToArray(),
+                            tasks.States.Take(6).ToArray(),
+                            tasks.Present.Take(6).ToArray(),
                             terminalStates.Take(6).ToArray(),
                             terminalPresent.Take(6).ToArray(),
                             false);

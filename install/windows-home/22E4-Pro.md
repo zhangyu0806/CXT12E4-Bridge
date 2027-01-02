@@ -2,11 +2,23 @@
 
 ## 可选的 Orca 对话
 
-按[Windows Orca 模式](../../README-CXT12E4.md#windows-可选的-orca-模式)启用后，L1 右侧 1–9、0 对应普通对话 01–10，左侧两列按行显示 Bot 01–08 的主对话状态。工作模式下，在任意层长按数字或左侧除 FN 外的键 650 毫秒可切回 Orca 并聚焦对话。FN 显示 Bot 08，单独长按无动作，组合无时间限制。FN + ／ 打开 Bot 08 的已有主对话。NUM 紫灯时保留左侧 Bot 01–07 的长按和 FN 短按小数点。
+Windows 安装默认采用 `tmux`（Codex 和终端）。在 `%LOCALAPPDATA%\Cxt1024Bridge\session-source.txt` 中写入 `orca` 或 `orca+codex`，[重启 Bridge](../../README-CXT12E4.md#windows-可选的-orca-模式) 后生效。两种配置都不读取 WSL tmux。改回 `tmux` 并重启即可恢复默认模式。
+
+### Orca + Codex 双应用
+
+选择 `orca+codex` 后，Orca 使用下文的 L1。独立 Codex / ChatGPT 桌面窗口自动使用 [L2 Codex](https://cxt12e4.11166666.xyz/22e4.html?source=orca%2Bcodex&layer=2)。两边都打开时，NUM 白灯下按 **FN + ＊** 可在两个窗口间切换。没有目标窗口时保持原状，不启动应用。
+
+- 短按 1–9 打开对应 Codex 任务，双击或长按 650 毫秒聚焦任务。短按 0 新建聊天，长按 0 和 FN + 0 在 L2 无动作。数字 1–9 显示任务状态，空位和 0 亮白灯。
+- ＊ 和 ／ 控制左右侧栏。PRT 截图，SCR 直接粘贴，END 聚焦输入框，PGD 打开侧边聊天。HOM、PGU 切换上一个、下一个侧栏任务，ALT 打开 Codex 任务列表。四个旋钮沿用 Codex L1。
+- 左侧仍显示 Orca Bot 状态，长按前七键打开 Bot 01–07，FN + ／ 打开 Bot 08。任务栏组合、NUM 以及 L3–L8 保持 `orca` 模式的动作。
+
+### 单用 Orca
+
+选择 `orca` 后，L1 右侧 1–9、0 对应普通对话 01–10，左侧两列按行显示 Bot 01–08 的主对话状态。工作模式下，在任意层长按数字或左侧除 FN 外的键 650 毫秒可切回 Orca 并聚焦对话。FN 显示 Bot 08，单独长按无动作，组合无时间限制。FN + ／ 打开 Bot 08 的已有主对话。NUM 紫灯时保留左侧 Bot 01–07 的长按和 FN 短按小数点。
 
 Orca 前台自动使用 L1。工作模式下按 **FN + ＊** 进入 L2，再按一次回到自动 L1。离开该窗口后自动切层恢复。也可通过托盘手动选层。
 
-[22E4 键位图](https://cxt12e4.11166666.xyz/22e4.html)默认展示 Orca，可在页首切回 Codex / tmux。预览不改变本机设置。[硬件和动作对照](22E4-Pro.reference.json)的 `orca` 部分列出可选模式的默认动作，供查阅，无需导入。
+[22E4 键位图](https://cxt12e4.11166666.xyz/22e4.html)默认展示 Orca，页首也可预览 Orca + Codex 或 Codex / tmux。预览不改变本机设置。[硬件和动作对照](22E4-Pro.reference.json)的 `orca` 和 `orca+codex` 部分列出两种可选模式的默认动作，供查阅，无需导入。
 
 - **切对话**。L1 工作模式下，短按数字打开对话，350 毫秒内双击同一键可在核对目标后聚焦输入框。在 L1 短按 ALT 打开对话列表，查看编号。普通文件夹或筛选隐藏的对话，可通过 Orca「跳转到…」匹配唯一的已打开标签页。保持目标标签打开，运行 `Cxt12E4Bridge.exe --orca-probe` 可只读查看 `jumpEligible` 等条件。
 - **新建和拆分**。L1 工作模式下，短按 END 或按 FN + 0 新建对话，新版从新标签页菜单选择当前智能体。长按 END 仍打开 Bot 03。PGD 优先向右拆分，只有向下拆分可用时向下拆分。PRT 截图，SCR 粘贴，＊ 开关左侧栏，／ 开关右侧栏。
@@ -20,7 +32,7 @@ Orca 前台自动使用 L1。工作模式下按 **FN + ＊** 进入 L2，再按�
 
 普通对话和 Bot 的空位、已读和空闲均亮白灯。L2 数字键按标签位置亮灯，当前为青色，其他可见标签为白色，空位熄灯。可选的层号提示仍让数字 2 双闪。连续 40 分钟无键鼠输入后全部熄灯，再次操作时恢复。
 
-[交互式键位图](https://cxt12e4.11166666.xyz/22e4.html) · [数字模式](https://cxt12e4.11166666.xyz/22e4.html?mode=num) · [Orca 工作区](https://cxt12e4.11166666.xyz/22e4.html?source=orca&layer=2) · [终端层](https://cxt12e4.11166666.xyz/22e4.html?source=tmux&layer=2)
+[交互式键位图](https://cxt12e4.11166666.xyz/22e4.html) · [双应用 L2](https://cxt12e4.11166666.xyz/22e4.html?source=orca%2Bcodex&layer=2) · [数字模式](https://cxt12e4.11166666.xyz/22e4.html?mode=num) · [Orca 工作区](https://cxt12e4.11166666.xyz/22e4.html?source=orca&layer=2) · [终端层](https://cxt12e4.11166666.xyz/22e4.html?source=tmux&layer=2)
 
 适用设备为 USB `5754:22E4`、原厂固件 v2.0.3、协议 3。Bridge 在 Windows 本机运行。12E4 Pro 使用自己的键位、版本检查和灯效名称。不要向 22E4 Pro 写入普通版 QMK 固件或 12E4 配置。
 

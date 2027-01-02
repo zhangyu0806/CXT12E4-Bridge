@@ -26,15 +26,21 @@ namespace Cxt1024Bridge
         internal event Action<WindowsChooserRecord> Selected;
 
         internal WindowsControllerChooser(List<WindowsChooserRecord> tasks,
-            List<WindowsChooserRecord> terminals, int layer, int activeTab = -1)
+            List<WindowsChooserRecord> terminals, int layer, int activeTab = -1, bool codexOnly = false)
         {
             _activeTab = activeTab;
-            _records = SessionSource.Orca ? new[] { terminals } : new[] { tasks, terminals };
+            _records = codexOnly ? new[] { tasks } : SessionSource.Orca ? new[] { terminals } : new[] { tasks, terminals };
             Text = "Bridge · 任务与会话";
             BridgeUi.SizeWindow(this, 700, 525, 580, 380);
             TopMost = true; KeyPreview = true;
             _group.DropDownStyle = ComboBoxStyle.DropDownList;
-            if (activeTab >= 0)
+            if (codexOnly)
+            {
+                Text = "Bridge · Codex 任务列表";
+                _group.Items.Add("Codex · 与数字键对应的任务编号");
+                _group.Enabled = false;
+            }
+            else if (activeTab >= 0)
             {
                 Text = "Bridge · Orca 工作区";
                 _group.Items.Add("当前标签栏  ·  从左到右");
@@ -64,6 +70,7 @@ namespace Cxt1024Bridge
             BridgeUi.Bounds(hint, 18, 479, 664, 32); hint.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(hint);
             if (SessionSource.Orca) hint.Text = "↑ ↓ 选择    A / Enter 打开对话    B / Esc 返回";
+            if (codexOnly) hint.Text = "↑ ↓ 选择    A / Enter 打开任务    B / Esc 返回";
             if (activeTab >= 0) hint.Text = "转动 K1 或按 ↑ ↓ 选择    按下 K1 或 Enter 打开    Esc 取消";
             _group.SelectedIndex = !SessionSource.Orca && layer == 2 ? 1 : 0;
             KeyDown += delegate(object sender, KeyEventArgs e)
@@ -127,7 +134,7 @@ namespace Cxt1024Bridge
                 record.State == AiTaskState.WaitingForInput ? Color.DarkOrange :
                 record.State == AiTaskState.Error ? Color.Firebrick : Color.Gray;
             using (var brush = new SolidBrush(color)) e.Graphics.FillRectangle(brush, e.Bounds.X + BridgeUi.Px(12), e.Bounds.Y + BridgeUi.Px(16), BridgeUi.Px(14), BridgeUi.Px(14));
-            bool isTask = _group.SelectedIndex == 0;
+            bool isTask = record.Kind == "task";
             string state = record.State == AiTaskState.Thinking ? "运行中" : record.State == AiTaskState.Completed ? (isTask ? "完成未查看" : "新完成") :
                 record.State == AiTaskState.WaitingForInput ? "等待输入" : record.State == AiTaskState.Error ? "出错" : (isTask ? "空闲 / 已查看 / 已停止" : "空闲 / 已查看");
             TextRenderer.DrawText(e.Graphics, record.Title + "  ·  " + state, Font,

@@ -291,6 +291,108 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: Orca 22E4 FN+* toggles L1/L2 within one window, L2 left actions and NUM multiply.");
         }
 
+        private static string Press22(int layer, int key, int milliseconds, bool fn = false, bool numeric = false)
+        {
+            string output = "";
+            var keys = new Pro22Keys((kind, value) => output += kind + value);
+            if (numeric)
+            {
+                keys.Update(1 << Pro22Keys.Num, 0, layer);
+                keys.Update(0, 40, layer);
+            }
+            int modifier = fn ? 1 << Pro22Keys.Fn : 0;
+            if (fn) keys.Update(modifier, 50, layer);
+            keys.Update(modifier | 1 << key, 1000, layer);
+            keys.Update(modifier | 1 << key, 1000 + milliseconds, layer);
+            keys.Update(0, 1000 + milliseconds, layer);
+            return output;
+        }
+
+        private static void CheckDualMode()
+        {
+            Check(WindowsLayerProfiles.ValidAction("xbox", "rt.l3", 2, "codex.composer") &&
+                !WindowsLayerProfiles.Choices("xbox", "rt.l3", 2).Any(c => c.Id == "codex.composer"),
+                "inactive L2 Codex override stays readable in Orca mode");
+            SessionSource.ForTest(true, true);
+            try
+            {
+                Check(SessionSource.Dual && SessionSource.Orca && SessionSource.CodexEnabled &&
+                    ActionEngine.IsOrcaLayer(1) && !ActionEngine.IsOrcaLayer(2) &&
+                    !SessionSource.IsCodex(1) && SessionSource.IsCodex(2), "separate Orca and Codex layers");
+                Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 &&
+                    ForegroundResolver.ResolveLayer("ChatGPT", "") == 2 &&
+                    ForegroundResolver.ResolveLayer("OpenAI.Codex", "") == 2 &&
+                    ForegroundResolver.ResolveLayer("Codex", "") == 2 &&
+                    ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "dual app foreground");
+                Check(!ActionEngine.CodexWindowCurrent(2, IntPtr.Zero) &&
+                    !ActionEngine.IsWorkspaceDial("pro22", 2, 1) &&
+                    !ActionEngine.BatchOrcaTurn(2, 1, EncoderGesture.Clockwise), "no Orca workspace input on Codex");
+                Check(TriggerProcessor.EncoderMinimumInterval(2, 1) == 650 &&
+                    TriggerProcessor.EncoderMinimumInterval(2, 2) == 300 &&
+                    TriggerProcessor.EncoderMinimumInterval(1, 1) == 35, "native Codex and Orca dial timing");
+                Check(WindowsLayerProfiles.LayerName(1).Contains("Orca") &&
+                    WindowsLayerProfiles.LayerName(2).Contains("Codex"), "dual layer titles");
+                foreach (string device in WindowsLayerProfiles.Devices)
+                    foreach (int layer in new[] { 1, 2 })
+                        foreach (var pair in WindowsLayerProfiles.Defaults(device, layer))
+                            Check(!pair.Value.StartsWith("tmux.") &&
+                                WindowsLayerProfiles.ValidAction(device, pair.Key, layer, pair.Value),
+                                "dual profile " + device + " L" + layer + " " + pair.Key);
+                Check(WindowsLayerProfiles.Defaults("xbox", 1)["rt.left"] == "button.4" &&
+                    WindowsLayerProfiles.Defaults("xbox", 2)["rt.left"] == "button.9" &&
+                    WindowsLayerProfiles.Defaults("xbox", 2)["rt.l3"] == "codex.composer",
+                    "dual controller actions follow each app");
+                foreach (string device in new[] { "pro12", "keyboard" })
+                    Check(WindowsLayerProfiles.Title("button.1", device, "button.1", 1).Contains("Orca") &&
+                        WindowsLayerProfiles.Title("button.1", device, "button.1", 2).EndsWith("任务 1"),
+                        "dual device button labels " + device);
+
+                int[] left = { 1, 2, 6, 7, 11, 12, 16 };
+                string[] labels = { "PRT · PixPin 截图", "SCR · 直接粘贴", "END · 聚焦输入框", "PGD · 侧边聊天",
+                    "HOM · 上一个侧栏任务", "PGU · 下一个侧栏任务", "ALT · Codex 任务列表" };
+                string[] taps = { "left1", "left2", "composer0", "sideChat0", "sidebarStep-1", "sidebarStep1", "taskList0" };
+                var profile = WindowsLayerProfiles.Defaults("pro22", 2);
+                for (int i = 0; i < left.Length; i++)
+                {
+                    string control = Pro22Keys.ControlId(left[i]);
+                    Check(Press22(2, left[i], 649) == taps[i] &&
+                        WindowsLayerProfiles.Title(profile[control], "pro22", control, 2) == labels[i],
+                        "dual L2 tap " + labels[i]);
+                    Check(Press22(2, left[i], 650) == "orca" + (OrcaSlots.FirstBot + i), "dual Bot hold " + i);
+                }
+                Check(Pro22Keys.ClipboardShortcut(2, 2, "ChatGPT").Modifiers == DesktopShortcutModifiers.Control &&
+                    Pro22Keys.ClipboardShortcut(2, 2, "PixPin") == null, "dual L2 plain paste");
+                int[] digits = { 21, 18, 19, 20, 13, 14, 15, 8, 9, 10 };
+                for (int n = 0; n < digits.Length; ++n)
+                {
+                    int key = digits[n];
+                    string control = Pro22Keys.ControlId(key);
+                    Check(WindowsLayerProfiles.Title(profile[control], "pro22", control, 2) ==
+                        n + " · " + (n == 0 ? "新建聊天" : "任务 " + n), "dual Codex key label " + n);
+                    Check(Press22(2, key, 649) == (n == 0 ? "codex12" : "task" + n) &&
+                        Press22(2, key, 650) == (n == 0 ? "" : "focus" + n), "dual Codex digit " + n);
+                    Check(Press22(1, key, 650) == "orca" + (n == 0 ? 10 : n), "dual Orca digit " + n);
+                    Check(Press22(2, key, 650, numeric: true) == "num1number" + key, "dual NUM digit " + n);
+                }
+                Check(Press22(2, 4, 80) == "codex9" && Press22(2, 5, 80) == "codex10", "dual Codex sidebars");
+                var engine = new ActionEngine(null, new LayerManager(), null);
+                int requested = 0;
+                engine.OrcaLayerRequested += (layer, window, generation, deadline) => requested = layer;
+                foreach (int layer in new[] { 1, 2 })
+                {
+                    Check(Press22(layer, 4, 80, fn: true) == "orcaLayer0" &&
+                        Press22(layer, 5, 80, fn: true) == "orca" + (OrcaSlots.FirstBot + 7) &&
+                        Press22(layer, 21, 80, fn: true) == (layer == 1 ? "orcaNew0" : ""), "dual FN L" + layer);
+                    engine.Pro22Action("orcaLayer", 0, layer, new IntPtr(44), 1);
+                    Check(requested == layer, "request app switch from L" + layer);
+                }
+                Check(Press22(1, 6, 80) == "orcaNew0" && Press22(1, 16, 80) == "orcaLeft7" &&
+                    Press22(3, 4, 80, fn: true) == "", "dual Orca and other layers");
+                Console.WriteLine("PASS: Orca + Codex foreground, profiles, 22E4 digit taps and holds, Bot keys, FN and NUM.");
+            }
+            finally { SessionSource.ForTest(true); }
+        }
+
         private static void CheckModelGestures()
         {
             bool astra;
@@ -326,6 +428,7 @@ namespace Cxt1024Bridge
             SessionSource.ForTest(true);
             try
             {
+                CheckDualMode();
                 CheckBotOrder();
                 CheckWorkspaceSwitch();
                 CheckModelGestures();
