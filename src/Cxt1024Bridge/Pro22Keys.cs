@@ -6,7 +6,7 @@ namespace Cxt1024Bridge
     // The 22nd switch is ordinary hardware Enter. It never goes through this class.
     internal sealed class Pro22Keys
     {
-        internal const int Num = 3, Divide = 5, Fn = 17, Hold = 650;
+        internal const int Num = 3, Multiply = 4, Divide = 5, Fn = 17, Hold = 650;
         internal static readonly int[] Digit = { -1,-1,-1,-1,-1,-1,-1,-1, 7,8,9,-1,-1,4,5,6,-1,-1,1,2,3,0 };
         internal static readonly int[] Session = { 0,1,2,0,0,0,3,4,0,0,0,5,6,0,0,0,7,8,0,0,0,0 };
         internal static readonly int[] Legacy = { 0,0,0,0,4,8,0,0,1,2,3,0,0,5,6,7,0,0,9,10,11,12 };
@@ -82,8 +82,11 @@ namespace Cxt1024Bridge
                         if (Digit[i] > 0) _fire("taskbar", Digit[i]);
                         else if (i == 1 || i == 2) _fire("taskbar", 9 + i);
                         else if (SessionSource.Orca && i == Divide) _fire("orca", OrcaSlots.FirstBot + OrcaSlots.BotCount - 1);
-                        else if (SessionSource.Orca && Digit[i] == 0 && (layer == 1 || layer == 2))
-                            _fire("orcaNew", 0);
+                        else if (ActionEngine.IsOrcaLayer(layer))
+                        {
+                            if (i == Multiply) _fire("orcaLayer", 0);
+                            else if (Digit[i] == 0) _fire("orcaNew", 0);
+                        }
                     }
                     continue;
                 }
@@ -110,7 +113,7 @@ namespace Cxt1024Bridge
         internal static string Character(int i)
         {
             if (Session[i] > 0) return Calculator[Session[i]];
-            return i == 4 ? "*" : i == 5 ? "/" : Digit[i] >= 0 ? Digit[i].ToString() : "";
+            return i == Multiply ? "*" : i == Divide ? "/" : Digit[i] >= 0 ? Digit[i].ToString() : "";
         }
 
         internal static DesktopShortcut ClipboardShortcut(int layer, int slot, string process)
@@ -143,10 +146,11 @@ namespace Cxt1024Bridge
         {
             if (Session[i] != 0)
             {
-                if (SessionSource.Orca && layer == 1 && Session[i] >= 3)
+                if (ActionEngine.IsOrcaLayer(layer) && Session[i] >= 3 && i != Fn)
                 {
-                    if (Session[i] == 3) _fire("orcaNew", 0); // END shares FN + 0.
-                    else if (i != Fn) _fire("orcaLeft", Session[i]);
+                    if (layer == 2) _fire("orcaWorkspace", Session[i]);
+                    else if (Session[i] == 3) _fire("orcaNew", 0); // END shares FN + 0.
+                    else _fire("orcaLeft", Session[i]);
                 }
                 else if (layer == 1 && i == 6) _fire("codex", 4);
                 else if (layer == 1 && i == 7) _fire("sideChat", 0);
@@ -164,6 +168,20 @@ namespace Cxt1024Bridge
 
     internal sealed partial class ActionEngine
     {
+        internal event Action<int, IntPtr, long, double> OrcaLayerRequested;
+
+        // The tray layer manager anchors manual L2 to the originating Orca window.
+        internal static bool ToggleOrcaLayer(LayerManager layers, int layer, IntPtr window, long generation)
+        {
+            var foreground = layers.CurrentForeground;
+            if (!IsOrcaLayer(layer) || layer != layers.CurrentLayer || foreground == null ||
+                window == IntPtr.Zero || foreground.AutomaticLayer != 1 ||
+                !IsForegroundContextCurrent(window, generation, foreground.Window, layers.ContextGeneration)) return false;
+            if (layer == 1) layers.SetManualLayer(2);
+            else layers.ReturnToAutomatic();
+            return true;
+        }
+
         internal void Pro22Action(string kind, int value, int layer, IntPtr window, long generation)
         {
             if (kind == "taskbar") { LaunchTaskbarSlot(value, window, generation); return; }
@@ -181,10 +199,17 @@ namespace Cxt1024Bridge
                 return;
             }
             double deadline = WindowsControllerClock.Now + 0.5;
+            if (kind == "orcaLayer")
+            {
+                var handler = OrcaLayerRequested;
+                if (handler != null && IsOrcaLayer(layer)) handler(layer, window, generation, deadline);
+                return;
+            }
             EnqueueForContext(window, generation, delegate
             {
                 if (kind == "orcaNew") OrcaDesktop.NewChat(window, InputContextGuard(window, generation));
                 else if (kind == "orcaLeft") OrcaLeft(value, window, generation, deadline);
+                else if (kind == "orcaWorkspace") OrcaWorkspaceLeft(value, window, generation, deadline);
                 else if (kind == "task") SwitchTask(value);
                 else if (kind == "focus") FocusTask(value);
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));

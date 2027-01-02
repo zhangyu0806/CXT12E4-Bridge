@@ -14,6 +14,7 @@ namespace Cxt1024Bridge
         private WindowsBotSettings _botSettings;
         private IntPtr _settingsReturnWindow;
         private WindowsControllerChooser _chooser;
+        private IntPtr _workspacePanel;
         private WindowsQuestionManager _questionManager;
         private ToolStripMenuItem _controllerStatus;
         private long _controllerGeneration = -1;
@@ -46,6 +47,9 @@ namespace Cxt1024Bridge
             { PostContextUi(window, generation, deadline, delegate { ShowProfileSettings(device); }); };
             _actions.ProfileChooserRequested += delegate(IntPtr window, long generation, double deadline)
             { PostContextUi(window, generation, deadline, ShowControllerChooser); };
+            _actions.WorkspaceChooserRequested = (window, generation, deadline, strip) =>
+                PostContextUi(window, generation, deadline, () => ShowControllerChooser(false, strip));
+            _actions.WorkspaceChooserInput = WorkspaceChooserInput;
 
             _controllerStatus = new ToolStripMenuItem("Xbox：未连接") { Enabled = false };
             _menu.Items.Insert(0, _controllerStatus);
@@ -263,7 +267,19 @@ namespace Cxt1024Bridge
         {
             ShowControllerChooser(false);
         }
-        private void ShowControllerChooser(bool showOrca)
+        private bool WorkspaceChooserInput(IntPtr window, long generation, EncoderGesture gesture)
+        {
+            if (window == IntPtr.Zero || System.Threading.Interlocked.CompareExchange(
+                ref _workspacePanel, IntPtr.Zero, IntPtr.Zero) != window) return false;
+            PostContextUi(window, generation, WindowsControllerClock.Now + 0.5, delegate
+            {
+                if (_chooser == null || _chooser.IsDisposed || _workspacePanel != window || !_chooser.ContainsFocus) return;
+                _chooser.HandleButton(gesture == EncoderGesture.Press ? "a" :
+                    gesture == EncoderGesture.Clockwise ? "down" : "up", true);
+            });
+            return true;
+        }
+        private void ShowControllerChooser(bool showOrca, OrcaDesktop.TabStrip strip = null)
         {
             if (_exiting) return;
             if (_botSettings != null) { _botSettings.Activate(); return; }
@@ -273,11 +289,20 @@ namespace Cxt1024Bridge
             if (_profileSettings != null && !_profileSettings.IsDisposed) { _settingsReturnWindow = CaptureControllerContext().Window; _profileSettings.Activate(); return; }
             IntPtr returnWindow = CaptureControllerContext().Window;
             List<WindowsChooserRecord> tasks, sessions;
-            lock (_chooserCacheGate) { tasks = new List<WindowsChooserRecord>(_chooserTasks); sessions = new List<WindowsChooserRecord>(_chooserSessions); }
+            if (strip != null)
+            {
+                tasks = new List<WindowsChooserRecord>();
+                sessions = OrcaDesktop.WorkspaceRows(strip);
+            }
+            else lock (_chooserCacheGate) { tasks = new List<WindowsChooserRecord>(_chooserTasks); sessions = new List<WindowsChooserRecord>(_chooserSessions); }
             _triggers.CancelBusinessInputs(); _layers.InvalidateInputContext(); _controller.SetPanelVisible(true);
-            var panel = new WindowsControllerChooser(tasks, sessions, showOrca ? 2 : _layers.CurrentLayer); _chooser = panel;
+            var panel = new WindowsControllerChooser(tasks, sessions, showOrca ? 2 : _layers.CurrentLayer,
+                strip == null ? -1 : strip.Active);
+            _chooser = panel;
+            if (strip != null) System.Threading.Interlocked.Exchange(ref _workspacePanel, panel.Handle);
             panel.FormClosed += delegate
             {
+                System.Threading.Interlocked.Exchange(ref _workspacePanel, IntPtr.Zero);
                 _chooser = null;
                 if (_exiting) return;
                 _layers.InvalidateInputContext(); _controller.SetPanelVisible(false); RestoreDeviceWindow(returnWindow);
@@ -294,7 +319,14 @@ namespace Cxt1024Bridge
                         _layers.ContextGeneration != generation) return;
                     try
                     {
-                        if (_orca != null)
+                        if (strip != null)
+                        {
+                            if (!OrcaDesktop.ConfirmTab(returnWindow, strip, record.TabIndex, () =>
+                                WindowsControllerClock.Now - received <= 0.5 && NativeMethods.GetForegroundWindow() == returnWindow &&
+                                _layers.ContextGeneration == generation))
+                                ShowBalloon("标签已变化", "请按 K1 重新选择标签。", ToolTipIcon.Info);
+                        }
+                        else if (_orca != null)
                         {
                             if (!_orca.Open(record.Id, returnWindow)) _actions.OrcaUnavailable();
                         }
@@ -319,6 +351,12 @@ namespace Cxt1024Bridge
                 });
             };
             panel.Show();
+            // Windows may give the list local focus while leaving Orca in
+            // the foreground. K1 must then target the list, never a tab behind it.
+            if (strip != null && !panel.IsDisposed && NativeMethods.GetForegroundWindow() == returnWindow)
+            {
+                if (!ForegroundWindowActivator.Activate(panel.Handle)) panel.Close();
+            }
         }
         private void CacheTaskStates(IList<ChatGptTaskStatusSlot> states)
         {

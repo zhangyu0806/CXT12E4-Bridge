@@ -127,6 +127,14 @@ namespace Cxt1024Bridge
             {
                 _orca = new OrcaSessions(CacheTerminalStates);
                 _actions.Orca = _orca;
+                _actions.OrcaLayerRequested += delegate(int layer, IntPtr window, long generation, double deadline)
+                {
+                    PostContextUi(window, generation, deadline, delegate
+                    {
+                        if (window == OrcaDesktop.Window() && window == NativeMethods.GetForegroundWindow())
+                            ActionEngine.ToggleOrcaLayer(_layers, layer, window, generation);
+                    });
+                };
                 _actions.OrcaUnavailable = delegate
                 {
                     if (!_exiting) ShowBalloon("Orca", "未能确认目标对话。请检查侧栏的「对话」列表和筛选条件。22E4 Pro 在 L1 短按 ALT 查看编号。", ToolTipIcon.Info);

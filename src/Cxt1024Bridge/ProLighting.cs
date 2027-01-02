@@ -13,6 +13,7 @@ namespace Cxt1024Bridge
         internal const byte Slot = 7;
         private const int ChunkSize = 24;
         private const int ColorOffset = 17;
+        private const byte SelectedTabHue = 128; // Cyan in the Pro's 8-bit HSV format.
         private static readonly byte[] Name = Encoding.ASCII.GetBytes("CXT Bridge".PadRight(16, '\0'));
         private static readonly byte[] Name22 = Encoding.ASCII.GetBytes("CXT 22E4 Bridge".PadRight(16, '\0'));
         private readonly bool _is22;
@@ -51,7 +52,8 @@ namespace Cxt1024Bridge
             return key > 20 ? 42 - key : ((key - 1) / 5) * 5 + 4 - (key - 1) % 5;
         }
 
-        internal static byte[] Colors22(AiTaskState[] tasks, bool[] present, AiTaskState[] terminals, bool[] online, bool numeric)
+        internal static byte[] Colors22(AiTaskState[] tasks, bool[] present, AiTaskState[] terminals, bool[] online,
+            bool numeric, int[] tabs = null)
         {
             var colors = new byte[66];
             for (int key = 1; key <= 22; key++)
@@ -65,6 +67,17 @@ namespace Cxt1024Bridge
                 }
                 int session = key <= 21 ? Pro22Keys.Session[key] : 0;
                 int digit = key <= 21 ? Pro22Keys.DigitSlot(key) : -1;
+                if (digit > 0 && tabs != null && SessionSource.Orca)
+                {
+                    int tab = tabs[digit - 1];
+                    if (tab == 1) SetColor(colors, pos, AiTaskState.Idle);
+                    else if (tab == 2)
+                    {
+                        colors[pos] = SelectedTabHue;
+                        colors[pos + 1] = colors[pos + 2] = 255;
+                    }
+                    continue; // Missing positions stay dark even when the global chat is busy.
+                }
                 if (session > 0 && online[session-1]) SetColor(colors, pos, terminals[session-1]);
                 else if (digit > 0 && present[digit-1]) SetColor(colors, pos, tasks[digit-1]);
                 // White backlight does not make an empty slot actionable.
@@ -212,10 +225,14 @@ namespace Cxt1024Bridge
             int pos = ColorOffset + 3 * Led22(key);
             byte[] target = (byte[])normal.Clone();
             PulseName.CopyTo(target, 0);
-            BridgeDefinitions.RgbToQmkHsv(definition.Red, definition.Green, definition.Blue,
-                out target[pos], out target[pos + 1]);
-            target[pos + 2] = Math.Max(definition.Red, Math.Max(definition.Green, definition.Blue));
-            // L7 green may coincide with unread green. Keep the hue, pulse the value.
+            // Keep a selected second tab cyan through both L2 flashes.
+            if (!(SessionSource.Orca && layer == 2 && normal[pos] == SelectedTabHue && normal[pos + 1] == 255))
+            {
+                BridgeDefinitions.RgbToQmkHsv(definition.Red, definition.Green, definition.Blue,
+                    out target[pos], out target[pos + 1]);
+                target[pos + 2] = Math.Max(definition.Red, Math.Max(definition.Green, definition.Blue));
+            }
+            // If the hue already matches (including L7 and unread green), pulse the value.
             if (target[pos] == normal[pos] && target[pos + 1] == normal[pos + 1] &&
                 target[pos + 2] == normal[pos + 2]) target[pos + 2] = 112;
             if (!target.Take(89).SequenceEqual(pulse.Take(89))) WriteSlot(PulseSlot, target);
@@ -347,6 +364,7 @@ namespace Cxt1024Bridge
             _nextAttempt = now + 500;
             if (syncDue) _nextCheck = now + 15000;
             Report(idle ? "idle preview" : !SessionSource.Orca ? "Codex and tmux status lights active" :
+                device.Is22Config && layer == 2 ? "Orca tab lights active: 8 bots / 10 tab positions" :
                 device.Is22Config ? "Orca status lights active: 8 bots / 10 chats" : "Orca status lights active: 6 bots / 6 chats");
             if (changed) Logger.Info(_model + " LED colors updated and verified.");
         }

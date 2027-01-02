@@ -186,22 +186,28 @@ namespace Cxt1024Bridge
         {
             // UI Automation may enumerate tabs out of visual order on a monitor left of the primary.
             var centers = new[] { -105.5, -441.0, 62.0, -230.0 };
-            int[] order = { 1, 3, 0, 2 };
-            for (int i = 0; i < order.Length; ++i)
-            {
-                Check(OrcaDesktop.AdjacentTabIndex(centers, order[i], false) == (i == 0 ? -1 : order[i-1]),
-                    "nearest tab on the left, no wrap " + i);
-                Check(OrcaDesktop.AdjacentTabIndex(centers, order[i], true) == (i + 1 == order.Length ? -1 : order[i+1]),
-                    "nearest tab on the right, no wrap " + i);
-            }
-            Check(OrcaDesktop.AdjacentTabIndex(null, 0, true) == -1 &&
-                OrcaDesktop.AdjacentTabIndex(new double[0], 0, false) == -1 &&
-                OrcaDesktop.AdjacentTabIndex(new[] { 20.0 }, 0, true) == -1 &&
-                OrcaDesktop.AdjacentTabIndex(centers, -1, false) == -1 &&
-                OrcaDesktop.AdjacentTabIndex(centers, centers.Length, true) == -1, "missing neighbor or active tab");
+            int[] order = OrcaDesktop.TabOrder(centers);
+            Check(order.SequenceEqual(new[] { 1, 3, 0, 2 }), "sort tabs by horizontal screen position");
+            Check(OrcaDesktop.TabOrder(null).Length == 0 && OrcaDesktop.TabOrder(new double[0]).Length == 0 &&
+                OrcaDesktop.TabOrder(new[] { 20.0 }).SequenceEqual(new[] { 0 }), "missing or single tab");
             foreach (double invalid in new[] { 60.0, double.NaN, double.PositiveInfinity })
-                Check(OrcaDesktop.AdjacentTabIndex(new[] { 30.0, 60.0, invalid }, 0, true) == -1,
+                Check(OrcaDesktop.TabOrder(new[] { 30.0, 60.0, invalid }).Length == 0,
                     "ambiguous or invalid tab position");
+            Check(order[OrcaDesktop.OffsetTab(4, 1, -1)] == 1 && order[OrcaDesktop.OffsetTab(4, 1, 1)] == 0 &&
+                order[OrcaDesktop.OffsetTab(4, 1, 2)] == 2 && order[OrcaDesktop.OffsetTab(4, 3, -2)] == 3,
+                "single and combined turns follow screen order");
+            Check(OrcaDesktop.OffsetTab(4, 0, -1) == 0 && OrcaDesktop.OffsetTab(4, 3, 1) == 3 &&
+                OrcaDesktop.OffsetTab(1, 0, -1) == 0 && OrcaDesktop.OffsetTab(4, 2, int.MaxValue) == 3 &&
+                OrcaDesktop.OffsetTab(4, 2, int.MinValue) == 0, "stop at tab edges without wrapping");
+            Check(OrcaDesktop.OffsetTab(0, 0, 1) == -1 && OrcaDesktop.OffsetTab(4, -1, -1) == -1 &&
+                OrcaDesktop.OffsetTab(4, 4, 1) == -1, "invalid strip or selection");
+            Check(OrcaDesktop.TabLights(4, 1).SequenceEqual(new[] { 1,2,1,1,0,0,0,0,0,0 }) &&
+                OrcaDesktop.TabLights(12, 9).SequenceEqual(new[] { 1,1,1,1,1,1,1,1,1,2 }) &&
+                OrcaDesktop.TabLights(12, 10).SequenceEqual(Enumerable.Repeat(1, 10)),
+                "first ten slots mark present tabs and highlight the selected one only when in range");
+            Check(OrcaDesktop.TabLights(0, 0).SequenceEqual(new int[10]) &&
+                OrcaDesktop.TabLights(5, -1).SequenceEqual(new int[10]) &&
+                OrcaDesktop.TabLights(5, 5).SequenceEqual(new int[10]), "no tab lights without a valid selection");
 
             var profile = WindowsLayerProfiles.Defaults("pro22", 1);
             Action<int, string, string, string> verify = (hid, control, title, tap) =>
@@ -218,7 +224,7 @@ namespace Cxt1024Bridge
             verify(5, "button.8", "／ · 切换右侧边栏", "mapped8");
             Check(Pro22Keys.Character(11) == "(" && Pro22Keys.Character(12) == ")" &&
                 Pro22Keys.Character(16) == "Back", "NUM HOM, PGU and ALT");
-            for (int layer = 2; layer <= 8; ++layer)
+            foreach (int layer in new[] { 0, 3, 4, 5, 6, 7 })
             {
                 string output = "";
                 Pro22Keys.DefaultTap(11, layer, (kind, index) => output += kind + index);
@@ -227,6 +233,62 @@ namespace Cxt1024Bridge
                 Check(output == "left5left6left7", "HOM, PGU and ALT retain navigation on layer " + layer);
             }
             Console.WriteLine("PASS: Orca 22E4 HOM/PGU navigate adjacent tabs, ALT opens the chat list, * and / keep sidebars.");
+        }
+
+        private static void CheckWorkspaceLayer()
+        {
+            Check(ActionEngine.IsWorkspaceDial("pro22", 2, 1) &&
+                !ActionEngine.IsWorkspaceDial("pro22", 1, 1) && !ActionEngine.IsWorkspaceDial("pro22", 2, 2) &&
+                !ActionEngine.IsWorkspaceDial("pro12", 2, 1) && !ActionEngine.IsWorkspaceDial("keyboard", 2, 1),
+                "workspace dial limited to 22E4 L2 K1");
+            var rows = OrcaDesktop.WorkspaceRows(new OrcaDesktop.TabStrip { Titles = new[] { "tab", "tab" } });
+            Check(rows.Count == 2 && rows[0].TabIndex == 0 && rows[1].TabIndex == 1 &&
+                rows[0].Title.StartsWith("01") && rows[1].Title.StartsWith("02"),
+                "duplicate tab titles retain their numbered positions");
+            int[] keys = { 1, 2, 6, 7, 11, 12, 16 };
+            string[] labels = { "PRT · PixPin 截图", "SCR · PixPin 贴图", "END · 对话顶部", "PGD · 对话底部",
+                "HOM · 左侧标签", "PGU · 右侧标签", "ALT · 模型菜单" };
+            var defaults = WindowsLayerProfiles.Defaults("pro22", 2);
+            for (int i = 0; i < keys.Length; ++i)
+            {
+                string tap = "", control = "left." + (i + 1);
+                Pro22Keys.DefaultTap(keys[i], 2, (kind, value) => tap += kind + value);
+                Check(tap == (i < 2 ? "left" : "orcaWorkspace") + (i + 1) && defaults[control] == control &&
+                    WindowsLayerProfiles.Title(control, "pro22", control, 2) == labels[i], "Orca L2 " + labels[i]);
+            }
+
+            const int fn = 1 << Pro22Keys.Fn, star = 1 << 4;
+            for (int layer = 0; layer < 8; ++layer)
+            {
+                string output = "";
+                var chord = new Pro22Keys((kind, value) => output += kind + value);
+                chord.Update(fn, 0, layer);
+                chord.Update(fn | star, 2000, layer); chord.Update(fn | star, 2800, layer);
+                chord.Update(star, 2900, layer); chord.Update(0, 3000, layer);
+                Check(output == (layer == 1 || layer == 2 ? "orcaLayer0" : ""), "FN+* once on layer " + layer);
+                output = "";
+                chord.Update(1 << Pro22Keys.Num, 3100, layer); chord.Update(0, 3200, layer);
+                chord.Update(fn, 3300, layer); chord.Update(fn | star, 4200, layer); chord.Update(0, 4300, layer);
+                Check(output == "num1number4" && Pro22Keys.Character(4) == "*", "NUM multiply " + layer);
+            }
+
+            var layers = new LayerManager();
+            var app = new ForegroundInfo { Window = new IntPtr(44), ProcessName = "Orca", AutomaticLayer = 1 };
+            layers.ObserveForeground(app);
+            long generation = layers.ContextGeneration;
+            Check(!ActionEngine.ToggleOrcaLayer(layers, 2, app.Window, generation) &&
+                !ActionEngine.ToggleOrcaLayer(layers, 1, new IntPtr(45), generation), "reject stale layer or window");
+            Check(ActionEngine.ToggleOrcaLayer(layers, 1, app.Window, generation) && layers.IsManual &&
+                layers.CurrentLayer == 2, "FN+* enters L2");
+            Check(!ActionEngine.ToggleOrcaLayer(layers, 2, app.Window, generation), "reject stale generation");
+            Check(ActionEngine.ToggleOrcaLayer(layers, 2, app.Window, layers.ContextGeneration) &&
+                !layers.IsManual && layers.CurrentLayer == 1, "FN+* restores automatic L1");
+            ActionEngine.ToggleOrcaLayer(layers, 1, app.Window, layers.ContextGeneration);
+            layers.ObserveForeground(new ForegroundInfo { Window = new IntPtr(45), AutomaticLayer = 3 });
+            Check(!layers.IsManual && layers.CurrentLayer == 3, "leaving Orca clears manual L2");
+            layers.ObserveForeground(app);
+            Check(layers.CurrentLayer == 1 && !layers.IsManual, "return to Orca on L1");
+            Console.WriteLine("PASS: Orca 22E4 FN+* toggles L1/L2 within one window, L2 left actions and NUM multiply.");
         }
 
         private static void CheckModelGestures()
@@ -269,6 +331,7 @@ namespace Cxt1024Bridge
                 CheckModelGestures();
                 CheckJumpAndStep();
                 CheckTabNavigation();
+                CheckWorkspaceLayer();
                 Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 && ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "Orca L1");
                 Check(ForegroundResolver.ResolveLayer("ChatGPT", "") != 1, "Codex detached");
                 foreach (string device in WindowsLayerProfiles.Devices)
@@ -504,11 +567,11 @@ namespace Cxt1024Bridge
                 {
                     string action = WindowsLayerProfiles.Defaults("pro22", layer)[endControl];
                     Check(action == endControl && WindowsLayerProfiles.Title(action, "pro22", endControl, layer) ==
-                        (layer == 1 ? "END · 新建对话" : "END · End"), "END profile " + layer);
+                        (layer == 1 ? "END · 新建对话" : layer == 2 ? "END · 对话顶部" : "END · End"), "END profile " + layer);
                     string output = "";
                     var keys = new Pro22Keys((kind, index) => output += kind + index);
                     keys.Update(end, 0, layer); keys.Update(0, 649, layer);
-                    Check(output == (layer == 1 ? "orcaNew0" : "left3"), "END tap " + layer);
+                    Check(output == (layer == 1 ? "orcaNew0" : layer == 2 ? "orcaWorkspace3" : "left3"), "END tap " + layer);
                     output = "";
                     keys.Update(end, 700, layer); keys.Update(end, 1350, layer); keys.Update(0, 1400, layer);
                     Check(output == "orca" + (firstBot + 2), "END hold opens only Bot 03 " + layer);

@@ -18,13 +18,40 @@ namespace Cxt1024Bridge
 
         internal static bool ScrollToEnd(IntPtr window)
         {
+            return ScrollConversationEdge(window, true);
+        }
+
+        internal static bool ScrollConversationEdge(IntPtr window, bool end, Func<bool> current = null)
+        {
             var conversation = K4Scroll.OrcaConversation(window);
             object pattern;
             if (conversation == null || !conversation.TryGetCurrentPattern(ScrollPattern.Pattern, out pattern) ||
                 NativeMethods.GetForegroundWindow() != window) return false;
             var scroll = (ScrollPattern)pattern;
-            if (scroll.Current.VerticallyScrollable)
-                scroll.SetScrollPercent(ScrollPattern.NoScroll, 100);
+            if (!scroll.Current.VerticallyScrollable) return true;
+            double target = end ? 100 : 0;
+            // Long chats reflow as the renderer mounts older messages. Retry
+            // the absolute edge on this same control, never a global Home/End.
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                if (conversation.Current.IsOffscreen || NativeMethods.GetForegroundWindow() != window ||
+                    (current != null && !current())) return false;
+                scroll.SetScrollPercent(ScrollPattern.NoScroll, target);
+                if (current == null) return true;
+                Thread.Sleep(80);
+                if (Math.Abs(scroll.Current.VerticalScrollPercent - target) < 0.1) return true;
+            }
+            return false;
+        }
+
+        internal static bool OpenModelMenu(IntPtr window, Func<bool> valid)
+        {
+            if (!valid() || Window() != window) return false;
+            var root = AutomationElement.FromHandle(window);
+            if (root.FindFirst(TreeScope.Descendants, Kind(ControlType.Window)) != null) return false;
+            var menu = ClosedPicker(Selector(root));
+            if (menu == null || !valid()) return false;
+            menu.Expand();
             return true;
         }
 
@@ -66,52 +93,94 @@ namespace Cxt1024Bridge
             return (tab.Current.ClassName ?? "").Split(' ').Contains("bg-pill-active-bg") || Selected(tab);
         }
 
-        // UIA enumeration order need not follow the screen after dragging a tab.
-        internal static int AdjacentTabIndex(double[] centers, int active, bool right)
+        // One ordering for the keys, the chooser and the lamps, even after a drag.
+        internal static int[] TabOrder(double[] centers)
         {
-            if (centers == null || active < 0 || active >= centers.Length ||
-                centers.Any(x => double.IsNaN(x) || double.IsInfinity(x)) ||
-                centers.Distinct().Count() != centers.Length) return -1;
-            int next = -1;
-            for (int i = 0; i < centers.Length; i++)
-            {
-                if (right ? centers[i] <= centers[active] : centers[i] >= centers[active]) continue;
-                if (next < 0 || (right ? centers[i] < centers[next] : centers[i] > centers[next])) next = i;
-            }
-            return next;
+            if (centers == null || centers.Any(x => double.IsNaN(x) || double.IsInfinity(x)) ||
+                centers.Distinct().Count() != centers.Length) return new int[0];
+            return Enumerable.Range(0, centers.Length).OrderBy(i => centers[i]).ToArray();
+        }
+
+        internal static int OffsetTab(int count, int active, int delta)
+        {
+            if (active < 0 || active >= count) return -1;
+            return (int)Math.Max(0L, Math.Min(count - 1L, active + (long)delta));
         }
 
         // A nested close button marks a tab, but only its parent may be invoked.
         // Read each UIA name once. Several tabs can have the exact same title.
-        private static bool VisibleTab(AutomationElement button)
+        private static string TabTitle(AutomationElement button)
         {
-            if (button.Current.IsOffscreen) return false;
+            if (button.Current.IsOffscreen) return null;
             foreach (AutomationElement child in button.FindAll(TreeScope.Children, Kind(ControlType.Button)))
             {
                 string label = child.Current.Name ?? "";
-                if (CloseTabPrefixes.Any(prefix => label.StartsWith(prefix, StringComparison.Ordinal))) return true;
+                foreach (string prefix in CloseTabPrefixes)
+                    if (label.StartsWith(prefix, StringComparison.Ordinal)) return label.Substring(prefix.Length);
             }
-            return false;
+            return null;
         }
 
-        internal static bool AdjacentTab(IntPtr window, bool right, Func<bool> valid)
+        internal sealed class TabStrip
         {
-            if (!valid() || window != Window()) return false;
+            internal AutomationElement[] Tabs;
+            internal string[] Titles;
+            internal int Active;
+        }
+
+        internal static TabStrip ReadTabs(IntPtr window, bool lightsOnly = false)
+        {
+            if (window == IntPtr.Zero || window != Window()) return null;
             var root = AutomationElement.FromHandle(window);
-            if (root.FindFirst(TreeScope.Descendants, Kind(ControlType.Window)) != null) return false;
+            // Keep the lamps steady while a picker is open. Actions still
+            // require an unobstructed tab strip.
+            if (!lightsOnly && root.FindFirst(TreeScope.Descendants, Kind(ControlType.Window)) != null) return null;
             var anchors = root.FindAll(TreeScope.Descendants, Named(ControlType.Button, NewTabLabels));
-            if (anchors.Count != 1 || ClosedPicker(anchors[0]) == null) return false;
+            if (anchors.Count != 1 || (!lightsOnly && ClosedPicker(anchors[0]) == null)) return null;
             var bar = TreeWalker.ControlViewWalker.GetParent(anchors[0]);
-            if (bar == null || bar.Current.ControlType != ControlType.Group) return false;
+            if (bar == null || bar.Current.ControlType != ControlType.Group) return null;
             var tabs = bar.FindAll(TreeScope.Children, Kind(ControlType.Button))
-                .Cast<AutomationElement>().Where(VisibleTab).ToArray();
-            int active = Array.FindIndex(tabs, TabSelected);
-            if (active < 0 || Array.FindIndex(tabs, active + 1, TabSelected) >= 0) return false;
-            var bounds = tabs.Select(t => t.Current.BoundingRectangle).ToArray();
+                .Cast<AutomationElement>().Select(t => new { Element = t, Title = TabTitle(t) })
+                .Where(t => t.Title != null).ToArray();
+            int active = Array.FindIndex(tabs, t => TabSelected(t.Element));
+            if (active < 0 || Array.FindIndex(tabs, active + 1, t => TabSelected(t.Element)) >= 0) return null;
+            var bounds = tabs.Select(t => t.Element.Current.BoundingRectangle).ToArray();
             double y = bounds[active].Top + bounds[active].Height / 2;
-            if (bounds.Any(b => b.IsEmpty || b.Width <= 0 || b.Top >= y || b.Bottom <= y)) return false;
-            int next = AdjacentTabIndex(bounds.Select(b => b.Left + b.Width / 2).ToArray(), active, right);
-            if (next < 0 || !TabSelected(tabs[active]) || tabs[next].Current.IsOffscreen ||
+            if (bounds.Any(b => b.IsEmpty || b.Width <= 0 || b.Top >= y || b.Bottom <= y)) return null;
+            int[] order = TabOrder(bounds.Select(b => b.Left + b.Width / 2).ToArray());
+            if (order.Length == 0) return null;
+            return new TabStrip { Tabs = order.Select(i => tabs[i].Element).ToArray(),
+                Titles = order.Select(i => tabs[i].Title).ToArray(), Active = Array.IndexOf(order, active) };
+        }
+
+        internal static int[] TabLights(int count, int active)
+        {
+            var lights = new int[OrcaSlots.DigitCount];
+            if (active >= 0 && active < count)
+                for (int i = 0; i < lights.Length && i < count; i++) lights[i] = active == i ? 2 : 1;
+            return lights;
+        }
+
+        internal static int[] ReadTabLights()
+        {
+            var strip = ReadTabs(Window(), true);
+            return strip == null ? TabLights(0, -1) : TabLights(strip.Tabs.Length, strip.Active);
+        }
+
+        internal static bool AdjacentTab(IntPtr window, bool right, Func<bool> valid, int steps = 1)
+        {
+            if (!valid() || steps < 1) return false;
+            var strip = ReadTabs(window);
+            return strip != null && SelectTab(window, strip,
+                OffsetTab(strip.Tabs.Length, strip.Active, right ? steps : -steps), valid);
+        }
+
+        internal static bool SelectTab(IntPtr window, TabStrip strip, int next, Func<bool> valid)
+        {
+            if (strip == null || next < 0 || next >= strip.Tabs.Length || !valid()) return false;
+            var tabs = strip.Tabs;
+            if (next == strip.Active) return true;
+            if (!TabSelected(tabs[strip.Active]) || tabs[next].Current.IsOffscreen ||
                 !valid() || !Invoke(tabs[next], window)) return false;
 
             // Let the selection settle before the dispatcher takes another tap.

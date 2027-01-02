@@ -18,6 +18,33 @@ namespace Cxt1024Bridge
 
     internal sealed class LightingController : IDisposable
     {
+        // The 22E4's per-key presets persist across power cycles. Sample on the
+        // lighting worker and skip intermediate selections during a fast turn.
+        internal sealed class TabLightSampler
+        {
+            private long _nextRead;
+            private int[] _last, _stable;
+
+            internal int[] Sample(int layer, bool active, long now, Func<int[]> read)
+            {
+                if (!SessionSource.Orca || layer != 2 || !active)
+                {
+                    _last = _stable = null;
+                    _nextRead = 0;
+                    return null;
+                }
+                if (now < _nextRead) return _stable;
+                _nextRead = now + 500;
+                int[] tabs;
+                try { tabs = read(); }
+                catch (Exception) { tabs = null; } // Transient UIA errors are not HID failures.
+                if (tabs == null || tabs.Length != OrcaSlots.DigitCount) tabs = new int[OrcaSlots.DigitCount];
+                if (_stable == null || _last.SequenceEqual(tabs)) _stable = tabs;
+                _last = tabs;
+                return _stable;
+            }
+        }
+
         internal const uint IdleLightsOffMilliseconds = 40u * 60u * 1000u;
         private readonly object _gate = new object();
         private readonly AutoResetEvent _changed = new AutoResetEvent(false);
@@ -169,6 +196,7 @@ namespace Cxt1024Bridge
             long lastSuccess = 0;
             var clock = Stopwatch.StartNew();
             var pro = new ProLightingWorker();
+            var tabLights = new TabLightSampler();
             long retryAfter = 0;
             while (true)
             {
@@ -227,6 +255,13 @@ namespace Cxt1024Bridge
                         if (!sampled && cycleStarted < 6000) continue;
                         if (device.Is22Config)
                         {
+                            // UI Automation can wait on the renderer. Never hold
+                            // either the HID or input state lock during a scan.
+                            _phase = "tab-lights";
+                            int[] tabs = tabLights.Sample(layer, !idle && Pro22Input.Attached,
+                                cycleStarted, OrcaDesktop.ReadTabLights);
+                            lock (_gate) if (_layer != layer || _stopping) continue;
+                            _phase = "hid-exchange";
                             lock (Pro22Layout.DeviceGate)
                             {
                                 if (!Pro22Input.Attached)
@@ -239,7 +274,7 @@ namespace Cxt1024Bridge
                                     continue;
                                 }
                                 pro.Update(device, cycleStarted, ProLighting.Colors22(taskStates, taskPresent,
-                                    terminalStates, terminalPresent, _numeric), idle, layer, InterruptPulse);
+                                    terminalStates, terminalPresent, _numeric, tabs), idle, layer, InterruptPulse);
                             }
                         }
                         else

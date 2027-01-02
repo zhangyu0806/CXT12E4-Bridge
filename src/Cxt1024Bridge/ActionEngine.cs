@@ -118,6 +118,11 @@ namespace Cxt1024Bridge
 
         internal void DeviceEncoder(string device, int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration)
         {
+            bool workspaceDial = IsWorkspaceDial(device, layer, encoder);
+            // While the Bridge's own tab list is focused, K1 controls that list.
+            // It must never fall through to the application behind the panel.
+            if (workspaceDial && WorkspaceChooserInput != null &&
+                WorkspaceChooserInput(expectedForeground, expectedGeneration, gesture)) return;
             if (Profiles != null)
             {
                 int g = gesture == EncoderGesture.CounterClockwise ? 0 : gesture == EncoderGesture.Press ? 1 : 2;
@@ -128,6 +133,11 @@ namespace Cxt1024Bridge
                     NamedAction(mapped, layer, expectedForeground, expectedGeneration, WindowsControllerClock.Now, device);
                     return;
                 }
+            }
+            if (workspaceDial)
+            {
+                WorkspaceDial(gesture, expectedForeground, expectedGeneration, WindowsControllerClock.Now + 0.75);
+                return;
             }
             // Only an unmapped physical turn may follow the pointer independently
             // of focus. Presses, named actions and all other encoders keep the

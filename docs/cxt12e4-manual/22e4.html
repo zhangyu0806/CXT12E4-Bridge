@@ -71,13 +71,14 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 </nav>
 </header>
 <div class="head"><div><h1>22E4 Pro 键位图</h1><p>左两列看会话，数字 1–9 看 Codex。NUM 白灯为工作模式，紫灯为数字模式。空白键始终是回车。</p></div><span class="pill">USB · 原厂 v2.0.3 · Windows</span></div>
-<p class="mapping-note" id="orcaNote" hidden>Orca 前台自动进入 L1，短按 ALT 查看对话编号。手动切入 L2 后改按 K1 查看编号。空位亮白灯，连续 40 分钟无键鼠输入时全部熄灯，再次操作即恢复。切换网页预览不会改变本机设置。<br>在 22E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，为左侧八个位置选择 Bot，再点「保存并生效」。前六位与 12E4 Pro 共用。</p>
+<p class="mapping-note" id="orcaNote" hidden>Orca 前台自动进入 L1，短按 ALT 查看对话编号。在 Orca 窗口工作模式下按 FN + ＊ 切到 L2 工作区，再按一次回到自动 L1。离开该窗口恢复自动切层。也可以从 Bridge 托盘手动选层。连续 40 分钟无键鼠输入时全部熄灯，再次操作即恢复。切换网页预览不会改变本机设置。<br>在 22E4 Pro 设置页点「<a href="shortcuts.html#orca-bot-order">Orca Bot 排序…</a>」，为左侧八个位置选择 Bot，再点「保存并生效」。前六位与 12E4 Pro 共用。</p>
 <nav class="layers" id="layers" aria-label="应用层"></nav>
 <section class="card">
 <div class="titleline"><h2 id="layerTitle">L1 · Codex</h2><div class="mode" aria-label="模式预览"><button id="work">工作模式</button><button id="num">NUM 数字模式</button></div></div>
 <div class="preview"><div class="board" id="board" aria-label="22 个按键和四个旋钮"></div>
 <aside class="detail" id="detail" aria-live="polite"></aside></div>
 <div class="legend" id="legend"></div>
+<p class="note" id="tabPreview" hidden>L2 示例中有 6 个可见标签。工作模式下点 1–6 可预览青灯跟随选中位置，7、8、9 和 0 为空位。键盘工作模式下长按数字仍按全局编号打开普通对话。</p>
 <p class="note">灯色为示例，当前层按专属颜色双闪。点键帽查看短按、长按和组合功能。点 NUM 预览另一种模式，网页不会修改设备或读取聊天。</p>
 </section>
 <div class="grid2">
@@ -102,7 +103,10 @@ summary{cursor:pointer;font-weight:700;font-size:17px}footer{color:var(--muted);
 <p class="note"><strong>Claude 和其他模型</strong>　旋转 K1 只调当前模型的推理滑块。按 K1 选最高档，按 K2 选 High，缺少该档时选较低的常规档。只有 Fast 开关可用时才调整速度。</p>
 <p class="note">快速旋转 K1、K2 时合并连续步数。没有可操作的推理滑块或无法核实结果时，Bridge 会提示。调档不会切换服务商，权限提示需本人确认。</p>
 </div>
-<p class="note" id="orcaNav" hidden>在 Bridge 托盘菜单手动切到 L2，快速旋转 K1 可连续切换普通对话。K2 负责浏览历史和搜索。左侧短按恢复导航动作，SCR 是 PixPin 贴图，HOM 是 Home。</p>
+<div id="orcaNav" hidden>
+<p class="note"><strong>K1 切标签</strong>　按当前标签栏的屏幕顺序左右切换，同名标签也能切，首尾不循环。按下 K1 打开可见标签列表，转动选行，再按确认，Esc 取消。</p>
+<p class="note"><strong>K2 浏览历史</strong>　逆时针返回，顺时针前进。按下打开 Orca「跳转到…」全局搜索。</p>
+</div>
 <div id="orcaChatArea" hidden>
 <p class="note"><strong>K4 滚动对话</strong>　顺时针向下，逆时针向上，按下滚到底部。单格约移动对话区可见高度的 2%。快速同向连转，前五格依次为 1、2、4、7、10 倍，最快每格约五分之一屏。中慢速连转不会累积到最高倍。反向、停转约 180 毫秒或按下 K4 后，下一格恢复原速。</p>
 <p class="note">K3 旋转前先聚焦聊天输入框。K4 需要唯一可见且可测量的对话区，拆分后若无法确定目标，请先回到单个对话区。</p>
@@ -154,15 +158,21 @@ const tmux = ['','已查看或空闲','运行','完成未读','无任务或会�
 const get = id => document.getElementById(id);
 const param = new URLSearchParams(location.search);
 const orcaMode=param.get('source')!=='tmux', sessionLabel=orcaMode?'Bot':'tmux';
+const tabPalette={'当前标签':'#00ffff','其他标签':'#ffffff','空位熄灯':'#151c24'};
+const previewTabs=6;
+let activeTab=3;
 if(orcaMode){
   palette['无任务或会话']='#ffffff';
   const p=profiles.find(p=>p.n===1), nav=profiles.find(p=>p.n===2);
   p.name='Orca 对话';
-  nav.name='Orca 导航';
+  nav.name='Orca 工作区';
   samples.push('等待操作','运行','已查看或空闲','完成未读','无任务或会话','已查看或空闲','运行','无任务或会话','完成未读');
-  p.keys=nav.keys=[7,8,9,'切换侧边栏',4,5,6,'切换右侧边栏',1,2,3,10].map(x=>
+  const right=[7,8,9,'切换侧边栏',4,5,6,'切换右侧边栏',1,2,3,10];
+  p.keys=right.map(x=>
     typeof x==='number'?['Orca 对话 '+x,'打开编号 '+String(x).padStart(2,'0')+' 的 Orca 聊天。350 毫秒内双击同一键，核对目标后聚焦输入框。']:[x,x]);
-  nav.enc=[['K1 · 左上','上一个对话','对话列表','下一个对话'],['K2 · 右上','返回','搜索工作区','前进'],
+  nav.keys=right.map(x=>typeof x==='number'?
+    ['标签 '+x,'按从左到右的顺序切到当前标签栏中第 '+x+' 个可见标签。同名也能切，空位无动作。']:[x,x]);
+  nav.enc=[['K1 · 左上','左侧标签','标签列表','右侧标签'],['K2 · 右上','返回','全局搜索','前进'],
     ['K3 · 中间','聚焦后向左移一词','聚焦输入框','聚焦后向右移一词'],['K4 · 下方','加速向上滚动','滚到对话底部','加速向下滚动']];
   p.enc=[['K1 · 左上','降低推理强度','最高推理（支持时 Fast）','提高推理强度'],['K2 · 右上','上一个对话','高推理（支持时标准速度）','下一个对话'],...nav.enc.slice(2)];
 }
@@ -182,9 +192,15 @@ function keyInfo(i,profile,num) {
     if(!num && l===1 && s===5) {name='右栏 ChatGPT';info='在右侧分栏打开 ChatGPT 网页，左边保留当前任务。';}
     if(!num && l===1 && s===6) {name='右分栏';info='Ctrl + Shift + B · 显示或隐藏右侧分栏，与 ／ 相同。';}
     if(!num && l===1 && s===7) {name='左侧栏';info='Ctrl + Shift + S · 显示或隐藏左侧任务栏，与 ＊ 相同。';}
-    if(orcaMode && !num && l===1 && s>=3 && s<=7) {
-      name=['新建对话','拆分标签页','左侧标签','右侧标签','对话列表'][s-3];
-      info=['与 FN + 0 相同。新版从新标签页菜单选择当前智能体，新建对话。','优先向右拆分当前标签页，仅提供向下拆分时向下。','切到左侧相邻的可见标签。到最左侧时停住。','切到右侧相邻的可见标签。到最右侧时停住。','打开 Orca 对话列表，查看对话编号。'][s-3];
+    if(orcaMode && !num && (l===1 || l===2) && s>=3 && s<=7) {
+      const actions=[
+        l===1?['新建对话','与 FN + 0 相同。新版从新标签页菜单选择当前智能体，新建对话。']:['对话顶部','滚到当前对话顶部。'],
+        l===1?['拆分标签页','优先向右拆分当前标签页，仅提供向下拆分时向下。']:['对话底部','滚到当前对话底部。'],
+        ['左侧标签','切到左侧相邻的可见标签。到最左侧时停住。'],
+        ['右侧标签','切到右侧相邻的可见标签。到最右侧时停住。'],
+        l===1?['对话列表','打开 Orca 对话列表，查看对话编号。']:['模型菜单','打开当前对话的模型菜单。']
+      ];
+      [name,info]=actions[s-3];
     }
     badge=sessionLabel+' 0'+s;
     hold=(orcaMode?'长按 650 毫秒打开 ':'长按 650 毫秒切入并确认 ')+badge;
@@ -193,15 +209,22 @@ function keyInfo(i,profile,num) {
     if(orcaMode && s===8) {
       hold='';
       info=num?'短按输入小数点，长按无动作。':'显示 Bot 08 的状态。单独按 FN 无动作，按住时可随时搭配其他键。';
-      if(!num) chord='FN + ／ 打开 Bot 08';
+      if(!num) chord=(l===1 || l===2 ? 'FN + ＊ 切换 L1 对话和 L2 工作区。' : '')+'FN + ／ 打开 Bot 08';
     } else if(!num && s===8) chord='先按住 FN，再于 650 毫秒内按目标键。';
   } else {
+    if(orcaMode && !num && i===4 && (l===1 || l===2)) chord='FN + ＊ 切换 L1 对话和 L2 工作区';
     if(orcaMode && !num && i===5) chord='FN + ／ 打开 Bot 08';
     if (d>0 || (orcaMode && d===0)) {
       const slot=d===0?10:d;
-      badge=orcaMode?'Orca '+String(slot).padStart(2,'0'):'Codex '+d; lamp=samples[slot];
+      const chat='Orca '+String(slot).padStart(2,'0');
+      badge=orcaMode?chat:'Codex '+d;
+      lamp=samples[slot];
+      if(orcaMode && l===2) {
+        lamp=slot>previewTabs?'空位熄灯':slot===activeTab?'当前标签':'其他标签';
+        badge=lamp;
+      }
       if (!num) {
-        hold='长按 650 毫秒打开并聚焦 '+(orcaMode?badge:'Codex 任务 '+d);
+        hold='长按 650 毫秒打开并聚焦 '+(orcaMode?chat:'Codex 任务 '+d);
         if(d>0) chord='FN + '+d+' 切到任务栏第 '+d+' 位';
         else if(l===1 || l===2) chord='FN + 0 新建 Orca 对话';
       }
@@ -216,8 +239,12 @@ function keyInfo(i,profile,num) {
   }
   return {name,info,hold,chord,lamp,badge};
 }
-function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(palette[state]||'#ffffff')+'"></i>';}
+function led(state) {return '<i class="dot" aria-hidden="true" style="--led:'+(tabPalette[state]||palette[state]||'#ffffff')+'"></i>';}
 function render(){
+  const workspace=orcaMode && layer.n===2;
+  get('tabPreview').hidden=!workspace;
+  const colors=workspace?{...tabPalette,...palette}:palette;
+  get('legend').innerHTML=Object.keys(colors).map(label=>'<span>'+led(label)+label+'</span>').join('');
   get('layerTitle').textContent='L'+layer.n+' · '+layer.name;
   get('dialLayer').textContent=get('layerTitle').textContent;
   get('browserDials').hidden=layer.n!==8;
@@ -257,18 +284,20 @@ get(orcaMode?'orcaLink':'legacyLink').setAttribute('aria-current','true');
 if(orcaMode){
   get('orcaNote').hidden=false;
   get('orcaSetup').hidden=false;
-  document.querySelector('.head p').textContent='右侧 1–9、0 显示 Orca 对话 01–10，左侧两列按行显示 Bot 01–08。FN 灯显示 Bot 08，按 FN + ／ 打开。NUM 白灯为工作模式，紫灯为数字模式。';
+  document.querySelector('.head p').textContent='右侧 1–9、0 在 L1 显示对话 01–10，在 L2 显示可见标签 1–10。左侧两列按行显示 Bot 01–08，按 FN + ／ 打开 Bot 08。NUM 白灯为工作模式，紫灯为数字模式。';
   document.querySelector('details.card p:not(#orcaSetup)').hidden=true;
   for(const item of document.querySelectorAll('li')){
     if(item.textContent.startsWith('tmux 按会话名')) item.textContent='左侧两列显示 Bot 01–08 的主对话状态。工作和数字模式均可长按 650 毫秒打开 Bot 01–07 的已有主对话。FN 单独长按无动作。';
-    else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。';
+    else if(item.textContent.startsWith('先按 FN')) item.textContent='按住 FN 后可以随时按目标键，单独长按或松开均无动作。前台为 Orca 时，FN + ＊ 切换 L1 对话和 L2 工作区。';
     else if(item.textContent.startsWith('单独长按 FN')) item.textContent='FN + ／ 打开 Bot 08。Orca L1 和 L2 中用 FN + 0 新建对话，新版从新标签页菜单选择当前智能体。';
     else if(item.textContent.startsWith('＊、／、0、回车')) item.textContent='＊、／ 和回车为白色。NUM 白灯为工作模式，紫灯时数字键仅输入数字。系统 Num Lock 不受影响。';
-    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 新建对话，与 FN + 0 相同。PGD 拆分标签页（优先向右，仅有向下时向下），ALT 打开对话列表。＊ 和 ／ 分别开关左、右侧栏。HOM 向左、PGU 向右，按屏幕顺序切换当前标签栏中相邻的可见标签。同名标签也能切，首尾不循环。无法确定当前标签栏或选中的标签时不切换。K2 按编号切换对话。';
-    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='普通对话和 Bot 分开编号。L1 或 L2 短按数字切入。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。侧栏没有对话行时，可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。';
-    else if(item.textContent.startsWith('Codex 运行')) item.textContent='22 个键默认亮白灯，空位、空闲和已读都为白色。蓝色运行、黄色等待、绿色新完成或未读、红色错误。连续 40 分钟无键鼠输入时自动熄灭全部灯光，再次操作键盘或鼠标后恢复白色背光和当前对话状态。';
-    else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 和 10 个普通对话的状态。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
-    else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端','粉色 · Orca 导航');
+    else if(item.textContent.startsWith('Codex 层短按')) item.textContent='Orca L1 短按 END 新建对话，与 FN + 0 相同。PGD 拆分标签页（优先向右，仅有向下时向下），ALT 打开对话列表，K2 按编号切换对话。L2 短按 END 到对话顶部，PGD 到底部，ALT 打开模型菜单。两层都可用 ＊ 和 ／ 开关左右侧栏，HOM 向左、PGU 向右切相邻可见标签。首尾不循环，无法确定当前标签栏或选中的标签时不切换。';
+    else if(item.textContent.startsWith('Codex 工作模式')) item.textContent='工作模式下短按 PRT 调用 PixPin 截图。L1 短按 SCR 在当前焦点粘贴，不自动发送。L2 短按 SCR 使用 PixPin 贴图。';
+    else if(item.textContent.startsWith('启用层号提示后')) item.textContent='启用层号提示后，对应当前层的数字约每 1.5 秒连闪两下，再恢复底色。数字模式同样提示层号。';
+    else if(item.textContent.startsWith('Codex 按稳定')) item.textContent='L1 短按数字切换普通对话。L2 短按 1–9、0 按从左到右的顺序切到第 1–10 个可见标签，空位无动作。工作模式下任意层长按数字 650 毫秒切回 Orca，核对对话后聚焦输入框。侧栏没有对话行时，可按本机 Git 工作区切换仅有一个会话且标题唯一的对话。普通文件夹或被筛选隐藏的对话，可用「跳转到…」匹配唯一的已打开标签页，保留原筛选。若无法确认，请展开「对话」列表并检查重名项。';
+    else if(item.textContent.startsWith('Codex 运行')) item.textContent='普通对话和 Bot 灯用蓝色表示运行、黄色表示等待、绿色表示新完成或未读、红色表示错误，空位、空闲和已读均为白色。L2 数字灯显示可见标签，当前为青色、其他为白色、空位熄灭。启用层号提示时，数字 2 仍会双闪。';
+    else if(item.textContent.startsWith('Bridge 运行在 Windows 本机')) item.textContent='Bridge 在 Windows 本机显示 8 个 Bot 的状态。数字灯在 L1 显示普通对话状态，在 L2 显示可见标签。灯光停在最后一帧时检查托盘 Bridge 及原厂软件是否仍打开。';
+    else if(item.textContent.includes('Codex')) item.textContent=item.textContent.replace('Codex','Orca').replace('粉色 · 终端','粉色 · Orca 工作区');
     else if(item.textContent.includes('tmux')||item.textContent.includes('粉色 · 终端')) item.textContent=item.textContent.replaceAll('tmux','Orca').replace('粉色 · 终端','粉色 · Orca');
   }
 }
@@ -280,13 +309,18 @@ for(const profile of profiles){
 }
 for(let i=1;i<=22;i++){
   const b=document.createElement('button');b.className='cap';b.id='k'+i;
-  b.onclick=()=>{selected=i;if(i===3)numeric=!numeric;update();};
+  b.onclick=()=>{
+    selected=i;
+    if(i===3) numeric=!numeric;
+    const digit=Number(caps[i]);
+    if(orcaMode && layer.n===2 && !numeric && digit>0 && digit<=previewTabs) activeTab=digit;
+    update();
+  };
   get('board').append(b);
 }
 const knobs=document.createElement('div');knobs.className='knobs';
 knobs.innerHTML=[1,2,3,4].map(n=>'<a href="#knobs" aria-label="查看旋钮 K'+n+'">K'+n+'</a>').join('');
 get('board').append(knobs);
-get('legend').innerHTML=Object.keys(palette).map(label=>'<span>'+led(label)+label+'</span>').join('');
 get('num').onclick=()=>{numeric=true;update();};
 get('work').onclick=()=>{numeric=false;update();};
 render();

@@ -29,6 +29,70 @@ namespace Cxt1024Bridge
                 colors.SequenceEqual(device.Slot.Skip(17).Take(66)), "22E4 input restores white and status lights");
         }
 
+        private static void VerifyTabLights()
+        {
+            var sampler = new LightingController.TabLightSampler();
+            int reads = 0;
+            int[] tabs = { 1, 2, 1, 0, 0, 0, 0, 0, 0, 1 };
+            Func<int[]> read = delegate { reads++; return (int[])tabs.Clone(); };
+            Check(sampler.Sample(2, true, 0, read) == null && reads == 0, "tmux does not read Orca tabs");
+            SessionSource.ForTest(true);
+            try
+            {
+                Check(sampler.Sample(1, true, 0, read) == null && sampler.Sample(2, false, 0, read) == null &&
+                    reads == 0, "no tab scans on L1 or during idle");
+                var initial = sampler.Sample(2, true, 0, read);
+                Check(initial.SequenceEqual(tabs) && sampler.Sample(2, true, 499, read) == initial && reads == 1,
+                    "L2 entry reads immediately and coalesces notifications");
+                var tasks = Enumerable.Repeat(AiTaskState.Thinking, 10).ToArray();
+                var bots = Enumerable.Repeat(AiTaskState.WaitingForInput, 8).ToArray();
+                var present = Enumerable.Repeat(true, 10).ToArray();
+                var online = Enumerable.Repeat(true, 8).ToArray();
+                var digits = new[] { 18, 19, 20, 13, 14, 15, 8, 9, 10, 21 }; // 1..9, 0
+                var cyan = new byte[] { 128, 255, 255 };
+                foreach (bool numeric in new[] { false, true })
+                {
+                    var original = ProLighting.Colors22(tasks, present, bots, online, numeric);
+                    var frame = ProLighting.Colors22(tasks, present, bots, online, numeric, initial);
+                    for (int key = 1; key <= 22; key++)
+                    {
+                        int index = Array.IndexOf(digits, key), pos = 3 * ProLighting.Led22(key);
+                        var expected = index < 0 ? original.Skip(pos).Take(3).ToArray() :
+                            initial[index] == 2 ? cyan : initial[index] == 1 ? new byte[] { 0, 0, 255 } : new byte[3];
+                        Check(frame.Skip(pos).Take(3).SequenceEqual(expected), "L2 tabs preserve other lights " + key);
+                    }
+                }
+                var colors = ProLighting.Colors22(tasks, present, bots, online, true, initial);
+                VerifyIdle22(colors);
+                var device = new Device { Large = true };
+                Encoding.ASCII.GetBytes("CXT 22E4 Bridge").CopyTo(device.Slot, 0);
+                var lights = new ProLighting(device.Exchange, true);
+                bool changed;
+                Check(lights.Sync(colors, false, false, out changed) && changed, "tab frame verified");
+                device.Pulse = (byte[])device.Slot.Clone();
+                Encoding.ASCII.GetBytes("CXT 22E4 Pulse".PadRight(16,'\0')).CopyTo(device.Pulse, 0);
+                for (int n = 0; n < 2; n++)
+                    Check(lights.Pulse22(2, colors, delegate { return false; }) && device.Active == 58 &&
+                        device.Pulse.Skip(17 + 3 * ProLighting.Led22(19)).Take(3).SequenceEqual(new byte[] { 128, 255, 112 }),
+                        "L2 pulse dims the selected second tab without losing cyan");
+                Check(device.Writes == 4 && device.PulseWrites == 4 && device.Switches == 8, "no rewrites per pulse");
+
+                tabs[1] = 1; tabs[2] = 2;
+                Check(sampler.Sample(2, true, 500, read) == initial, "hold transient tab change");
+                tabs[2] = 1; tabs[9] = 2;
+                Check(sampler.Sample(2, true, 1000, read) == initial, "skip intermediate tab frame");
+                var stable = sampler.Sample(2, true, 1500, read);
+                Check(stable.SequenceEqual(tabs) && ProLighting.Colors22(tasks, present, bots, online, false, stable)
+                    .Skip(3 * ProLighting.Led22(21)).Take(3).SequenceEqual(cyan), "selected tenth tab lights zero");
+                Check(sampler.Sample(2, true, 2000, delegate { throw new InvalidOperationException(); }) == stable &&
+                    sampler.Sample(2, true, 2500, () => null).All(x => x == 0), "UIA outage clears stale positions");
+                Check(sampler.Sample(1, true, 2501, read) == null && sampler.Sample(2, true, 2502, read).SequenceEqual(tabs),
+                    "leaving L2 clears cached tab selection");
+            }
+            finally { SessionSource.ForTest(false); }
+            Console.WriteLine("PASS: 22E4 Orca L2 tab positions, selection, coalescing, NUM, idle and pulse.");
+        }
+
         // Mirrors the Pro's wire format, including the device-generated trailer.
         private sealed class Device
         {
@@ -240,6 +304,7 @@ namespace Cxt1024Bridge
             large.Bound = true;
             large.WrongFirmware = true;
             Check(!largeAdapter.Pulse22(1,frame,delegate { return false; }), "stock v2.0.3 only");
+            VerifyTabLights();
             Console.WriteLine("PASS: 12E4 and 22E4 Pro lighting, both banks, readback and write guards.");
             Console.WriteLine("PASS: 22E4 original eight colors, 40 double pulses, active mode recovery and preset isolation.");
         }

@@ -31,6 +31,10 @@ namespace Cxt1024Bridge
         internal static readonly string[] LeftKeys = { "PRT","SCR","END","PGD","HOM","PGU","ALT" };
         private static readonly string[] LeftNavigation = { "PixPin 截图","PixPin 贴图","End","向下翻页","Home","向上翻页","上个窗口" };
         private static readonly string[] LeftOrca = { "PixPin 截图","直接粘贴","新建对话","拆分标签页","左侧标签","右侧标签","对话列表" };
+        private static readonly string[] WorkspaceLeft = { "PixPin 截图","PixPin 贴图","对话顶部","对话底部","左侧标签","右侧标签","模型菜单" };
+        private static readonly string[] WorkspaceButtons = { "标签 7","标签 8","标签 9","切换侧边栏","标签 4","标签 5","标签 6","切换右侧边栏","标签 1","标签 2","标签 3","标签 10" };
+        private static readonly string[] WorkspaceEncoders = { "左侧标签","标签列表","右侧标签","返回","全局搜索","前进",
+            "光标前移一词","聚焦输入框","光标后移一词","加速向上滚动","滚到底部","加速向下滚动" };
         private static readonly string[] LeftCodex = { "PixPin 截图","直接粘贴","分叉任务","侧边聊天","右栏 ChatGPT","右侧分栏","左侧栏" };
         private static readonly string[] RightCodex = { "任务 7","任务 8","任务 9","左侧栏","任务 4","任务 5","任务 6","右侧分栏","任务 1","任务 2","任务 3","新建聊天" };
         private static readonly string[] Buttons = { "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb", "l3", "r3" };
@@ -159,11 +163,14 @@ namespace Cxt1024Bridge
                 Add(result, "tmux.pane.up", "上方 pane"); Add(result, "tmux.pane.down", "下方 pane"); Add(result, "tmux.pane.left", "左方 pane"); Add(result, "tmux.pane.right", "右方 pane");
                 Add(result, "tmux.session.previous", "上一个已有 session"); Add(result, "tmux.session.next", "下一个已有 session");
             }
-            var buttons = orca ? ActionEngine.OrcaButtons : device == "pro22" && layer == 1 ? RightCodex : ButtonLabels[layer];
-            var encoders = orca ? (layer == 1 ? ActionEngine.OrcaMainEncoders : ActionEngine.OrcaEncoders) : EncoderLabels[layer];
+            bool workspace = device == "pro22" && orca && layer == 2;
+            var buttons = workspace ? WorkspaceButtons : orca ? ActionEngine.OrcaButtons :
+                device == "pro22" && layer == 1 ? RightCodex : ButtonLabels[layer];
+            var encoders = workspace ? WorkspaceEncoders : orca ?
+                (layer == 1 ? ActionEngine.OrcaMainEncoders : ActionEngine.OrcaEncoders) : EncoderLabels[layer];
             if (device == "pro22")
             {
-                var labels = layer != 1 ? LeftNavigation : orca ? LeftOrca : LeftCodex;
+                var labels = workspace ? WorkspaceLeft : layer != 1 ? LeftNavigation : orca ? LeftOrca : LeftCodex;
                 for (int i = 0; i < LeftKeys.Length; i++) Add(result, "left." + (i+1), LeftKeys[i] + " · " + labels[i]);
             }
             for (int i = 1; i <= 12; i++) Add(result, "button." + i,

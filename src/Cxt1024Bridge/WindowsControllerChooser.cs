@@ -8,6 +8,7 @@ namespace Cxt1024Bridge
     internal sealed class WindowsChooserRecord
     {
         internal string Kind, Id, Title, CompletionRevision;
+        internal int TabIndex;
         internal AiTaskState State;
         public override string ToString() { return Title; }
     }
@@ -21,17 +22,25 @@ namespace Cxt1024Bridge
         private readonly ListBox _rows = new ListBox();
         private readonly Label _empty = new Label();
         private bool _selected;
+        private readonly int _activeTab;
         internal event Action<WindowsChooserRecord> Selected;
 
         internal WindowsControllerChooser(List<WindowsChooserRecord> tasks,
-            List<WindowsChooserRecord> terminals, int layer)
+            List<WindowsChooserRecord> terminals, int layer, int activeTab = -1)
         {
+            _activeTab = activeTab;
             _records = SessionSource.Orca ? new[] { terminals } : new[] { tasks, terminals };
             Text = "Bridge · 任务与会话";
             BridgeUi.SizeWindow(this, 700, 525, 580, 380);
             TopMost = true; KeyPreview = true;
             _group.DropDownStyle = ComboBoxStyle.DropDownList;
-            if (SessionSource.Orca)
+            if (activeTab >= 0)
+            {
+                Text = "Bridge · Orca 工作区";
+                _group.Items.Add("当前标签栏  ·  从左到右");
+                _group.Enabled = false;
+            }
+            else if (SessionSource.Orca)
             {
                 Text = "Bridge · Orca 对话";
                 _group.Items.Add(KeyboardModels.GuideDevice(false) == "pro12"
@@ -55,6 +64,7 @@ namespace Cxt1024Bridge
             BridgeUi.Bounds(hint, 18, 479, 664, 32); hint.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(hint);
             if (SessionSource.Orca) hint.Text = "↑ ↓ 选择    A / Enter 打开对话    B / Esc 返回";
+            if (activeTab >= 0) hint.Text = "转动 K1 或按 ↑ ↓ 选择    按下 K1 或 Enter 打开    Esc 取消";
             _group.SelectedIndex = !SessionSource.Orca && layer == 2 ? 1 : 0;
             KeyDown += delegate(object sender, KeyEventArgs e)
             {
@@ -85,12 +95,13 @@ namespace Cxt1024Bridge
             _rows.Items.Clear();
             foreach (WindowsChooserRecord record in _records[Math.Max(0, _group.SelectedIndex)]) _rows.Items.Add(record);
             _empty.Visible = _rows.Items.Count == 0;
-            if (_rows.Items.Count > 0) _rows.SelectedIndex = 0;
+            if (_rows.Items.Count > 0) _rows.SelectedIndex = _activeTab >= 0 ? _activeTab : 0;
         }
         private void MoveSelection(int delta)
         {
             int count = _rows.Items.Count; if (count == 0) return;
-            _rows.SelectedIndex = (Math.Max(0, _rows.SelectedIndex) + delta + count) % count;
+            _rows.SelectedIndex = _activeTab >= 0 ? OrcaDesktop.OffsetTab(count, _rows.SelectedIndex, delta) :
+                (Math.Max(0, _rows.SelectedIndex) + delta + count) % count;
         }
         private void Confirm()
         {
@@ -103,6 +114,14 @@ namespace Cxt1024Bridge
         {
             e.DrawBackground(); if (e.Index < 0) return;
             var record = (WindowsChooserRecord)_rows.Items[e.Index];
+            if (_activeTab >= 0)
+            {
+                TextRenderer.DrawText(e.Graphics, record.Title + (e.Index == _activeTab ? "    · 当前" : ""),
+                    Font, Rectangle.Inflate(e.Bounds, -BridgeUi.Px(12), 0), e.ForeColor,
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+                e.DrawFocusRectangle();
+                return;
+            }
             Color color = record.State == AiTaskState.Thinking ? Color.RoyalBlue :
                 record.State == AiTaskState.Completed ? Color.ForestGreen :
                 record.State == AiTaskState.WaitingForInput ? Color.DarkOrange :

@@ -33,7 +33,9 @@ namespace Cxt1024Bridge
                 int slot = OrcaKeySlot(device, number, false);
                 if (slot > 0)
                 {
-                    QueueOrcaTap(slot, window, generation, received);
+                    if (device == "pro22" && layer == 2)
+                        QueueWorkspaceTab(slot, window, generation, received);
+                    else QueueOrcaTap(slot, window, generation, received);
                     return;
                 }
             }
@@ -42,8 +44,11 @@ namespace Cxt1024Bridge
                 int.TryParse(parts[2], out gesture) && gesture >= 0 && gesture <= 2)
             {
                 if (gesture != 1 && age > 0.25) return;
-                EncoderDefault(layer, number, gesture == 0 ? EncoderGesture.CounterClockwise :
-                    gesture == 1 ? EncoderGesture.Press : EncoderGesture.Clockwise, window, generation, received + (gesture == 1 ? 0.5 : 0.25));
+                var turn = gesture == 0 ? EncoderGesture.CounterClockwise :
+                    gesture == 1 ? EncoderGesture.Press : EncoderGesture.Clockwise;
+                double deadline = received + (gesture == 1 ? 0.5 : 0.25);
+                if (IsWorkspaceDial(device, layer, number)) WorkspaceDial(turn, window, generation, deadline);
+                else EncoderDefault(layer, number, turn, window, generation, deadline);
                 return;
             }
             EnqueueForContext(window, generation, delegate

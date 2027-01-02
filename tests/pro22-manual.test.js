@@ -49,6 +49,13 @@ assert.equal(orcaPalette['已查看或空闲'],orcaPalette['无任务或会话']
 const orca=reference.orca;
 assert.deepEqual(orca.digits,[...'1234567890']);
 assert.equal(orca.doubleTapMs,350);
+const tabPalette=vm.runInNewContext(js.split('function led(')[0]+'tabPalette',
+  {URLSearchParams,location:{search:'?source=orca&layer=2'}});
+assert.equal(tabPalette['当前标签'],'#00ffff');
+assert.equal(tabPalette['其他标签'],'#ffffff');
+assert.equal(tabPalette['空位熄灯'],'#151c24');
+assert.deepEqual(orca.layers[2].digitLights,{active:'青色',other:'白色',empty:'熄灭'});
+assert.match(page,/id="orcaNav"[\s\S]+?转动选行，再按确认，Esc 取消[\s\S]+?跳转到…/);
 const scroll=orca.sharedL1L2.K4Scroll;
 const chatNote=page.match(/<div id="orcaChatArea" hidden>([\s\S]+?)<\/div>/)[1];
 assert.deepEqual(scroll,{target:'singleVisibleConversation',viewportPercentPerDetent:2,
@@ -62,10 +69,11 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     'JSON.stringify({keys:[false,true].map(num=>caps.slice(1).map((_,i)=>keyInfo(i+1,layer,num))),enc:layer.enc})',
     {URLSearchParams,location:{search:'?source=orca&layer='+layer}}));
   assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
-  assert.equal(orcaKeys[5].name,layer===1?'新建对话':'End');
-  assert.equal(orcaNum[5].name,'=');
+  assert.deepEqual([orcaKeys[5].name,orcaKeys[6].name],
+    layer===1?['新建对话','拆分标签页']:layer===2?['对话顶部','对话底部']:['End','向下翻页']);
+  assert.deepEqual([orcaNum[5].name,orcaNum[6].name],['=','Tab']);
   assert.deepEqual([10,11,15].map(i=>orcaKeys[i].name),
-    layer===1?['左侧标签','右侧标签','对话列表']:['Home','向上翻页','上个窗口']);
+    layer<=2?['左侧标签','右侧标签',layer===1?'对话列表':'模型菜单']:['Home','向上翻页','上个窗口']);
   assert.deepEqual([10,11,15].map(i=>orcaNum[i].name),['(',')','退格']);
   sessions.forEach((ix,q)=>{
     if(q===7) assert.equal(orcaKeys[ix].hold,'');
@@ -75,9 +83,14 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     assert(orcaKeys[ix].lamp);
   });
   [...digits,20].forEach((ix,q)=>{
-    if(layer<=2) {
+    if(layer===1) {
       assert.equal(orcaKeys[ix].name,'Orca 对话 '+(q+1));
       assert(orcaKeys[ix].info.includes(orca.doubleTapMs+' 毫秒内双击'));
+    } else if(layer===2) {
+      assert.equal(orcaKeys[ix].name,'标签 '+(q+1));
+      assert(orcaKeys[ix].info.includes('第 '+(q+1)+' 个可见标签'));
+      assert(!orcaKeys[ix].info.includes('双击'));
+      assert.equal(orcaKeys[ix].lamp,q>=6?'空位熄灯':q===2?'当前标签':'其他标签');
     } else assert.equal(orcaKeys[ix].name,keys[layer-1][0][ix].name);
     assert(orcaKeys[ix].hold.endsWith('Orca '+String(q+1).padStart(2,'0')));
     assert.equal(orcaNum[ix].hold,'');
@@ -91,24 +104,29 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
     // The HTML table puts Press between directions. The hardware reference puts it last.
     assert.deepEqual(enc.map(([,ccw,press,cw])=>[ccw,cw,press]),
       [mapping.K1,mapping.K2,orca.sharedL1L2.K3,orca.sharedL1L2.K4]);
+    assert.deepEqual(sessions.slice(0,-1).map(ix=>orcaKeys[ix].name),
+      ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>mapping.shortPress[key]));
+    assert.match(orcaKeys[10].info,/左侧相邻/);
+    assert.match(orcaKeys[11].info,/右侧相邻/);
     if(layer===1) {
       assert.match(orcaKeys[5].info,/FN \+ 0/);
-      assert.match(orcaKeys[10].info,/左侧相邻/);
-      assert.match(orcaKeys[11].info,/右侧相邻/);
       assert.match(orcaKeys[15].info,/对话编号/);
       assert.match(page,/id="orcaNote"[^>]*>[^<]*ALT 查看对话编号/);
-      assert.deepEqual(sessions.slice(0,-1).map(ix=>orcaKeys[ix].name),
-        ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>mapping.shortPress[key]));
       assert.match(orcaKeys[6].info,/向右.*向下/);
     } else {
       assert.equal(orcaKeys[1].name,'PixPin 贴图');
+      assert.deepEqual(mapping.K1,['左侧标签','右侧标签','标签列表']);
+      assert.deepEqual(mapping.K2,['返回','前进','全局搜索']);
     }
   }
-  assert.equal(new Set([...sessions,...digits,20].map(i=>orcaKeys[i].badge)).size,18);
-  assert.equal(orcaKeys[16].chord,'FN + ／ 打开 Bot 08');
-  assert.equal(orcaKeys[4].chord,orcaKeys[16].chord);
+  if(layer!==2) assert.equal(new Set([...sessions,...digits,20].map(i=>orcaKeys[i].badge)).size,18);
+  const toggle=layer<=2?'FN + ＊ '+orca.sharedL1L2['FN+*']:'';
+  assert.equal(orcaKeys[3].chord,toggle);
+  assert.equal(orcaNum[3].chord,'');
+  assert.equal(orcaKeys[4].chord,'FN + ／ 打开 Bot 08');
+  assert.equal(orcaKeys[16].chord,(toggle?toggle+'。':'')+orcaKeys[4].chord);
   assert.equal(orcaNum[16].chord,'');
-  assert.equal(orcaKeys[20].badge,'Orca 10');
+  assert.equal(orcaKeys[20].badge,layer===2?'空位熄灯':'Orca 10');
   assert.equal(orcaKeys[20].chord,layer<=2?'FN + 0 '+orca.sharedL1L2['FN+0']:'');
 }
 for (const [l,[work,num]] of keys.entries()){
