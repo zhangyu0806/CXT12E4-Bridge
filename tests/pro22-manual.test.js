@@ -64,9 +64,9 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
   assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
   assert.equal(orcaKeys[5].name,layer===1?'新建对话':'End');
   assert.equal(orcaNum[5].name,'=');
-  assert.deepEqual([orcaKeys[15].name,orcaKeys[11].name],
-    layer===1?['左侧标签','右侧标签']:['上个窗口','向上翻页']);
-  assert.deepEqual([orcaNum[15].name,orcaNum[11].name],['退格',')']);
+  assert.deepEqual([10,11,15].map(i=>orcaKeys[i].name),
+    layer===1?['左侧标签','右侧标签','对话列表']:['Home','向上翻页','上个窗口']);
+  assert.deepEqual([10,11,15].map(i=>orcaNum[i].name),['(',')','退格']);
   sessions.forEach((ix,q)=>{
     if(q===7) assert.equal(orcaKeys[ix].hold,'');
     else assert(orcaKeys[ix].hold.endsWith('Bot 0'+(q+1)));
@@ -93,13 +93,15 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
       [mapping.K1,mapping.K2,orca.sharedL1L2.K3,orca.sharedL1L2.K4]);
     if(layer===1) {
       assert.match(orcaKeys[5].info,/FN \+ 0/);
-      assert.equal(orcaKeys[10].name,'对话列表');
+      assert.match(orcaKeys[10].info,/左侧相邻/);
+      assert.match(orcaKeys[11].info,/右侧相邻/);
+      assert.match(orcaKeys[15].info,/对话编号/);
+      assert.match(page,/id="orcaNote"[^>]*>[^<]*ALT 查看对话编号/);
       assert.deepEqual(sessions.slice(0,-1).map(ix=>orcaKeys[ix].name),
         ['PRT','SCR','END','PGD','HOM','PGU','ALT'].map(key=>mapping.shortPress[key]));
       assert.match(orcaKeys[6].info,/向右.*向下/);
     } else {
       assert.equal(orcaKeys[1].name,'PixPin 贴图');
-      assert.equal(orcaKeys[10].name,'Home');
     }
   }
   assert.equal(new Set([...sessions,...digits,20].map(i=>orcaKeys[i].badge)).size,18);

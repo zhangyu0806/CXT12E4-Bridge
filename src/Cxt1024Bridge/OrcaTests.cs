@@ -211,19 +211,22 @@ namespace Cxt1024Bridge
                 Check(Pro22Keys.ControlId(hid) == control && profile[control] == control && output == tap &&
                     WindowsLayerProfiles.Title(control, "pro22", control, 1) == title, "Orca L1 " + title);
             };
-            verify(16, "left.7", "ALT · 左侧标签", "orcaLeft7");
+            verify(11, "left.5", "HOM · 左侧标签", "orcaLeft5");
             verify(12, "left.6", "PGU · 右侧标签", "orcaLeft6");
+            verify(16, "left.7", "ALT · 对话列表", "orcaLeft7");
             verify(4, "button.4", "＊ · 切换侧边栏", "mapped4");
             verify(5, "button.8", "／ · 切换右侧边栏", "mapped8");
-            Check(Pro22Keys.Character(16) == "Back" && Pro22Keys.Character(12) == ")", "NUM ALT and PGU");
+            Check(Pro22Keys.Character(11) == "(" && Pro22Keys.Character(12) == ")" &&
+                Pro22Keys.Character(16) == "Back", "NUM HOM, PGU and ALT");
             for (int layer = 2; layer <= 8; ++layer)
             {
                 string output = "";
-                Pro22Keys.DefaultTap(16, layer, (kind, index) => output += kind + index);
+                Pro22Keys.DefaultTap(11, layer, (kind, index) => output += kind + index);
                 Pro22Keys.DefaultTap(12, layer, (kind, index) => output += kind + index);
-                Check(output == "left7left6", "ALT and PGU retain navigation on layer " + layer);
+                Pro22Keys.DefaultTap(16, layer, (kind, index) => output += kind + index);
+                Check(output == "left5left6left7", "HOM, PGU and ALT retain navigation on layer " + layer);
             }
-            Console.WriteLine("PASS: Orca 22E4 ALT/PGU navigate adjacent tabs in screen order, * and / keep sidebars.");
+            Console.WriteLine("PASS: Orca 22E4 HOM/PGU navigate adjacent tabs, ALT opens the chat list, * and / keep sidebars.");
         }
 
         private static void CheckModelGestures()

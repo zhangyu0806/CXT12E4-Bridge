@@ -76,12 +76,12 @@ namespace Cxt1024Bridge
             switch (key)
             {
                 case 4: OrcaDesktop.SplitChat(window); break;
-                case 5: OrcaChooser(window, generation); break;
+                case 5: // HOM, left
                 case 6: // PGU, right
-                case 7: // ALT, left
                     var current = InputContextGuard(window, generation);
                     OrcaDesktop.AdjacentTab(window, key == 6, () => WindowsControllerClock.Now <= deadline && current());
                     break;
+                case 7: OrcaChooser(window, generation); break; // ALT
             }
         }
 
