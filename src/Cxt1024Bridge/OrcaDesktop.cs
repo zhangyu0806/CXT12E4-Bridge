@@ -116,7 +116,7 @@ namespace Cxt1024Bridge
             if (window == IntPtr.Zero || chats.Length == 0) return -1;
             var names = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < chats.Length; ++i)
-                foreach (var prefix in new[] { "关闭选项卡 ", "Close tab ", "关闭标签页 " })
+                foreach (var prefix in CloseTabPrefixes)
                 {
                     var key = prefix + chats[i].Title;
                     names[key] = names.ContainsKey(key) ? -2 : i;
@@ -137,15 +137,14 @@ namespace Cxt1024Bridge
         {
             var tab = TreeWalker.ControlViewWalker.GetParent(close);
             if (tab == null || tab.Current.ControlType != ControlType.Button) return false;
-            if (Selected(tab) || tab.Current.HasKeyboardFocus ||
-                (tab.Current.ClassName ?? "").Split(' ').Contains("bg-pill-active-bg")) return true;
+            if (TabSelected(tab) || tab.Current.HasKeyboardFocus) return true;
             var tabs = TreeWalker.ControlViewWalker.GetParent(tab);
             if (tabs == null) return false;
             int count = 0;
             foreach (AutomationElement button in tabs.FindAll(TreeScope.Children, Kind(ControlType.Button)))
             {
                 string label = button.Current.Name ?? "";
-                if (label.Contains("关闭选项卡 ") || label.Contains("Close tab ") || label.Contains("关闭标签页 ")) count++;
+                if (CloseTabPrefixes.Any(label.Contains)) count++;
             }
             return count == 1;
         }

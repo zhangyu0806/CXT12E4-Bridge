@@ -64,6 +64,9 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
   assert.doesNotMatch(JSON.stringify(orcaKeys), /tmux|Codex/);
   assert.equal(orcaKeys[5].name,layer===1?'新建对话':'End');
   assert.equal(orcaNum[5].name,'=');
+  assert.deepEqual([orcaKeys[15].name,orcaKeys[11].name],
+    layer===1?['左侧标签','右侧标签']:['上个窗口','向上翻页']);
+  assert.deepEqual([orcaNum[15].name,orcaNum[11].name],['退格',')']);
   sessions.forEach((ix,q)=>{
     if(q===7) assert.equal(orcaKeys[ix].hold,'');
     else assert(orcaKeys[ix].hold.endsWith('Bot 0'+(q+1)));
@@ -83,6 +86,8 @@ for (const layer of [1,2,3,4,5,6,7,8]) {
   });
   if(layer<=2) {
     const mapping=orca.layers[layer];
+    assert.deepEqual([orcaKeys[3].name,orcaKeys[4].name],['切换侧边栏','切换右侧边栏']);
+    assert.deepEqual([orcaKeys[3].name,orcaKeys[4].name],[orca.sharedL1L2['*'],orca.sharedL1L2['/']]);
     // The HTML table puts Press between directions. The hardware reference puts it last.
     assert.deepEqual(enc.map(([,ccw,press,cw])=>[ccw,cw,press]),
       [mapping.K1,mapping.K2,orca.sharedL1L2.K3,orca.sharedL1L2.K4]);

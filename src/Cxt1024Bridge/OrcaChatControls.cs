@@ -59,6 +59,69 @@ namespace Cxt1024Bridge
         }
 
         private static readonly string[] NewTabLabels = { "新标签页", "New tab", "New Tab" };
+        private static readonly string[] CloseTabPrefixes = { "关闭选项卡 ", "Close tab ", "关闭标签页 " };
+
+        private static bool TabSelected(AutomationElement tab)
+        {
+            return (tab.Current.ClassName ?? "").Split(' ').Contains("bg-pill-active-bg") || Selected(tab);
+        }
+
+        // UIA enumeration order need not follow the screen after dragging a tab.
+        internal static int AdjacentTabIndex(double[] centers, int active, bool right)
+        {
+            if (centers == null || active < 0 || active >= centers.Length ||
+                centers.Any(x => double.IsNaN(x) || double.IsInfinity(x)) ||
+                centers.Distinct().Count() != centers.Length) return -1;
+            int next = -1;
+            for (int i = 0; i < centers.Length; i++)
+            {
+                if (right ? centers[i] <= centers[active] : centers[i] >= centers[active]) continue;
+                if (next < 0 || (right ? centers[i] < centers[next] : centers[i] > centers[next])) next = i;
+            }
+            return next;
+        }
+
+        // A nested close button marks a tab, but only its parent may be invoked.
+        // Read each UIA name once. Several tabs can have the exact same title.
+        private static bool VisibleTab(AutomationElement button)
+        {
+            if (button.Current.IsOffscreen) return false;
+            foreach (AutomationElement child in button.FindAll(TreeScope.Children, Kind(ControlType.Button)))
+            {
+                string label = child.Current.Name ?? "";
+                if (CloseTabPrefixes.Any(prefix => label.StartsWith(prefix, StringComparison.Ordinal))) return true;
+            }
+            return false;
+        }
+
+        internal static bool AdjacentTab(IntPtr window, bool right, Func<bool> valid)
+        {
+            if (!valid() || window != Window()) return false;
+            var root = AutomationElement.FromHandle(window);
+            if (root.FindFirst(TreeScope.Descendants, Kind(ControlType.Window)) != null) return false;
+            var anchors = root.FindAll(TreeScope.Descendants, Named(ControlType.Button, NewTabLabels));
+            if (anchors.Count != 1 || ClosedPicker(anchors[0]) == null) return false;
+            var bar = TreeWalker.ControlViewWalker.GetParent(anchors[0]);
+            if (bar == null || bar.Current.ControlType != ControlType.Group) return false;
+            var tabs = bar.FindAll(TreeScope.Children, Kind(ControlType.Button))
+                .Cast<AutomationElement>().Where(VisibleTab).ToArray();
+            int active = Array.FindIndex(tabs, TabSelected);
+            if (active < 0 || Array.FindIndex(tabs, active + 1, TabSelected) >= 0) return false;
+            var bounds = tabs.Select(t => t.Current.BoundingRectangle).ToArray();
+            double y = bounds[active].Top + bounds[active].Height / 2;
+            if (bounds.Any(b => b.IsEmpty || b.Width <= 0 || b.Top >= y || b.Bottom <= y)) return false;
+            int next = AdjacentTabIndex(bounds.Select(b => b.Left + b.Width / 2).ToArray(), active, right);
+            if (next < 0 || !TabSelected(tabs[active]) || tabs[next].Current.IsOffscreen ||
+                !valid() || !Invoke(tabs[next], window)) return false;
+
+            // Let the selection settle before the dispatcher takes another tap.
+            for (int i = 0; i < 12 && valid(); i++)
+            {
+                if (TabSelected(tabs[next])) return true;
+                Thread.Sleep(12);
+            }
+            return false;
+        }
 
         internal static bool NewChat(IntPtr window, Func<bool> valid)
         {

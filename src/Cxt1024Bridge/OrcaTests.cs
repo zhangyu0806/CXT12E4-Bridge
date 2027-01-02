@@ -182,6 +182,50 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: Orca filtered folder Jump, identity recheck, exact tab labels and multi-step navigation.");
         }
 
+        private static void CheckTabNavigation()
+        {
+            // UI Automation may enumerate tabs out of visual order on a monitor left of the primary.
+            var centers = new[] { -105.5, -441.0, 62.0, -230.0 };
+            int[] order = { 1, 3, 0, 2 };
+            for (int i = 0; i < order.Length; ++i)
+            {
+                Check(OrcaDesktop.AdjacentTabIndex(centers, order[i], false) == (i == 0 ? -1 : order[i-1]),
+                    "nearest tab on the left, no wrap " + i);
+                Check(OrcaDesktop.AdjacentTabIndex(centers, order[i], true) == (i + 1 == order.Length ? -1 : order[i+1]),
+                    "nearest tab on the right, no wrap " + i);
+            }
+            Check(OrcaDesktop.AdjacentTabIndex(null, 0, true) == -1 &&
+                OrcaDesktop.AdjacentTabIndex(new double[0], 0, false) == -1 &&
+                OrcaDesktop.AdjacentTabIndex(new[] { 20.0 }, 0, true) == -1 &&
+                OrcaDesktop.AdjacentTabIndex(centers, -1, false) == -1 &&
+                OrcaDesktop.AdjacentTabIndex(centers, centers.Length, true) == -1, "missing neighbor or active tab");
+            foreach (double invalid in new[] { 60.0, double.NaN, double.PositiveInfinity })
+                Check(OrcaDesktop.AdjacentTabIndex(new[] { 30.0, 60.0, invalid }, 0, true) == -1,
+                    "ambiguous or invalid tab position");
+
+            var profile = WindowsLayerProfiles.Defaults("pro22", 1);
+            Action<int, string, string, string> verify = (hid, control, title, tap) =>
+            {
+                string output = "";
+                Pro22Keys.DefaultTap(hid, 1, (kind, index) => output += kind + index);
+                Check(Pro22Keys.ControlId(hid) == control && profile[control] == control && output == tap &&
+                    WindowsLayerProfiles.Title(control, "pro22", control, 1) == title, "Orca L1 " + title);
+            };
+            verify(16, "left.7", "ALT · 左侧标签", "orcaLeft7");
+            verify(12, "left.6", "PGU · 右侧标签", "orcaLeft6");
+            verify(4, "button.4", "＊ · 切换侧边栏", "mapped4");
+            verify(5, "button.8", "／ · 切换右侧边栏", "mapped8");
+            Check(Pro22Keys.Character(16) == "Back" && Pro22Keys.Character(12) == ")", "NUM ALT and PGU");
+            for (int layer = 2; layer <= 8; ++layer)
+            {
+                string output = "";
+                Pro22Keys.DefaultTap(16, layer, (kind, index) => output += kind + index);
+                Pro22Keys.DefaultTap(12, layer, (kind, index) => output += kind + index);
+                Check(output == "left7left6", "ALT and PGU retain navigation on layer " + layer);
+            }
+            Console.WriteLine("PASS: Orca 22E4 ALT/PGU navigate adjacent tabs in screen order, * and / keep sidebars.");
+        }
+
         private static void CheckModelGestures()
         {
             bool astra;
@@ -221,6 +265,7 @@ namespace Cxt1024Bridge
                 CheckWorkspaceSwitch();
                 CheckModelGestures();
                 CheckJumpAndStep();
+                CheckTabNavigation();
                 Check(ForegroundResolver.ResolveLayer("Orca", "") == 1 && ForegroundResolver.ResolveLayer("WindowsTerminal", "") != 2, "Orca L1");
                 Check(ForegroundResolver.ResolveLayer("ChatGPT", "") != 1, "Codex detached");
                 foreach (string device in WindowsLayerProfiles.Devices)

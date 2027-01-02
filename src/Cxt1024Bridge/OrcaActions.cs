@@ -70,15 +70,18 @@ namespace Cxt1024Bridge
             "光标前移一词", "聚焦输入框", "光标后移一词", "加速向上滚动", "滚到底部", "加速向下滚动"
         };
 
-        private void OrcaLeft(int key, IntPtr window, long generation)
+        private void OrcaLeft(int key, IntPtr window, long generation, double deadline)
         {
             if (Orca == null || window != OrcaDesktop.Window() || NativeMethods.GetForegroundWindow() != window) return;
             switch (key)
             {
                 case 4: OrcaDesktop.SplitChat(window); break;
                 case 5: OrcaChooser(window, generation); break;
-                case 6: OrcaDesktop.Command(window, "切换右侧边栏", "Toggle right sidebar"); break;
-                case 7: OrcaDesktop.Command(window, "切换侧边栏", "Toggle sidebar"); break;
+                case 6: // PGU, right
+                case 7: // ALT, left
+                    var current = InputContextGuard(window, generation);
+                    OrcaDesktop.AdjacentTab(window, key == 6, () => WindowsControllerClock.Now <= deadline && current());
+                    break;
             }
         }
 

@@ -184,7 +184,7 @@ namespace Cxt1024Bridge
             EnqueueForContext(window, generation, delegate
             {
                 if (kind == "orcaNew") OrcaDesktop.NewChat(window, InputContextGuard(window, generation));
-                else if (kind == "orcaLeft") OrcaLeft(value, window, generation);
+                else if (kind == "orcaLeft") OrcaLeft(value, window, generation, deadline);
                 else if (kind == "task") SwitchTask(value);
                 else if (kind == "focus") FocusTask(value);
                 else if (kind == "codex") ChatGptButton(value, window, InputContextGuard(window, generation));
