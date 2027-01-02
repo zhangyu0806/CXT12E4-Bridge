@@ -49,6 +49,13 @@ assert.equal(orcaPalette['已查看或空闲'],orcaPalette['无任务或会话']
 const orca=reference.orca;
 assert.deepEqual(orca.digits,[...'1234567890']);
 assert.equal(orca.doubleTapMs,350);
+const scroll=orca.sharedL1L2.K4Scroll;
+const chatNote=page.match(/<div id="orcaChatArea" hidden>([\s\S]+?)<\/div>/)[1];
+assert.deepEqual(scroll,{target:'singleVisibleConversation',viewportPercentPerDetent:2,
+  fastTurnMultipliers:[1,2,4,7,10],resetAfterMs:180,resetOnReverse:true,resetOnPress:true});
+assert(chatNote.includes(scroll.fastTurnMultipliers.join('、')+' 倍'));
+assert(chatNote.includes(scroll.resetAfterMs+' 毫秒'));
+for(const manual of [chatNote,html]) assert(manual.includes('可见高度的 '+scroll.viewportPercentPerDetent+'%'));
 assert.deepEqual(reference.encoderOrder,['counterclockwise','clockwise','press']);
 for (const layer of [1,2,3,4,5,6,7,8]) {
   const {keys:[orcaKeys,orcaNum],enc} = JSON.parse(vm.runInNewContext(js.split('function led(')[0] +

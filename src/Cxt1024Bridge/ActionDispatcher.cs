@@ -31,16 +31,19 @@ namespace Cxt1024Bridge
         {
             internal IntPtr Window;
             internal long Generation, Content;
-            internal int Layer, Encoder, Steps, Last;
+            internal int Layer, Encoder, Steps, Count, First, Last;
             internal EncoderGesture Gesture;
         }
 
         // Orca's picker and chat navigation can each take longer than a normal
         // wheel event. Combine successive detents waiting for that UI, stopping
         // at a reversal, a press, a different control or a context change.
+        // K4 batches carry the sum of the gains, with ordinary wheel expiry.
         internal void EnqueueOrcaTurn(IntPtr window, long generation, long content, int layer, int encoder,
-            EncoderGesture gesture, Action<int> apply, Func<int> clock = null)
+            EncoderGesture gesture, Action<int> apply, Func<int> clock = null, int weight = 1)
         {
+            bool scroll = encoder == 4;
+            if (weight < 1 || weight > (scroll ? 10 : 1)) throw new ArgumentOutOfRangeException("weight");
             Func<int> now = clock ?? (() => Environment.TickCount);
             lock (_enqueueGate)
             {
@@ -50,16 +53,19 @@ namespace Cxt1024Bridge
                 if (pending != null && pending.Window == window && pending.Generation == generation &&
                     pending.Content == content && pending.Layer == layer && pending.Encoder == encoder &&
                     pending.Gesture == gesture && !IsRotaryExpired(pending.Last, received) &&
-                    pending.Steps < MaximumQueuedRotary)
+                    (!scroll || !IsRotaryExpired(pending.First, received)) &&
+                    pending.Count < MaximumQueuedRotary)
                 {
                     pending.Last = received;
-                    pending.Steps++;
+                    pending.Steps += weight;
+                    pending.Count++;
                     return;
                 }
                 if (!ReserveRotary()) return;
                 _pendingReasoning = null;
                 var batch = new OrcaTurn { Window = window, Generation = generation, Content = content,
-                    Layer = layer, Encoder = encoder, Gesture = gesture, Last = received, Steps = 1 };
+                    Layer = layer, Encoder = encoder, Gesture = gesture, First = received, Last = received,
+                    Count = 1, Steps = weight };
                 _pendingOrca = batch;
                 AddToQueue(delegate
                 {
@@ -68,7 +74,8 @@ namespace Cxt1024Bridge
                         if (ReferenceEquals(_pendingOrca, batch)) _pendingOrca = null;
                     }
                     Interlocked.Decrement(ref _queuedRotary);
-                    if (unchecked((uint)(now() - batch.Last)) <= OrcaTurnLifetimeMilliseconds)
+                    if (scroll ? !IsRotaryExpired(batch.First, now()) :
+                        unchecked((uint)(now() - batch.Last)) <= OrcaTurnLifetimeMilliseconds)
                         apply(batch.Steps);
                 });
             }

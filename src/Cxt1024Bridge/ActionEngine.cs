@@ -14,6 +14,7 @@ namespace Cxt1024Bridge
         private readonly ChatGptAutomation _chatGpt;
         private readonly int[] _lastTaskTap = new int[9];
         private readonly object _scrollGate = new object();
+        private readonly OrcaScrollSpeed _orcaScroll = new OrcaScrollSpeed();
         private readonly int[] _lastScrollAt = new int[5];
         private readonly int[] _scrollStreak = new int[5];
         private readonly int[] _lastScrollLayer = new int[5];
@@ -168,6 +169,29 @@ namespace Cxt1024Bridge
         private void EncoderDefault(int layer, int encoder, EncoderGesture gesture, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
         {
             Func<bool> fresh = delegate { return WindowsControllerClock.Now <= deadline; };
+            if (encoder == 4 && IsOrcaLayer(layer))
+            {
+                long content = _layers.ContentGeneration;
+                int gain;
+                lock (_scrollGate)
+                    gain = _orcaScroll.Receive(unchecked((int)(long)(WindowsControllerClock.Now * 1000)),
+                        layer, gesture, expectedForeground, expectedGeneration, content);
+                if (gesture != EncoderGesture.Press)
+                {
+                    int notch = gesture == EncoderGesture.CounterClockwise ? 120 : -120;
+                    Action<int> scroll = units =>
+                    {
+                        if (!fresh() || _layers.ContentGeneration != content) return;
+                        ExecuteAcceleratedScroll(layer, notch * units, expectedForeground, expectedGeneration, deadline, content);
+                    };
+                    if (deadline == double.MaxValue)
+                        _dispatcher.EnqueueOrcaTurn(expectedForeground, expectedGeneration, content,
+                            layer, encoder, gesture, scroll, weight: gain);
+                    else
+                        EnqueueForContext(expectedForeground, expectedGeneration, () => scroll(gain), true);
+                    return;
+                }
+            }
             // Physical turns have no caller deadline. Keep the shorter lifetime
             // of explicitly mapped and controller actions intact.
             if (deadline == double.MaxValue && BatchOrcaTurn(layer, encoder, gesture))
@@ -284,19 +308,21 @@ namespace Cxt1024Bridge
             return Math.Max(1, Math.Abs(delta) / 120);
         }
 
-        private void ExecuteAcceleratedScroll(int layer, int delta, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue)
+        private void ExecuteAcceleratedScroll(int layer, int delta, IntPtr expectedForeground, long expectedGeneration, double deadline = double.MaxValue, long? content = null)
         {
             if (!PrepareDesktopShortcut(layer, expectedForeground, expectedGeneration, deadline))
                 return;
             Func<bool> current = delegate
             {
                 return NativeMethods.GetForegroundWindow() == expectedForeground &&
-                    _layers.ContextGeneration == expectedGeneration && WindowsControllerClock.Now <= deadline;
+                    _layers.ContextGeneration == expectedGeneration && (!content.HasValue || _layers.ContentGeneration == content.Value) &&
+                    WindowsControllerClock.Now <= deadline;
             };
             if (!current()) return;
             if (IsOrcaLayer(layer))
             {
-                K4Scroll.ScrollOrca(expectedForeground, delta, current);
+                bool sent = K4Scroll.ScrollOrca(expectedForeground, delta, current);
+                Logger.Info("L" + layer + " K4 Orca scroll " + (sent ? "sent " : "skipped ") + delta / 120 + " units");
                 return;
             }
             if (layer == 1 && !SessionSource.Orca && !K4Scroll.ControlDown() && _chatGpt.ScrollConversation(delta))

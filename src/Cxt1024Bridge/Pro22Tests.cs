@@ -271,6 +271,82 @@ namespace Cxt1024Bridge
             Console.WriteLine("PASS: 22E4 K4 direct browser scroll, Ctrl races, direction, acceleration and signed coordinates.");
         }
 
+        private static void CheckOrcaScroll()
+        {
+            var speed = new OrcaScrollSpeed();
+            var window = new IntPtr(1);
+            const EncoderGesture up = EncoderGesture.CounterClockwise, down = EncoderGesture.Clockwise;
+            int now = int.MaxValue - 60;
+            Func<int, EncoderGesture, int> turn = (gap, direction) =>
+                speed.Receive(now = unchecked(now + gap), 1, direction, window, 1, 1);
+            var fast = new[] { 1, 2, 4, 7, 10, 10 };
+            foreach (int expected in fast) Check(turn(27, up) == expected, "Orca K4 speed across tick wrap");
+            Check(turn(70, up) == 4 && turn(130, up) == 2 && turn(180, up) == 1, "slowing and pause reset");
+            Check(turn(25, up) == 2 && turn(25, down) == 1 && turn(25, down) == 2, "reverse reset");
+            turn(12, EncoderGesture.Press);
+            Check(turn(25, down) == 1, "press resets speed");
+            foreach (int gap in new[] { 60, 61, 100, 101, 179, 180 })
+            {
+                turn(250, up);
+                int last = 0;
+                for (int i = 0; i < 15; i++) last = turn(gap, up);
+                Check(last == (gap <= 60 ? 10 : gap <= 100 ? 4 : gap < 180 ? 2 : 1), "cadence cap");
+            }
+            Check(speed.Receive(++now, 2, up, window, 1, 1) == 1 &&
+                speed.Receive(++now, 2, up, window, 1, 2) == 1 &&
+                speed.Receive(++now, 2, up, window, 2, 2) == 1 &&
+                speed.Receive(++now, 2, up, new IntPtr(2), 2, 2) == 1, "layer, title, generation and HWND reset");
+
+            double target;
+            foreach (double view in new[] { 0.5, 5, 20, 40 })
+            foreach (int sign in new[] { -1, 1 })
+            {
+                // The same burst should cover 68% of the visible height on
+                // both short and long pages, irrespective of queue grouping.
+                Check(K4Scroll.OrcaTarget(50, view, sign * 120 * fast.Sum(), out target), "valid scroll dimensions");
+                double screens = (50 - target) / 100 * (100 - view) / view;
+                Check(Math.Abs(screens - sign * 0.68) < 1e-9, "distance measured in viewports");
+                double separate = 50;
+                foreach (int gain in fast)
+                    Check(K4Scroll.OrcaTarget(separate, view, sign * 120 * gain, out separate), "per-detent conversion");
+                Check(Math.Abs(separate - target) < 1e-9, "merging preserves distance");
+            }
+            Check(K4Scroll.OrcaTarget(3, 50, 1200, out target) && target == 0 &&
+                K4Scroll.OrcaTarget(98, 99, -120, out target) && target == 100, "clamp top and bottom");
+            foreach (double bad in new[] { -1, 0, 100, 101, double.NaN, double.PositiveInfinity })
+                Check(!K4Scroll.OrcaTarget(50, bad, 120, out target), "ignore invalid viewport");
+            Check(!K4Scroll.OrcaTarget(-1, 25, 120, out target) &&
+                !K4Scroll.OrcaTarget(double.NaN, 25, -120, out target) &&
+                !K4Scroll.OrcaTarget(50, 25, 0, out target), "invalid position or zero delta");
+
+            using (var release = new ManualResetEvent(false))
+            using (var done = new ManualResetEvent(false))
+            using (var queue = new ActionDispatcher())
+            {
+                var events = new List<int>();
+                int time = 0;
+                Action<EncoderGesture, int> enqueue = (gesture, weight) =>
+                    queue.EnqueueOrcaTurn(window, 1, 1, 1, 4, gesture,
+                        units => events.Add(gesture == up ? units : -units), () => Volatile.Read(ref time), weight);
+                queue.Enqueue(delegate { release.WaitOne(3000); });
+                try
+                {
+                    enqueue(up, 1);
+                    time = 150; enqueue(up, 2);
+                    time = 260; // No late replay even when the last tick is fresh.
+                    foreach (int gain in fast) { enqueue(up, gain); time += 25; }
+                    enqueue(down, 1);
+                    queue.Enqueue(() => events.Add(99));
+                    enqueue(down, 1);
+                    queue.Enqueue(() => done.Set());
+                }
+                finally { release.Set(); }
+                Check(done.WaitOne(2000) && events.SequenceEqual(new[] { 34, -1, 99, -1 }),
+                    "short wheel expiry, weighted backlog, direction and press barriers");
+            }
+            Console.WriteLine("PASS: Orca K4 speed, viewport distance, bounds, context changes and weighted queue.");
+        }
+
         private static void CheckOrcaInputs()
         {
             bool previous = SessionSource.Orca;
@@ -342,6 +418,7 @@ namespace Cxt1024Bridge
                     events.Clear();
                 }
                 CheckOrcaTurnQueue();
+                CheckOrcaScroll();
             }
             finally { SessionSource.ForTest(previous); }
             Console.WriteLine("PASS: 22E4 Orca physical encoder decoding, L1/L2 chat 04/05, FN+0 and slow UI turn batches.");

@@ -223,7 +223,15 @@
     "sharedL1L2": {
       "FN+0": "新建 Orca 对话",
       "K3": ["聚焦后向左移一词", "聚焦后向右移一词", "聚焦输入框"],
-      "K4": ["加速向上滚动", "加速向下滚动", "滚到对话底部"]
+      "K4": ["加速向上滚动", "加速向下滚动", "滚到对话底部"],
+      "K4Scroll": {
+        "target": "singleVisibleConversation",
+        "viewportPercentPerDetent": 2,
+        "fastTurnMultipliers": [1, 2, 4, 7, 10],
+        "resetAfterMs": 180,
+        "resetOnReverse": true,
+        "resetOnPress": true
+      }
     }
   },
   "codexShortPress": {

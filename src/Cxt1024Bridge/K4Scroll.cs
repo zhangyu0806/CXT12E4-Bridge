@@ -6,6 +6,33 @@ using System.Windows.Automation;
 
 namespace Cxt1024Bridge
 {
+    // Measure speed at receipt. The UI thread can take longer than a detent,
+    // and its timing must not determine how fast the user turned the dial.
+    internal sealed class OrcaScrollSpeed
+    {
+        private static readonly int[] Gains = { 1, 2, 4, 7, 10 };
+        private int _stage, _layer, _last;
+        private IntPtr _window;
+        private long _generation, _content;
+        private EncoderGesture _gesture;
+
+        internal int Receive(int now, int layer, EncoderGesture gesture, IntPtr window, long generation, long content)
+        {
+            uint gap = unchecked((uint)(now - _last));
+            int limit = gap <= 60 ? 4 : gap <= 100 ? 2 : gap < 180 ? 1 : 0;
+            bool same = layer == _layer && window == _window && generation == _generation &&
+                content == _content && gesture == _gesture && gesture != EncoderGesture.Press;
+            _stage = same ? Math.Min(_stage + 1, limit) : 0;
+            _last = now;
+            _layer = layer;
+            _window = window;
+            _generation = generation;
+            _content = content;
+            _gesture = gesture;
+            return Gains[_stage];
+        }
+    }
+
     // JS_21/JS_22 detents do not generate Ctrl. Still guard against the user's
     // real modifiers, other encoders and pre-upgrade RightCtrl layouts.
     internal static class K4Scroll
@@ -117,6 +144,17 @@ namespace Cxt1024Bridge
             return rows.Count == 1 ? rows[0] : null;
         }
 
+        // UIA measures the viewport against total content but the position
+        // against the scrollable remainder. One unit moves 2% of a viewport.
+        internal static bool OrcaTarget(double position, double view, int delta, out double target)
+        {
+            target = position;
+            if (!(position >= 0 && position <= 100 && view > 0 && view < 100) || delta == 0) return false;
+            double distance = (delta / 120.0) * 2.0 * view / (100.0 - view);
+            target = Math.Max(0.0, Math.Min(100.0, position - distance));
+            return true;
+        }
+
         // The hardware K4 should scroll the same conversation as K4 press.
         // Never fall through to a global wheel over a sidebar or another app.
         internal static bool ScrollOrca(IntPtr window, int delta, Func<bool> current)
@@ -128,16 +166,28 @@ namespace Cxt1024Bridge
             if (conversation.TryGetCurrentPattern(ScrollPattern.Pattern, out pattern))
             {
                 var scroll = (ScrollPattern)pattern;
-                if (scroll.Current.VerticallyScrollable)
+                double position = scroll.Current.VerticalScrollPercent;
+                double view = scroll.Current.VerticalViewSize;
+                double target;
+                if (scroll.Current.VerticallyScrollable && OrcaTarget(position, view, delta, out target))
                 {
-                    var direction = delta > 0 ? ScrollAmount.SmallDecrement : ScrollAmount.SmallIncrement;
-                    int count = ActionEngine.StandardWheelEventCount(delta);
-                    for (int i = 0; i < count; i++)
+                    // Orca can collapse consecutive SmallIncrement calls into
+                    // a single step. Send the entire distance in one update.
+                    if (target == position) return true;
+                    for (int attempt = 0; attempt < 2 && current(); attempt++)
                     {
-                        if (!current()) return false;
-                        scroll.Scroll(ScrollAmount.NoAmount, direction);
+                        scroll.SetScrollPercent(ScrollPattern.NoScroll, target);
+                        // The renderer commits on a later frame. Do not base
+                        // the next batch on the old offset. Retry only the
+                        // same absolute target if the frame never moved.
+                        for (int frame = 0; frame < 8 && current(); frame++)
+                        {
+                            Thread.Sleep(8);
+                            if (scroll.Current.VerticalScrollPercent != position) return true;
+                        }
+                        if (scroll.Current.VerticalViewSize != view || conversation.Current.IsOffscreen) break;
                     }
-                    return true;
+                    return false;
                 }
             }
             var bounds = conversation.Current.BoundingRectangle;
